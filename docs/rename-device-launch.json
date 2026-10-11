@@ -1,0 +1,56 @@
+{
+  "info" : {
+    "arguments" : [
+      "devicectl",
+      "device",
+      "process",
+      "launch",
+      "--device",
+      "00008150-001848692E46401C",
+      "--json-output",
+      "docs/rename-device-launch.json",
+      "jp.folog.app"
+    ],
+    "commandType" : "devicectl.device.process.launch",
+    "environment" : {
+      "TERM" : "dumb"
+    },
+    "jsonVersion" : 5,
+    "outcome" : "success",
+    "version" : "642.16"
+  },
+  "result" : {
+    "deviceIdentifier" : "15978338-EAAB-5081-9659-B9B98032D6E5",
+    "launchOptions" : {
+      "activatedWhenStarted" : true,
+      "arguments" : [
+
+      ],
+      "environmentVariables" : {
+        "TERM" : "dumb"
+      },
+      "platformSpecificOptions" : {
+
+      },
+      "startStopped" : false,
+      "terminateExistingInstances" : false,
+      "user" : {
+        "active" : true
+      }
+    },
+    "process" : {
+      "auditToken" : [
+        4294967295,
+        501,
+        501,
+        501,
+        501,
+        3777,
+        0,
+        9717
+      ],
+      "executable" : "file:///private/var/containers/Bundle/Application/A2BC285C-D781-4A7B-9005-FF706432340D/FoLog.app/FoLog",
+      "processIdentifier" : 3777
+    }
+  }
+}

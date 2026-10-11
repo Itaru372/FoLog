@@ -1,0 +1,50 @@
+[
+  {
+    "attachments": [
+      {
+        "configurationName": "Test Scheme Action",
+        "deviceId": "49377DB4-C7FF-42DA-B0A2-B5490E2C8074",
+        "deviceName": "iPhone 17",
+        "exportedFileName": "schedule-editor.png",
+        "isAssociatedWithFailure": false,
+        "suggestedHumanReadableName": "schedule-editor_0_DDA2C79A-06FC-44B1-8007-F8076AEA6BCA.png",
+        "timestamp": 1791378954.767
+      }
+    ],
+    "testIdentifier": "FoLogUITests/testRecurringScheduleSaves()",
+    "testIdentifierURL": "test://com.apple.xcode/FoLog/FoLogUITests/FoLogUITests/testRecurringScheduleSaves"
+  },
+  {
+    "attachments": [
+      {
+        "configurationName": "Test Scheme Action",
+        "deviceId": "49377DB4-C7FF-42DA-B0A2-B5490E2C8074",
+        "deviceName": "iPhone 17",
+        "exportedFileName": "reflection.png",
+        "isAssociatedWithFailure": false,
+        "suggestedHumanReadableName": "reflection_0_77A414FA-8323-4994-A32E-29C2F5C523EF.png",
+        "timestamp": 1791378980.697
+      },
+      {
+        "configurationName": "Test Scheme Action",
+        "deviceId": "49377DB4-C7FF-42DA-B0A2-B5490E2C8074",
+        "deviceName": "iPhone 17",
+        "exportedFileName": "focus-room.png",
+        "isAssociatedWithFailure": false,
+        "suggestedHumanReadableName": "focus-room_0_11CAFEB4-09CD-484C-9A57-E2A8A079A45F.png",
+        "timestamp": 1791378974.944
+      },
+      {
+        "configurationName": "Test Scheme Action",
+        "deviceId": "49377DB4-C7FF-42DA-B0A2-B5490E2C8074",
+        "deviceName": "iPhone 17",
+        "exportedFileName": "today.png",
+        "isAssociatedWithFailure": false,
+        "suggestedHumanReadableName": "today_0_FAF774DC-2314-4355-8B45-1A5BAAD911ED.png",
+        "timestamp": 1791378971.282
+      }
+    ],
+    "testIdentifier": "FoLogUITests/testStartFinishAndPrivateReflection()",
+    "testIdentifierURL": "test://com.apple.xcode/FoLog/FoLogUITests/FoLogUITests/testStartFinishAndPrivateReflection"
+  }
+]

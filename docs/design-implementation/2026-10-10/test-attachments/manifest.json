@@ -1,0 +1,50 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2AF5973A-FF32-48D2-B61A-01CDE6D3F3F7",
+        "deviceName" : "iPhone 18 Pro",
+        "exportedFileName" : "7130A724-D0F0-4412-8A5D-67F319AAF0BD.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "schedule-editor_0_4DF41FDA-D246-45FA-8611-0F8116C66036.png",
+        "timestamp" : 1791631821.693
+      }
+    ],
+    "testIdentifier" : "FoLogUITests/testRecurringScheduleSaves()",
+    "testIdentifierURL" : "test://com.apple.xcode/FoLog/FoLogUITests/FoLogUITests/testRecurringScheduleSaves"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2AF5973A-FF32-48D2-B61A-01CDE6D3F3F7",
+        "deviceName" : "iPhone 18 Pro",
+        "exportedFileName" : "CDD24478-67C6-4690-9D5F-040AB807139B.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "reflection_0_B2704EBF-0E86-4109-8C0A-726121855C27.png",
+        "timestamp" : 1791631857.14
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2AF5973A-FF32-48D2-B61A-01CDE6D3F3F7",
+        "deviceName" : "iPhone 18 Pro",
+        "exportedFileName" : "A29CDBE3-F4D1-4EBA-BCA3-76E1F2F87912.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "focus-room_0_AFDC9659-B936-4554-8D9F-BE03CD8448BC.png",
+        "timestamp" : 1791631844.594
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2AF5973A-FF32-48D2-B61A-01CDE6D3F3F7",
+        "deviceName" : "iPhone 18 Pro",
+        "exportedFileName" : "FE989787-CCFF-41ED-9222-B398CA9990EB.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "today_0_834F202D-E3D9-453A-B276-2F55ED6BD06B.png",
+        "timestamp" : 1791631838.959
+      }
+    ],
+    "testIdentifier" : "FoLogUITests/testStartFinishAndPrivateReflection()",
+    "testIdentifierURL" : "test://com.apple.xcode/FoLog/FoLogUITests/FoLogUITests/testStartFinishAndPrivateReflection"
+  }
+]

@@ -1,0 +1,302 @@
+{
+  "schema": "xcodebuildmcp.output.test-result",
+  "schemaVersion": "3",
+  "didError": false,
+  "error": null,
+  "data": {
+    "summary": {
+      "status": "SUCCEEDED",
+      "durationMs": 100881,
+      "counts": {
+        "passed": 7,
+        "failed": 0,
+        "skipped": 0
+      },
+      "target": "simulator"
+    },
+    "artifacts": {
+      "buildLogPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/logs/test_sim_2026-10-08T12-46-28-648Z_pid70195_c9307ef8.log",
+      "xcresultPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/result-bundles/test_sim_2026-10-08T12-46-28-648Z_pid70195_f519b41c.xcresult",
+      "testProductsPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/test-products/test_sim_2026-10-08T12-46-28-648Z_pid70195_ad63171d.xctestproducts"
+    },
+    "tests": {
+      "discovered": {
+        "total": 7,
+        "items": [
+          "FoLogTests/FoLogTests/testMalformedOrInventedCategoryRejected",
+          "FoLogTests/FoLogTests/testOnlyObservedMinuteCounts",
+          "FoLogTests/FoLogTests/testPauseExcludesRestAndBackground",
+          "FoLogTests/FoLogTests/testSessionPersistenceAndCascadingObservation",
+          "FoLogTests/FoLogTests/testSharedPayloadHasNoPrivateFields",
+          "FoLogUITests/FoLogUITests/testRecurringScheduleSaves"
+        ]
+      }
+    },
+    "diagnostics": {
+      "warnings": [
+        {
+          "message": "double-quoted include \"ggml.h\" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/llama.h:4"
+        },
+        {
+          "message": "double-quoted include \"ggml-cpu.h\" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/llama.h:5"
+        },
+        {
+          "message": "double-quoted include \"ggml.h\" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/ggml-cpu.h:3"
+        },
+        {
+          "message": "double-quoted include \"ggml-backend.h\" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/ggml-cpu.h:4"
+        },
+        {
+          "message": "double-quoted include \"ggml.h\" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/ggml-backend.h:3"
+        },
+        {
+          "message": "double-quoted include \"ggml-alloc.h\" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/ggml-backend.h:4"
+        },
+        {
+          "message": "double-quoted include \"ggml.h\" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/ggml-alloc.h:3"
+        },
+        {
+          "message": "double-quoted include \"ggml-backend.h\" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/llama.h:6"
+        },
+        {
+          "message": "double-quoted include \"ggml-opt.h\" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/llama.h:7"
+        },
+        {
+          "message": "double-quoted include \"ggml.h\" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/ggml-opt.h:9"
+        },
+        {
+          "message": "double-quoted include \"ggml-backend.h\" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/ggml-opt.h:10"
+        },
+        {
+          "message": "double-quoted include \"gguf.h\" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/llama.h:8"
+        },
+        {
+          "message": "double-quoted include \"ggml.h\" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/gguf.h:36"
+        },
+        {
+          "message": "parameter 'candidates' not found in the function declaration [-Wdocumentation]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/llama.h:1500"
+        },
+        {
+          "message": "parameter 'mu' not found in the function declaration [-Wdocumentation]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/llama.h:1504"
+        },
+        {
+          "message": "parameter 'candidates' not found in the function declaration [-Wdocumentation]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/llama.h:1513"
+        },
+        {
+          "message": "parameter 'mu' not found in the function declaration [-Wdocumentation]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/llama.h:1516"
+        },
+        {
+          "message": "double-quoted include \"ggml.h\" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/mtmd.h:4"
+        },
+        {
+          "message": "double-quoted include \"llama.h\" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/mtmd.h:5"
+        },
+        {
+          "message": "double-quoted include \"ggml.h\" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/mtmd-helper.h:4"
+        },
+        {
+          "message": "double-quoted include \"llama.h\" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/mtmd-helper.h:5"
+        },
+        {
+          "message": "double-quoted include \"mtmd.h\" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]",
+          "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/work/DerivedData/Build/Products/Debug-iphonesimulator/LFMRuntime.framework/Headers/mtmd-helper.h:6"
+        },
+        {
+          "message": "unused variable 'kvalues_iq4nl_f' [-Wunused-const-variable]",
+          "location": "program_source:1438"
+        },
+        {
+          "message": "unused variable 'kvalues_mxfp4_f' [-Wunused-const-variable]",
+          "location": "program_source:1442"
+        },
+        {
+          "message": "unused function 'best_index_int8' [-Wunused-function]",
+          "location": "program_source:1446"
+        },
+        {
+          "message": "unused function 'e8m0_to_fp32' [-Wunused-function]",
+          "location": "program_source:1457"
+        },
+        {
+          "message": "unused function 'dot' [-Wunused-function]",
+          "location": "program_source:1469"
+        },
+        {
+          "message": "unused function 'sum' [-Wunused-function]",
+          "location": "program_source:1473"
+        },
+        {
+          "message": "unused function 'sum' [-Wunused-function]",
+          "location": "program_source:1477"
+        },
+        {
+          "message": "unused variable 'GELU_COEF_A' [-Wunused-const-variable]",
+          "location": "program_source:1486"
+        },
+        {
+          "message": "unused variable 'GELU_QUICK_COEF' [-Wunused-const-variable]",
+          "location": "program_source:1487"
+        },
+        {
+          "message": "unused variable 'SQRT_2_OVER_PI' [-Wunused-const-variable]",
+          "location": "program_source:1488"
+        },
+        {
+          "message": "unused variable 'SQRT_2_INV' [-Wunused-const-variable]",
+          "location": "program_source:1489"
+        },
+        {
+          "message": "variable 'p_erf' is not needed and will not be emitted [-Wunneeded-internal-declaration]",
+          "location": "program_source:1493"
+        },
+        {
+          "message": "variable 'a1_erf' is not needed and will not be emitted [-Wunneeded-internal-declaration]",
+          "location": "program_source:1494"
+        },
+        {
+          "message": "variable 'a2_erf' is not needed and will not be emitted [-Wunneeded-internal-declaration]",
+          "location": "program_source:1495"
+        },
+        {
+          "message": "variable 'a3_erf' is not needed and will not be emitted [-Wunneeded-internal-declaration]",
+          "location": "program_source:1496"
+        },
+        {
+          "message": "variable 'a4_erf' is not needed and will not be emitted [-Wunneeded-internal-declaration]",
+          "location": "program_source:1497"
+        },
+        {
+          "message": "variable 'a5_erf' is not needed and will not be emitted [-Wunneeded-internal-declaration]",
+          "location": "program_source:1498"
+        },
+        {
+          "message": "function 'e8m0_to_fp32' is not needed and will not be emitted [-Wunneeded-internal-declaration]",
+          "location": "program_source:1457"
+        },
+        {
+          "message": "variable 'kmask_iq2xs' is not needed and will not be emitted [-Wunneeded-internal-declaration]",
+          "location": "program_source:2038"
+        },
+        {
+          "message": "variable 'ksigns_iq2xs' is not needed and will not be emitted [-Wunneeded-internal-declaration]",
+          "location": "program_source:2042"
+        },
+        {
+          "message": "unused variable 'ksigns64' [-Wunused-const-variable]",
+          "location": "program_source:2053"
+        },
+        {
+          "message": "variable 'iq2xxs_grid' is not needed and will not be emitted [-Wunneeded-internal-declaration]",
+          "location": "program_source:2089"
+        },
+        {
+          "message": "variable 'iq2xs_grid' is not needed and will not be emitted [-Wunneeded-internal-declaration]",
+          "location": "program_source:2156"
+        },
+        {
+          "message": "variable 'iq2s_grid' is not needed and will not be emitted [-Wunneeded-internal-declaration]",
+          "location": "program_source:2287"
+        },
+        {
+          "message": "variable 'iq3xxs_grid' is not needed and will not be emitted [-Wunneeded-internal-declaration]",
+          "location": "program_source:2546"
+        },
+        {
+          "message": "variable 'iq3s_grid' is not needed and will not be emitted [-Wunneeded-internal-declaration]",
+          "location": "program_source:2581"
+        },
+        {
+          "message": "unused variable 'kvalues_iq4nl' [-Wunused-const-variable]",
+          "location": "program_source:2649"
+        },
+        {
+          "message": "unused variable 'kvalues_fp4' [-Wunused-const-variable]",
+          "location": "program_source:2655"
+        },
+        {
+          "message": "variable 'iq1s_grid_gpu' is not needed and will not be emitted [-Wunneeded-internal-declaration]",
+          "location": "program_source:3179"
+        },
+        {
+          "message": "function 'get_scale_min_k4_just2' is not needed and will not be emitted [-Wunneeded-internal-declaration]",
+          "location": "program_source:3861"
+        },
+        {
+          "message": "unused function 'bilinear_tri' [-Wunused-function]",
+          "location": "program_source:1554"
+        },
+        {
+          "message": "unused variable 'SQRT_2_OVER_PI' [-Wunused2026-10-08 21:47:12.829328+0900 FoLog[72073:2207847] [Metal Compiler Warning] Warning: Compilation succeeded with:",
+          "location": "program_source:1488"
+        }
+      ],
+      "errors": [],
+      "testFailures": []
+    },
+    "testCases": [
+      {
+        "suite": "FoLogTests",
+        "test": "testMalformedOrInventedCategoryRejected",
+        "status": "passed",
+        "durationMs": 4
+      },
+      {
+        "suite": "FoLogTests",
+        "test": "testOnlyObservedMinuteCounts",
+        "status": "passed",
+        "durationMs": 0
+      },
+      {
+        "suite": "FoLogTests",
+        "test": "testPauseExcludesRestAndBackground",
+        "status": "passed",
+        "durationMs": 0
+      },
+      {
+        "suite": "FoLogTests",
+        "test": "testSessionPersistenceAndCascadingObservation",
+        "status": "passed",
+        "durationMs": 66
+      },
+      {
+        "suite": "FoLogTests",
+        "test": "testSharedPayloadHasNoPrivateFields",
+        "status": "passed",
+        "durationMs": 2
+      },
+      {
+        "suite": "FoLogUITests",
+        "test": "testRecurringScheduleSaves",
+        "status": "passed",
+        "durationMs": 20394
+      },
+      {
+        "suite": "FoLogUITests",
+        "test": "testStartFinishAndPrivateReflection",
+        "status": "passed",
+        "durationMs": 23694
+      }
+    ]
+  }
+}

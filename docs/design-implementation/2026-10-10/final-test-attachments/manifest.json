@@ -1,0 +1,65 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2AF5973A-FF32-48D2-B61A-01CDE6D3F3F7",
+        "deviceName" : "iPhone 18 Pro",
+        "exportedFileName" : "7485F022-2712-4284-ADBB-6F1239EFDD43.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "largest-text-log_0_45EA5A94-4091-4909-B52B-0E2E9636BBC2.png",
+        "timestamp" : 1791632450.319
+      }
+    ],
+    "testIdentifier" : "FoLogUITests/testLargestTextCanStartAndSave()",
+    "testIdentifierURL" : "test://com.apple.xcode/FoLog/FoLogUITests/FoLogUITests/testLargestTextCanStartAndSave"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2AF5973A-FF32-48D2-B61A-01CDE6D3F3F7",
+        "deviceName" : "iPhone 18 Pro",
+        "exportedFileName" : "CB0CDC00-B75A-475D-A1A0-DE77561B0E56.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "schedule-editor_0_23955FCD-B887-446E-95C1-3056278518DA.png",
+        "timestamp" : 1791632460.391
+      }
+    ],
+    "testIdentifier" : "FoLogUITests/testRecurringScheduleSaves()",
+    "testIdentifierURL" : "test://com.apple.xcode/FoLog/FoLogUITests/FoLogUITests/testRecurringScheduleSaves"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2AF5973A-FF32-48D2-B61A-01CDE6D3F3F7",
+        "deviceName" : "iPhone 18 Pro",
+        "exportedFileName" : "9A9B420B-2914-432D-93B0-4E5C20257294.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "reflection_0_19B5B1FA-F996-4E37-96EC-2655F60C5106.png",
+        "timestamp" : 1791632494.763
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2AF5973A-FF32-48D2-B61A-01CDE6D3F3F7",
+        "deviceName" : "iPhone 18 Pro",
+        "exportedFileName" : "74D6B64B-0AA9-4301-A468-A7B2B580E2E6.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "focus-room_0_E4F7C15E-2D94-4034-8BED-1AAC4F2B3A8B.png",
+        "timestamp" : 1791632482.422
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2AF5973A-FF32-48D2-B61A-01CDE6D3F3F7",
+        "deviceName" : "iPhone 18 Pro",
+        "exportedFileName" : "26BCF22A-BC8B-427A-9BBE-2B9A995AB499.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "today_0_AF8B47D4-4941-4CB1-92B6-A093C9C55AE7.png",
+        "timestamp" : 1791632476.725
+      }
+    ],
+    "testIdentifier" : "FoLogUITests/testStartFinishAndPrivateReflection()",
+    "testIdentifierURL" : "test://com.apple.xcode/FoLog/FoLogUITests/FoLogUITests/testStartFinishAndPrivateReflection"
+  }
+]

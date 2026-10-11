@@ -1,0 +1,1 @@
+{"buildResult":"The project built successfully.","elapsedTime":14.916,"errors":[],"fullLogPath":"\/var\/folders\/yz\/7jkzd_p56tq_lchr71rt3fh00000gn\/T\/ActionArtifacts\/default\/BuildProject\/BuildProject-Log-20261007-224409.txt"}

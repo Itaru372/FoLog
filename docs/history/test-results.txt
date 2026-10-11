@@ -1,0 +1,19 @@
+
+🧪 Test
+
+Discovered 7 test(s):
+   FoLogTests/FoLogTests/testMalformedOrInventedCategoryRejected
+   FoLogTests/FoLogTests/testOnlyObservedMinuteCounts
+   FoLogTests/FoLogTests/testPauseExcludesRestAndBackground
+   FoLogTests/FoLogTests/testSessionPersistenceAndCascadingObservation
+   FoLogTests/FoLogTests/testSharedPayloadHasNoPrivateFields
+   FoLogUITests/FoLogUITests/testRecurringScheduleSaves
+   (...and 1 more)
+
+✅ 7 tests passed, 0 failed, 0 skipped (⏱️ 58.2s)
+  └ Files:
+     └── ~/Library/Developer/XcodeBuildMCP/workspaces/new-chat-4e9aaaf3412c/
+         ├── logs/test_sim_2026-10-07T13-15-27-194Z_pid23672_f1976189.log — Build Logs
+         ├── result-bundles/test_sim_2026-10-07T13-15-27-194Z_pid23672_f7169fe4.xcresult — Result Bundle
+         └── test-products/test_sim_2026-10-07T13-15-27-194Z_pid23672_5e5c2525.xctestproducts — Test Products
+
