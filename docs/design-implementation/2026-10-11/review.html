@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FoLog · UI review</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:#161616;background:#f6f6f6}body{margin:0;padding:48px 5vw}header{max-width:760px;margin:0 0 40px}h1{font-size:clamp(32px,5vw,56px);letter-spacing:-2px;margin:12px 0 20px}p{color:#666;line-height:1.8}.brand{font-weight:900;color:#e85a3d;font-size:26px}nav{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0}button{font:inherit;border:1px solid #ddd;border-radius:30px;background:white;padding:12px 20px;cursor:pointer}button[aria-pressed=true]{background:#161616;color:white}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:32px;align-items:start;max-width:1800px}figure{margin:0;max-width:380px}img{width:100%;border-radius:28px;display:block;border:1px solid #e3e3e3;background:white}figcaption{margin:14px 6px;font-weight:600;font-size:17px}small{display:block;color:#777;line-height:1.6;font-weight:400;margin-top:6px}footer{max-width:850px;margin-top:48px;color:#666;font-size:13px;line-height:1.8}a{color:#af3d28}figure[hidden]{display:none}
+</style>
+<header><div class="brand">FoLog</div><h1>自分の時間が、主役。</h1><p>Setlogの実画面から、余白・文字の強弱・広いタップ面・短い文言を分析。FoLogの色と太陽を残して、画面と操作を整えました。</p><nav aria-label="画面の絞り込み"><button aria-pressed="true" data-filter="all">すべて</button><button aria-pressed="false" data-filter="main">メイン画面</button><button aria-pressed="false" data-filter="sheet">シート</button><button aria-pressed="false" data-filter="accessibility">表示の確認</button></nav></header>
+<main>
+<figure data-group="main"><a href="home.png"><img src="home.png" alt="集中画面"></a><figcaption>集中<small>時間を選ぶ。始める。今日のログを見る。</small></figcaption></figure>
+<figure data-group="main"><a href="logs.png"><img src="logs.png" alt="ログ画面"></a><figcaption>ログ<small>7日間のまとまりと、見返しやすい記録の行。</small></figcaption></figure>
+<figure data-group="main"><a href="friends.png"><img src="friends.png" alt="友だち画面のレビュー用データ"></a><figcaption>友だち<small>架空のレビュー用データ。通信の確認ではありません。</small></figcaption></figure>
+<figure data-group="sheet"><a href="session-setup.png"><img src="session-setup.png" alt="開始前の確認"></a><figcaption>はじめる前に<small>時間・教科・カメラをひとつの画面で確認。</small></figcaption></figure>
+<figure data-group="sheet"><a href="settings.png"><img src="settings.png" alt="設定"></a><figcaption>設定<small>大きな行と短いラベル。詳しい説明はひとつ先へ。</small></figcaption></figure>
+<figure data-group="main"><a href="focus-room.png"><img src="focus-room.png" alt="集中タイマー"></a><figcaption>集中中<small>タイマーと操作を中心に、見やすく。</small></figcaption></figure>
+<figure data-group="sheet"><a href="reflection.png"><img src="reflection.png" alt="集中後の振り返り"></a><figcaption>振り返り<small>ひとつ選んで完了。あとからでも残せます。</small></figcaption></figure>
+<figure data-group="sheet"><a href="privacy-details.png"><img src="privacy-details.png" alt="画像と記録の説明"></a><figcaption>画像と記録<small>残すもの・共有するものを具体的に。</small></figcaption></figure>
+<figure data-group="accessibility"><a href="home-dark.jpg"><img src="home-dark.jpg" alt="ダークモードの集中画面"></a><figcaption>ダークモード<small>文字と面はシステムの色に追従。</small></figcaption></figure>
+<figure data-group="accessibility"><a href="largest-text-log.png"><img src="largest-text-log.png" alt="最大文字サイズのログ"></a><figcaption>最大文字サイズ<small>横に収まらない内容は縦に並べる。</small></figcaption></figure>
+</main>
+<footer>実装から取得したiPhone 18 Proシミュレータの画面です。開始・終了など短時間の操作テストも含むため、記録時間はレビュー用の値です。実機のカメラ・AI判定・友だちとの通信の検証は含みません。<br><a href="setlog-analysis.md">分析と実装の詳細</a></footer>
+<script>document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('figure').forEach(x=>x.hidden=b.dataset.filter!=='all'&&x.dataset.group!==b.dataset.filter)}))</script></html>

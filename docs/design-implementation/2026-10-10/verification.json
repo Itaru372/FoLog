@@ -1,0 +1,45 @@
+{
+  "date": "2026-10-10",
+  "app": "FoLog",
+  "bundle_id": "jp.folog.app",
+  "design": "Close Circle light revision",
+  "tests": {
+    "passed": 8,
+    "failed": 0,
+    "unit": 5,
+    "ui": 3,
+    "xcresult": "/private/tmp/folog-close-circle-complete.xcresult"
+  },
+  "simulators": [
+    {
+      "name": "iPhone 18 Pro",
+      "os": "27.0",
+      "actions": [
+        "Debug build",
+        "install",
+        "launch",
+        "tests"
+      ]
+    },
+    {
+      "name": "iPhone 17e",
+      "os": "27.0",
+      "actions": [
+        "Debug build",
+        "install",
+        "launch",
+        "visual QA"
+      ]
+    }
+  ],
+  "release_build": {
+    "platform": "iOS Simulator",
+    "success": true,
+    "signed": false,
+    "preexisting_runtime_header_warnings": 22
+  },
+  "icon_export_matches_asset": true,
+  "physical_camera_ai_validation": false,
+  "live_social_validation": false,
+  "final_result": "passed"
+}

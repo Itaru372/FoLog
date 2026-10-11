@@ -1,0 +1,23 @@
+.build/
+*.xcuserstate
+xcuserdata/
+FoLog/Resources/Models/*.gguf
+FoLog/Resources/Models/*.partial
+Native/LFMRuntime.xcframework/
+Config/Local.xcconfig
+.env
+.env.*
+!.env.example
+*.p12
+*.p8
+*.mobileprovision
+.DS_Store
+
+# Local account and authentication setup screenshots
+docs/history/apple-auth-setup.png
+docs/history/apple-auth-enabled.png
+docs/history/supabase-free-setup.png
+docs/supabase-folog.png
+docs/folog-apple-auth.png
+
+work/

@@ -1,0 +1,21 @@
+{
+  "verifiedAt": "2026-10-07",
+  "platform": "macOS Apple Silicon Metal",
+  "engine": "same LFMNativeEngine.mm used by iOS",
+  "fixture": "synthetically rendered math worksheet; no personal image",
+  "modelRevision": "6f730e9a2c454e8af9adc29db58e638e01e5957f",
+  "llamaRevision": "b9acf138a1e28ce1fc23b5a4fc4b12444b50f7ea",
+  "passes": [
+    {
+      "seconds": 3.9,
+      "activity": "study",
+      "subject": "math"
+    },
+    {
+      "seconds": 3.5,
+      "activity": "study",
+      "subject": "math"
+    }
+  ],
+  "physicalIPhoneInferenceVerified": false
+}

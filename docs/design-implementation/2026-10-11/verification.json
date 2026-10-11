@@ -1,0 +1,152 @@
+{
+  "date": "2026-10-11",
+  "simulator": "iPhone 18 Pro",
+  "runtime": "iOS 27.0",
+  "debugBuild": {
+    "summary": {
+      "status": "SUCCEEDED",
+      "durationMs": 8056,
+      "target": "simulator"
+    },
+    "artifacts": {
+      "buildLogPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/logs/build_sim_2026-10-11T09-57-54-004Z_pid89426_33fac34c.log"
+    },
+    "warningCount": 0
+  },
+  "releaseBuild": {
+    "summary": {
+      "status": "SUCCEEDED",
+      "durationMs": 9954,
+      "target": "simulator"
+    },
+    "artifacts": {
+      "buildLogPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/logs/build_sim_2026-10-11T09-58-07-078Z_pid89426_aa94b4b0.log"
+    },
+    "warningCount": 0
+  },
+  "regressionTests": {
+    "summary": {
+      "status": "SUCCEEDED",
+      "durationMs": 133110,
+      "counts": {
+        "passed": 9,
+        "failed": 0,
+        "skipped": 0
+      },
+      "target": "simulator"
+    },
+    "artifacts": {
+      "buildLogPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/logs/test_sim_2026-10-11T09-49-57-685Z_pid89426_11add951.log",
+      "xcresultPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/result-bundles/test_sim_2026-10-11T09-49-57-685Z_pid89426_04582cf3.xcresult",
+      "testProductsPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/test-products/test_sim_2026-10-11T09-49-57-685Z_pid89426_41d20f68.xctestproducts"
+    },
+    "testCases": [
+      {
+        "suite": "FoLogTests",
+        "test": "testMalformedOrInventedCategoryRejected",
+        "status": "passed",
+        "durationMs": 5
+      },
+      {
+        "suite": "FoLogTests",
+        "test": "testOnlyObservedMinuteCounts",
+        "status": "passed",
+        "durationMs": 0
+      },
+      {
+        "suite": "FoLogTests",
+        "test": "testPauseExcludesRestAndBackground",
+        "status": "passed",
+        "durationMs": 0
+      },
+      {
+        "suite": "FoLogTests",
+        "test": "testSessionPersistenceAndCascadingObservation",
+        "status": "passed",
+        "durationMs": 45
+      },
+      {
+        "suite": "FoLogTests",
+        "test": "testSharedPayloadHasNoPrivateFields",
+        "status": "passed",
+        "durationMs": 3
+      },
+      {
+        "suite": "FoLogUITests",
+        "test": "testLargestTextCanStartAndSave",
+        "status": "passed",
+        "durationMs": 34895
+      },
+      {
+        "suite": "FoLogUITests",
+        "test": "testRecurringScheduleSaves",
+        "status": "passed",
+        "durationMs": 20233
+      },
+      {
+        "suite": "FoLogUITests",
+        "test": "testSettingsPrivacyAndSetupDismissal",
+        "status": "passed",
+        "durationMs": 17465
+      },
+      {
+        "suite": "FoLogUITests",
+        "test": "testStartFinishAndPrivateReflection",
+        "status": "passed",
+        "durationMs": 34849
+      }
+    ],
+    "warningCount": 0
+  },
+  "navigationTest": {
+    "summary": {
+      "status": "SUCCEEDED",
+      "durationMs": 30053,
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0
+      },
+      "target": "simulator"
+    },
+    "artifacts": {
+      "buildLogPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/logs/test_sim_2026-10-11T09-55-50-115Z_pid89426_3e80fb5b.log",
+      "xcresultPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/result-bundles/test_sim_2026-10-11T09-55-50-115Z_pid89426_0a50f07b.xcresult",
+      "testProductsPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/test-products/test_sim_2026-10-11T09-55-50-115Z_pid89426_5ffc2e9d.xctestproducts"
+    },
+    "testCases": [
+      {
+        "suite": "FoLogUITests",
+        "test": "testHomeLogAndFriendsNavigation",
+        "status": "passed",
+        "durationMs": 22358
+      }
+    ],
+    "warningCount": 0
+  },
+  "totalDistinctTestsPassed": 10,
+  "visualReview": [
+    "home",
+    "logs",
+    "friends (ephemeral mock data)",
+    "settings",
+    "setup",
+    "focus room",
+    "reflection",
+    "largest text",
+    "dark mode"
+  ],
+  "notes": [
+    "Final adaptive tint adjustment was built in Debug and Release and visually reviewed after the behavioral test runs.",
+    "Simulator automation initially failed due to testmanagerd sockets; reboot recovered it.",
+    "XcodeBuildMCP elementRef taps did not navigate despite success responses; XCTest navigation was verified instead.",
+    "Existing native LFMRuntime header warnings remain."
+  ],
+  "notVerified": [
+    "physical-device camera",
+    "on-device AI inference",
+    "Apple authentication",
+    "real friend sharing",
+    "iOS 18-25 fallback runtime"
+  ]
+}

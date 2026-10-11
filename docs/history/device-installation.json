@@ -1,0 +1,27 @@
+{
+  "verifiedAt": "2026-10-07",
+  "deviceName": "[redacted]",
+  "deviceUDID": "[redacted]",
+  "model": "iPhone 17 (iPhone18,3)",
+  "bundleID": "jp.folog.app",
+  "configuration": "Debug LOCAL_ONLY",
+  "signedTeam": "[redacted]",
+  "freshBuildSucceeded": true,
+  "modelsVerifiedAndBundled": true,
+  "temporaryBuiltAppPath": "[redacted]",
+  "temporaryBuildRemovedAfterInstall": true,
+  "installExitCode": 0,
+  "installedAppURL": "[redacted]",
+  "launchOutcome": "success",
+  "processIdentifier": 3504,
+  "physicalCameraInference": "awaiting user verification",
+  "shutterSoundVerified": false,
+  "longSessionThermalVerified": false,
+  "packagingVerification": {
+    "installedBuild": "model SHA-256 independently verified before install; build-phase verifier had Python compatibility error",
+    "fixedBuild": "Python compatibility and fail-fast checks fixed; post-install Xcode build succeeded with SHA-256 checks",
+    "sameApplicationRuntimeCode": true,
+    "fixedBuildLog": "BuildProject-Log-20261007-224409.txt"
+  },
+  "processAliveAfterLaunch": true
+}

@@ -1,0 +1,34 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
+import { createRemoteJWKSet, jwtVerify } from 'https://esm.sh/jose@6.1.0';
+
+const appleKeys = createRemoteJWKSet(new URL('https://appleid.apple.com/auth/keys'));
+const reply = (status: number, message: string) => new Response(JSON.stringify({ message }), { status, headers: { 'Content-Type': 'application/json' } });
+Deno.serve(async (request: Request) => {
+  if (request.method !== 'POST') return reply(405, 'POST required');
+  const auth = request.headers.get('Authorization');
+  if (!auth?.startsWith('Bearer ')) return reply(401, 'Authentication required');
+  const url = Deno.env.get('SUPABASE_URL')!;
+  const client = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } });
+  const { data: { user }, error } = await client.auth.getUser(auth.slice(7));
+  if (error || !user) return reply(401, 'Invalid session');
+  const identity = user.identities?.find(i => i.provider === 'apple');
+  if (!identity) return reply(400, 'Apple identity required');
+  try {
+    const body = await request.json();
+    if (typeof body.appleAuthorizationCode !== 'string' || body.appleAuthorizationCode.length > 2048) return reply(400, 'Fresh Apple authorization required');
+    const clientID = Deno.env.get('APPLE_CLIENT_ID');
+    const clientSecret = Deno.env.get('APPLE_CLIENT_SECRET');
+    if (!clientID || !clientSecret) return reply(503, 'Apple revocation configuration required');
+    const exchange = await fetch('https://appleid.apple.com/auth/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: clientID, client_secret: clientSecret, code: body.appleAuthorizationCode, grant_type: 'authorization_code' }) });
+    if (!exchange.ok) return reply(400, 'Apple authorization expired');
+    const tokens = await exchange.json();
+    const { payload } = await jwtVerify(tokens.id_token, appleKeys, { issuer: 'https://appleid.apple.com', audience: clientID });
+    if (payload.sub !== identity.identity_data?.sub) return reply(403, 'Apple identity mismatch');
+    const revoke = await fetch('https://appleid.apple.com/auth/revoke', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: clientID, client_secret: clientSecret, token: tokens.refresh_token, token_type_hint: 'refresh_token' }) });
+    if (!revoke.ok) return reply(502, 'Apple revocation failed');
+    const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+    const deletion = await admin.auth.admin.deleteUser(user.id);
+    if (deletion.error) return reply(502, 'Account deletion failed');
+    return reply(200, 'Deleted');
+  } catch { return reply(400, 'Unable to verify Apple authorization'); }
+});
