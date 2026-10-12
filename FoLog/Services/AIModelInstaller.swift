@@ -1,0 +1,164 @@
+import Foundation
+import CryptoKit
+import Observation
+
+@Observable @MainActor final class AIModelInstaller {
+    let choice: AIModelChoice
+    var installed: Bool
+    var progress = 0.0
+    var status = "必要なAIを、このiPhoneに。"
+    var errorMessage: String?
+    var downloading = false
+    private var task: Task<Void, Never>?
+    init(choice: AIModelChoice = .current) { self.choice = choice; installed = choice.installed }
+    func install() {
+        guard !downloading, !installed else { return }
+        downloading = true; errorMessage = nil
+        task = Task {
+            do {
+                try await ModelDownloader.install(choice) { fraction, label in
+                    Task { @MainActor in guard self.downloading else { return }; self.progress = fraction; self.status = label }
+                }
+                installed = true; progress = 1; status = "準備できたよ。オフラインでも使えます。"
+            } catch is CancellationError { status = "ダウンロードを中断しました。もう一度続けられます。" }
+            catch let error as URLError where error.code == .cancelled { status = "ダウンロードを中断しました。もう一度続けられます。" }
+            catch { errorMessage = error.localizedDescription; status = "接続を確認して、もう一度試してね。" }
+            downloading = false; task = nil
+        }
+    }
+    func cancel() { task?.cancel() }
+}
+private enum ModelDownloader {
+    struct Repository: Decodable {
+        struct File: Decodable {
+            struct LFS: Decodable { let sha256: String; let size: Int64 }
+            let rfilename: String
+            let size: Int64?
+            let lfs: LFS?
+        }
+        let sha: String
+        let siblings: [File]
+    }
+    static func install(_ choice: AIModelChoice, progress: @escaping @Sendable (Double, String) -> Void) async throws {
+        let fm = FileManager.default
+        let destination = choice.directory
+        try fm.createDirectory(at: destination, withIntermediateDirectories: true)
+        var excluded = URLResourceValues(); excluded.isExcludedFromBackup = true
+        var directory = destination; try directory.setResourceValues(excluded)
+        let metadata = URL(string: "https://huggingface.co/api/models/\(choice.repository)/revision/\(choice.revision)?blobs=true")!
+        let (data, response) = try await URLSession.shared.data(from: metadata)
+        try validate(response)
+        let repo = try JSONDecoder().decode(Repository.self, from: data)
+        guard repo.sha == choice.revision else { throw failure("AIのバージョンを確認できませんでした。") }
+        let files = repo.siblings.filter {
+            !$0.rfilename.contains("/") && ($0.rfilename.hasSuffix(".json") || $0.rfilename.hasSuffix(".safetensors") || $0.rfilename.hasSuffix(".jinja") || $0.rfilename == "LICENSE")
+        }
+        guard files.contains(where: { $0.rfilename.hasSuffix(".safetensors") }), files.contains(where: { $0.rfilename == "config.json" }), files.contains(where: { $0.rfilename == "tokenizer.json" }) else { throw failure("AIのファイルが不足しています。") }
+        let required = files.reduce(Int64(0)) { $0 + ($1.size ?? 0) }
+        let free = try destination.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage ?? 0
+        guard free > required + 300_000_000 else { throw failure("AIの準備には約\(ByteCountFormatter.string(fromByteCount: required + 300_000_000, countStyle: .file))の空き容量が必要です。") }
+        var completed: Int64 = 0
+        for file in files {
+            try Task.checkCancellation()
+            let output = destination.appending(path: file.rfilename)
+            let expected = file.size ?? file.lfs?.size ?? 0
+            if fm.fileExists(atPath: output.path), try await verified(output, file: file) {
+                completed += expected; continue
+            }
+            progress(Double(completed) / Double(max(1, required)), "Hugging Faceから\(choice.size)をダウンロード中…")
+            let url = URL(string: "https://huggingface.co/\(choice.repository)/resolve/\(choice.revision)/\(file.rfilename)")!
+            var request = URLRequest(url: url); request.timeoutInterval = 600
+            let base = completed
+            let (temporary, response) = try await ModelFileDownload.fetch(request, resumeFile: destination.appending(path: file.rfilename + ".resume")) { fraction in
+                progress(Double(base + Int64(Double(expected) * fraction)) / Double(max(1, required)), "Hugging Faceから\(choice.size)をダウンロード中…")
+            }
+            defer { try? fm.removeItem(at: temporary) }
+            try validate(response); try Task.checkCancellation()
+            guard try await verified(temporary, file: file) else { throw failure("ダウンロードしたAIを確認できませんでした。再試行してね。") }
+            if fm.fileExists(atPath: output.path) { try fm.removeItem(at: output) }
+            try fm.moveItem(at: temporary, to: output)
+            completed += expected
+            progress(Double(completed) / Double(max(1, required)), "AIのファイルを確認しています…")
+        }
+        try Task.checkCancellation()
+        try Data(choice.revision.utf8).write(to: destination.appending(path: ".installed"), options: .atomic)
+    }
+    static func verified(_ url: URL, file: Repository.File) async throws -> Bool {
+        let length = (try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.int64Value
+        guard length == (file.size ?? file.lfs?.size) else { return false }
+        if let lfs = file.lfs {
+            let handle = try FileHandle(forReadingFrom: url); defer { try? handle.close() }
+            var hash = SHA256()
+            while let chunk = try handle.read(upToCount: 4 * 1024 * 1024), !chunk.isEmpty {
+                try Task.checkCancellation(); hash.update(data: chunk)
+            }
+            return hash.finalize().map { String(format: "%02x", $0) }.joined() == lfs.sha256
+        }
+        return true
+    }
+    static func validate(_ response: URLResponse) throws {
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw failure("Hugging Faceに接続できませんでした。") }
+    }
+    static func failure(_ message: String) -> NSError { NSError(domain: "FoLog.Model", code: 1, userInfo: [NSLocalizedDescriptionKey: message]) }
+}
+
+// Keeps progress live during multi-GB weight downloads. URLSession's completion
+// temporary file is moved before its callback returns; cancellation is race-safe.
+private final class ModelFileDownload: @unchecked Sendable {
+    private let lock = NSLock()
+    private var task: URLSessionDownloadTask?
+    private var observation: NSKeyValueObservation?
+    private var cancelled = false
+    private let resumeFile: URL
+    init(resumeFile: URL) { self.resumeFile = resumeFile }
+    static func fetch(_ request: URLRequest, resumeFile: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> (URL, URLResponse) {
+        for attempt in 0..<3 {
+            let operation = ModelFileDownload(resumeFile: resumeFile)
+            do {
+                return try await withTaskCancellationHandler {
+                    try await withCheckedThrowingContinuation { continuation in
+                        operation.start(request, progress: progress, continuation: continuation)
+                    }
+                } onCancel: { operation.cancel() }
+            } catch let error as URLError where error.code != .cancelled && attempt < 2 {
+                try await Task.sleep(for: .seconds(attempt + 1))
+            }
+        }
+        throw URLError(.networkConnectionLost)
+    }
+    private func start(_ request: URLRequest, progress: @escaping @Sendable (Double) -> Void, continuation: CheckedContinuation<(URL, URLResponse), Error>) {
+        lock.withLock {
+            guard !cancelled else { continuation.resume(throwing: CancellationError()); return }
+            let completion: @Sendable (URL?, URLResponse?, Error?) -> Void = { [self] url, response, error in
+                lock.withLock { observation = nil; self.task = nil }
+                if let error {
+                    if let data = (error as NSError).userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
+                        try? data.write(to: resumeFile, options: .atomic)
+                    } else { try? FileManager.default.removeItem(at: resumeFile) }
+                    continuation.resume(throwing: error); return
+                }
+                try? FileManager.default.removeItem(at: resumeFile)
+                guard let url, let response else { continuation.resume(throwing: URLError(.badServerResponse)); return }
+                do {
+                    let retained = URL.temporaryDirectory.appending(path: "folog-model-" + UUID().uuidString)
+                    try FileManager.default.moveItem(at: url, to: retained)
+                    continuation.resume(returning: (retained, response))
+                } catch { continuation.resume(throwing: error) }
+            }
+            let task: URLSessionDownloadTask
+            if let resume = try? Data(contentsOf: resumeFile) { task = URLSession.shared.downloadTask(withResumeData: resume, completionHandler: completion) }
+            else { task = URLSession.shared.downloadTask(with: request, completionHandler: completion) }
+            self.task = task
+            observation = task.progress.observe(\.fractionCompleted, options: [.new]) { value, _ in progress(value.fractionCompleted) }
+            task.resume()
+        }
+    }
+    private func cancel() {
+        lock.withLock {
+            cancelled = true
+            task?.cancel(byProducingResumeData: { [resumeFile] data in
+                if let data { try? data.write(to: resumeFile, options: .atomic) }
+            })
+        }
+    }
+}

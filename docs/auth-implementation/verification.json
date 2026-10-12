@@ -1,0 +1,36 @@
+{
+  "date": "2026-10-11",
+  "web_url": "https://folog-auth-itaru372s-projects.vercel.app/",
+  "vercel_project": "prj_pdPNnTwvaBBXJsVlBuA1vhQk6BzN",
+  "deployment_id": "dpl_JksNAJvEPJAQ4FacprvboxwLc7gw",
+  "deployment_state": "READY",
+  "public_access": "passed_sso_disabled_after_explicit_user_approval",
+  "public_access_verified_at": "2026-10-12T01:28:04Z",
+  "public_access_http": 200,
+  "public_login_page_render": "passed_with_public_test_attempt",
+  "smtp": "custom_smtp_not_configured_team_addresses_only",
+  "supabase_passkey_challenge": "passed",
+  "delete_account_unauthorized_http": 401,
+  "delete_account_function_version": 2,
+  "ios_unit_tests": {
+    "passed": 15,
+    "failed": 0,
+    "skipped": 2
+  },
+  "release_simulator_build": "passed",
+  "node_tests": {
+    "passed": 3,
+    "failed": 0
+  },
+  "deno_tests": {
+    "passed": 1,
+    "failed": 0
+  },
+  "deno_typecheck": "passed",
+  "web_viewports": [
+    "default",
+    "390x844"
+  ],
+  "physical_face_id_and_mail_return": "not_verified",
+  "live_account_creation_and_deletion": "not_verified"
+}

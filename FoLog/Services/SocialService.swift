@@ -7,6 +7,7 @@ import SwiftData
 struct BackendConfig: Codable {
     let url: String
     let publishableKey: String
+    let webAuthURL: URL?
     static var bundled: BackendConfig? {
         guard let path = Bundle.main.url(forResource: "Backend", withExtension: "json"),
               let data = try? Data(contentsOf: path), let config = try? JSONDecoder().decode(Self.self, from: data),
@@ -27,6 +28,12 @@ struct FriendProfile: Codable, Identifiable {
     var display_name: String
     var avatar: Int
     var focusing: Bool?
+    var activity: SharedActivity? = nil
+    var expires_at: Date? = nil
+    var currentActivity: SharedActivity? {
+        if let expires_at, expires_at <= .now { return nil }
+        return activity ?? (focusing == true ? .focusing : nil)
+    }
 }
 struct FriendCard: Codable, Identifiable {
     let id: UUID
@@ -50,14 +57,21 @@ enum SocialError: LocalizedError {
 @Observable @MainActor final class SocialService {
     var friends: [FriendProfile] = []
     var cards: [FriendCard] = []
+    var groups: [FriendGroup] = []
+    var incomingInvite: SocialInvite?
+
     var errorMessage: String?
     var userID: UUID?
     var busy = false
     var inviteCode: String?
     var sharePresence = false
+    private var presenceTask: Task<Void, Never>?
+    private var presenceVersion = UUID()
+    private var pendingActivity: SharedActivity?
     private var session: AuthSession?
     private var expiration = Date.distantPast
     private var nonce = ""
+    private let webAuthentication = WebAuthentication()
     private var flushing: Task<Void, Never>?
     private var refreshingToken: Task<Data, Error>?
     private var withdrawing = Set<UUID>()
@@ -82,8 +96,40 @@ enum SocialError: LocalizedError {
         }; return d
     }()
     init() {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--ui-test") || ProcessInfo.processInfo.arguments.contains("--design-preview") { return }
+        #endif
         guard available else { return }
         if let data = SecureStore.read(), let session = try? decoder.decode(AuthSession.self, from: data) { self.session = session; userID = session.user.id; expiration = Date(timeIntervalSince1970: session.expires_at ?? 0) }
+    }
+    func signInWithPasskey() async {
+        guard !busy else { return }
+        busy = true; errorMessage = nil; defer { busy = false }
+        do {
+            let data = try await authenticateWeb()
+            try acceptAuth(data)
+            _ = try await request("/rest/v1/rpc/ensure_profile", method: "POST", object: [:])
+            await refresh()
+        } catch {
+            if (error as? ASWebAuthenticationSessionError)?.code != .canceledLogin { errorMessage = error.localizedDescription }
+        }
+    }
+    func handleAuthenticationURL(_ url: URL) -> Bool { webAuthentication.handleCallback(url) }
+    private func authenticateWeb(expectedUserID: UUID? = nil) async throws -> Data {
+        guard available, let config, let webURL = config.webAuthURL else { throw SocialError.unavailable }
+        let data = try await webAuthentication.signIn(at: webURL, reauthenticating: expectedUserID != nil)
+        let candidate = try decoder.decode(AuthSession.self, from: data)
+        guard !candidate.access_token.isEmpty, !candidate.refresh_token.isEmpty else { throw SocialError.expired }
+        var validation = URLRequest(url: URL(string: config.url + "/auth/v1/user")!)
+        validation.setValue(config.publishableKey, forHTTPHeaderField: "apikey")
+        validation.setValue("Bearer \(candidate.access_token)", forHTTPHeaderField: "Authorization")
+        validation.timeoutInterval = 20
+        let (userData, response) = try await URLSession.shared.data(for: validation)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw SocialError.expired }
+        let user = try decoder.decode(AuthSession.User.self, from: userData)
+        guard user.id == candidate.user.id else { throw SocialError.expired }
+        if let expectedUserID, user.id != expectedUserID { throw WebAuthenticationError.wrongAccount }
+        return data
     }
     func prepareApple(_ request: ASAuthorizationAppleIDRequest) {
         var bytes = [UInt8](repeating: 0, count: 32)
@@ -144,12 +190,17 @@ enum SocialError: LocalizedError {
         return body
     }
     func refresh() async {
-        guard userID != nil else { return }
+        guard let account = userID else { return }
         do {
             let friendData = try await request("/rest/v1/rpc/friend_list", method: "POST", object: [:])
+            guard userID == account else { return }
             friends = try decoder.decode([FriendProfile].self, from: friendData)
             let cardData = try await request("/rest/v1/rpc/friend_cards", method: "POST", object: [:])
+            guard userID == account else { return }
             cards = try decoder.decode([FriendCard].self, from: cardData)
+            let groupData = try await request("/rest/v1/rpc/group_list", method: "POST", object: [:])
+            guard userID == account else { return }
+            groups = try decoder.decode([FriendGroup].self, from: groupData)
         } catch { errorMessage = error.localizedDescription }
     }
     func createInvite() async {
@@ -168,9 +219,54 @@ enum SocialError: LocalizedError {
         catch { errorMessage = error.localizedDescription }
     }
     func presence(focusing: Bool) async {
-        guard userID != nil else { return }
-        do { _ = try await request("/rest/v1/rpc/set_presence", method: "POST", object: ["is_focusing": focusing && sharePresence]) }
-        catch { /* Expiring server presence handles network loss. */ }
+        await presence(activity: focusing ? .focusing : nil)
+    }
+    func presence(activity: SharedActivity?) async {
+        guard let account = userID else { return }
+        pendingActivity = sharePresence ? activity : nil
+        presenceVersion = UUID()
+        if let presenceTask { await presenceTask.value; return }
+        let task = Task {
+            while userID == account {
+                let version = presenceVersion
+                let value: Any = pendingActivity?.rawValue as Any? ?? NSNull()
+                do { _ = try await request("/rest/v1/rpc/set_activity_presence", method: "POST", object: ["activity_code": value]) }
+                catch { /* Presence expires if the network is unavailable. */ }
+                if version == presenceVersion { break }
+            }
+        }
+        presenceTask = task; await task.value; presenceTask = nil
+    }
+    func createGroup(name: String, emoji: String, friends: Set<UUID>) async -> UUID? {
+        do {
+            let data = try await request("/rest/v1/rpc/create_group", method: "POST", object: ["group_name": name.trimmingCharacters(in: .whitespacesAndNewlines), "group_emoji": emoji, "friend_ids": friends.map(\.uuidString)])
+            let id = try decoder.decode(UUID.self, from: data)
+            await refresh()
+            return id
+        } catch { errorMessage = error.localizedDescription; return nil }
+    }
+    func groupMembers(_ id: UUID) async throws -> [FriendProfile] {
+        let data = try await request("/rest/v1/rpc/group_members", method: "POST", object: ["target_group": id.uuidString])
+        return try decoder.decode([FriendProfile].self, from: data)
+    }
+    func createGroupInvite(_ id: UUID) async throws -> SocialInvite {
+        let data = try await request("/rest/v1/rpc/create_group_invite", method: "POST", object: ["target_group": id.uuidString])
+        return SocialInvite(kind: .group, code: try decoder.decode(String.self, from: data))
+    }
+    func accept(_ invite: SocialInvite) async -> Bool {
+        errorMessage = nil
+        do {
+            let endpoint = invite.kind == .group ? "redeem_group_invite" : "redeem_invite"
+            let data = try await request("/rest/v1/rpc/" + endpoint, method: "POST", object: ["invite_code": invite.code])
+            guard try decoder.decode(Bool.self, from: data) else { throw SocialError.failed(409) }
+            await refresh(); return true
+        } catch { errorMessage = error.localizedDescription; return false }
+    }
+    func leaveGroup(_ id: UUID) async -> Bool {
+        do {
+            _ = try await request("/rest/v1/rpc/leave_group", method: "POST", object: ["target_group": id.uuidString])
+            await refresh(); return true
+        } catch { errorMessage = error.localizedDescription; return false }
     }
     func enqueue(_ session: FocusSession, context: ModelContext) {
         guard available, let userID, session.endedAt != nil else { return }
@@ -228,9 +324,24 @@ enum SocialError: LocalizedError {
     func signOut(context: ModelContext) async {
         await presence(focusing: false)
         _ = try? await request("/auth/v1/logout?scope=local", method: "POST", object: [:])
-        SecureStore.delete(); session = nil; userID = nil; friends = []; cards = []; sharePresence = false
+        SecureStore.delete(); session = nil; userID = nil; friends = []; cards = []; groups = []; inviteCode = nil; incomingInvite = nil; sharePresence = false
         (try? context.fetch(FetchDescriptor<ShareJob>()))?.forEach { context.delete($0) }; try? context.save()
     }
+    func deleteAccount(context: ModelContext) async -> Bool {
+        guard let expectedUserID = userID, !busy else { return false }
+        busy = true; errorMessage = nil; defer { busy = false }
+        do {
+            let data = try await authenticateWeb(expectedUserID: expectedUserID)
+            try acceptAuth(data)
+            _ = try await request("/functions/v1/delete-account", method: "POST", object: [:])
+            await signOut(context: context)
+            return true
+        } catch {
+            if (error as? ASWebAuthenticationSessionError)?.code != .canceledLogin { errorMessage = error.localizedDescription }
+            return false
+        }
+    }
+    // Kept for the release-time Sign in with Apple migration and token revocation.
     func deleteAccount(authorization: Result<ASAuthorization, Error>, context: ModelContext) async {
         do {
             let credential = try authorization.get().credential as? ASAuthorizationAppleIDCredential

@@ -14,6 +14,12 @@ import SwiftData
     var errorMessage: String?
     var showSetup = false
     var setupMinutes = 25
+    var sharedActivity: SharedActivity? {
+        guard active != nil else { return nil }
+        if isResting { return .resting }
+        if isPaused { return nil }
+        return SharedActivity(lastResultAt.map { elapsed - $0 < 90 } == true ? latestResult?.activity : nil)
+    }
     let camera = CameraService()
     private let lfm = LFMService()
     private var clock = FocusClock()
@@ -24,6 +30,7 @@ import SwiftData
     private var restEnds: Double?
     private var targetAnnounced = false
     private var recordWithCamera = true
+    private var lastResultAt: Double?
     private var thermalPaused = false
     private var recoveringCamera = false
     private var context: ModelContext?
@@ -40,7 +47,7 @@ import SwiftData
         thermalPaused = false
         context?.insert(session); active = session; completed = nil
         clock = FocusClock(); elapsed = 0; isPaused = false; isResting = false; targetAnnounced = false
-        generation = UUID(); latestResult = nil; nextSample = 0
+        generation = UUID(); latestResult = nil; lastResultAt = nil; nextSample = 0
         let token = generation
         #if DEBUG
         let reviewing = ProcessInfo.processInfo.arguments.contains("--design-preview") && ProcessInfo.processInfo.arguments.contains("--design-focus")
@@ -52,10 +59,10 @@ import SwiftData
         #endif
         UIApplication.shared.isIdleTimerDisabled = true
         save()
-        let ready = cameraEnabled ? await camera.start() : false
+        let ready = cameraEnabled && AIModelChoice.current.installed ? await camera.start() : false
         guard generation == token, active?.id == session.id, !isPaused, !isResting else { camera.stop(); return }
         cameraReady = ready
-        aiStatus = cameraReady ? "画像AIを準備しています…" : "タイマーで記録中 · 画像の判定なし"
+        aiStatus = cameraReady ? "画像AIを準備しています…" : cameraEnabled && !AIModelChoice.current.installed ? "設定からAIをインストールしてね。時間は記録しています" : "タイマーで記録中 · 画像の判定なし"
         timer = Task { [weak self] in
             while !Task.isCancelled {
                 self?.tick()
@@ -104,7 +111,7 @@ import SwiftData
                 guard self.generation == token, !self.isPaused, !self.isResting, let session = self.active else { return }
                 let observation = DeskObservation(offset: offset, result: result)
                 observation.coveredUntil = min(self.elapsed, offset + 60)
-                session.observations.append(observation); self.latestResult = result
+                session.observations.append(observation); self.latestResult = result; self.lastResultAt = offset
                 self.aiStatus = result.activity == .unknown ? "この1分は判定できませんでした" : "\(result.activity.label) · \(result.subject.inferredLabel)と推定"
                 self.save()
             } catch {
@@ -114,6 +121,7 @@ import SwiftData
         }
     }
     func pause() {
+        latestResult = nil; lastResultAt = nil
         clock.pause(at: ProcessInfo.processInfo.systemUptime); elapsed = clock.accumulated
         active?.activeSeconds = elapsed; aiStatus = "準備できたら、また続きから。"; isPaused = true; generation = UUID(); lfm.cancel(); camera.stop(); cameraReady = false
         if let last = active?.observations.last { last.coveredUntil = min(elapsed, last.offset + 60) }
@@ -125,7 +133,7 @@ import SwiftData
         isResting = false; restEnds = nil
         let tooHot = ProcessInfo.processInfo.thermalState == .serious || ProcessInfo.processInfo.thermalState == .critical
         thermalPaused = recordWithCamera && tooHot
-        let ready = recordWithCamera && !tooHot ? await camera.start() : false
+        let ready = recordWithCamera && AIModelChoice.current.installed && !tooHot ? await camera.start() : false
         guard active != nil, generation == token else { camera.stop(); return }
         cameraReady = ready
         aiStatus = cameraReady ? "画像AIを準備しています…" : thermalPaused ? "iPhoneが熱いため画像AIはお休み中。時間は記録しています" : "タイマーで記録中 · 画像の判定なし"

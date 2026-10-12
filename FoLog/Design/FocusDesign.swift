@@ -89,12 +89,17 @@ struct ProfileAvatar: View {
     let name: String
     var style = 0
     var focusing = false
+    var activity: SharedActivity? = nil
     var body: some View {
         Text(String(name.prefix(1))).font(.system(size: 20, weight: .bold, design: .rounded)).foregroundStyle(.black.opacity(0.85))
             .frame(width: 48, height: 48).background(Palette.avatar(style), in: Circle())
             .overlay(alignment: .bottomTrailing) {
-                if focusing { Circle().fill(Color.green).frame(width: 13, height: 13).overlay(Circle().stroke(Palette.background, lineWidth: 2)) }
-            }.accessibilityLabel(name + (focusing ? "、集中中" : ""))
+                if let activity {
+                    Text(activity.emoji).font(.system(size: 17)).frame(width: 28, height: 28)
+                        .background(Palette.background, in: Circle()).offset(x: 7, y: 5)
+                } else if focusing { Circle().fill(Color.green).frame(width: 13, height: 13).overlay(Circle().stroke(Palette.background, lineWidth: 2)) }
+            }.accessibilityElement(children: .ignore)
+            .accessibilityLabel(name + (activity.map { "、" + $0.label } ?? (focusing ? "、集中中" : "")))
     }
 }
 struct Card<Content: View>: View {

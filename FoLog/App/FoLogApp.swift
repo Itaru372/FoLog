@@ -4,6 +4,7 @@ import SwiftData
 @main struct FoLogApp: App {
     @State private var focus = FocusCoordinator()
     @State private var social = SocialService()
+    @State private var modelInstaller = AIModelInstaller()
     private let container: Result<ModelContainer, Error> = Result {
         #if DEBUG
         let testing = ProcessInfo.processInfo.arguments.contains("--ui-test")
@@ -30,7 +31,7 @@ import SwiftData
         WindowGroup {
             switch container {
             case .success(let container):
-                RootView().environment(focus).environment(social).modelContainer(container).environment(\.locale, Locale(identifier: "ja_JP")).fontDesign(.rounded).tint(Palette.interactive).foregroundStyle(Palette.ink)
+                RootView().environment(focus).environment(social).environment(modelInstaller).modelContainer(container).environment(\.locale, Locale(identifier: "ja_JP")).fontDesign(.rounded).tint(Palette.interactive).foregroundStyle(Palette.ink)
             case .failure:
                 ContentUnavailableView("記録を開けませんでした", systemImage: "externaldrive.badge.exclamationmark", description: Text("空き容量を確認してアプリを開き直してください。記録は削除していません。"))
             }
@@ -67,10 +68,12 @@ struct RootView: View {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--design-preview") {
                 social.friends = [
-                    FriendProfile(id: UUID(), display_name: "あお", avatar: 0, focusing: true),
-                    FriendProfile(id: UUID(), display_name: "はる", avatar: 3, focusing: true),
+                    FriendProfile(id: UUID(), display_name: "あお", avatar: 0, focusing: true, activity: .study),
+                    FriendProfile(id: UUID(), display_name: "はる", avatar: 3, focusing: true, activity: .reading),
                     FriendProfile(id: UUID(), display_name: "りく", avatar: 2, focusing: false)
                 ]
+                social.groups = [FriendGroup(id: UUID(), name: "放課後のいつメン", emoji: "🌱", owner_id: UUID(), member_count: 3)]
+                if ProcessInfo.processInfo.arguments.contains("--design-friends") { tab = 2 }
                 if ProcessInfo.processInfo.arguments.contains("--design-focus") {
                     await focus.start(minutes: 25, subject: .english, cameraEnabled: false)
                 }
@@ -78,11 +81,19 @@ struct RootView: View {
             #endif
             scheduleService.onOpen = { id in incomingSchedule = schedules.first { $0.id == id } }
             while !Task.isCancelled {
-                await social.presence(focusing: focus.active != nil && !focus.isPaused && !focus.isResting)
+                await social.presence(activity: focus.sharedActivity)
                 await social.flush(context)
                 try? await Task.sleep(for: .seconds(60))
             }
         }
+        .onOpenURL { url in
+            if social.handleAuthenticationURL(url) { return }
+            guard let invite = SocialInvite.parse(url.absoluteString) else { return }
+            tab = 2; social.incomingInvite = invite
+        }
+        .sheet(item: Binding(get: { onboarded && focus.active == nil && focus.completed == nil && incomingSchedule == nil && !focus.showSetup ? social.incomingInvite : nil }, set: { social.incomingInvite = $0 })) { invite in InviteAcceptView(invite: invite).fologSheet() }
+        .onChange(of: focus.sharedActivity) { _, activity in Task { await social.presence(activity: activity) } }
+        .onChange(of: social.sharePresence) { _, _ in Task { await social.presence(activity: focus.sharedActivity) } }
         .onChange(of: phase) { _, phase in if phase == .background { focus.backgrounded(); Task { await social.presence(focusing: false) } } }
     }
 }
