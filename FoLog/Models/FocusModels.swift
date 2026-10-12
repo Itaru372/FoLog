@@ -11,6 +11,10 @@ enum Activity: String, Codable, CaseIterable {
     case .study: "pencil.and.outline"; case .work: "laptopcomputer"; case .reading: "book.closed"
     case .away: "figure.walk"; case .other: "sparkles"; case .unknown: "questionmark"
     } }
+    var emoji: String { switch self {
+    case .study: "✏️"; case .work: "💻"; case .reading: "📖"
+    case .away: "🚶"; case .other: "🎨"; case .unknown: "🌱"
+    } }
 }
 enum Subject: String, Codable, CaseIterable {
     case math, english, japanese, science, social, programming, creative, other, unknown
@@ -26,6 +30,20 @@ struct DeskResult: Codable, Equatable {
     let subject: Subject
     static func parse(_ json: String) throws -> DeskResult {
         try JSONDecoder().decode(DeskResult.self, from: Data(json.utf8))
+    }
+}
+
+// A finite token grammar: generation can choose values, but cannot add prose,
+// invent a category, or end before a complete JSON object.
+struct TokenChoiceConstraint {
+    private var choices: [[Int]]
+    private var offset = 0
+    let endToken: Int
+    init(choices: [[Int]], endToken: Int) { self.choices = choices; self.endToken = endToken }
+    var allowedTokens: Set<Int> { Set(choices.map { offset < $0.count ? $0[offset] : endToken }) }
+    mutating func accept(_ token: Int) {
+        choices = choices.filter { offset < $0.count ? $0[offset] == token : token == endToken }
+        offset += 1
     }
 }
 

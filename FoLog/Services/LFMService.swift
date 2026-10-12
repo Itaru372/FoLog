@@ -1,23 +1,119 @@
 import Foundation
+import CoreImage
+import MLX
+import MLXNN
+import MLXVLM
+import MLXLMCommon
 
-extension LFMNativeEngine: @unchecked Sendable {}
-
-actor LFMService {
-    nonisolated private let engine = LFMNativeEngine()
-    private var ready = false
-    func prepare() throws {
-        guard !ready else { return }
-        guard let model = Bundle.main.path(forResource: "LFM2.5-VL-3B-Q4_K_M", ofType: "gguf"),
-              let projector = Bundle.main.path(forResource: "mmproj-LFM2.5-VL-3B-Q8_0", ofType: "gguf") else {
-            throw NSError(domain: "FoLog", code: 1, userInfo: [NSLocalizedDescriptionKey: "このビルドには画像AIが含まれていません。タイマーは使えます。"])
-        }
-        try engine.loadModel(model, projector: projector)
-        ready = true
+// Cancellation is synchronous so a pause invalidates in-flight inference immediately.
+private final class InferenceCancellation: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = UUID()
+    func token() -> UUID { lock.lock(); defer { lock.unlock() }; return value }
+    func cancel() { lock.lock(); value = UUID(); lock.unlock() }
+}
+private struct DeskJSONProcessor: LogitProcessor {
+    var constraint: TokenChoiceConstraint
+    mutating func prompt(_ prompt: MLXArray) {}
+    func process(logits: MLXArray) -> MLXArray {
+        let indices = MLXArray(Array(constraint.allowedTokens).sorted())
+        let masked = MLXArray.full(logits.shape, values: MLXArray(-Float.infinity))
+        masked[0..., indices] = logits[0..., indices]
+        return masked
     }
-    func classify(_ rgb: Data) throws -> DeskResult {
-        try prepare()
-        let json = try engine.classifyRGB(rgb, width: UInt(CameraService.dimension), height: UInt(CameraService.dimension))
+    mutating func didSample(token: MLXArray) { constraint.accept(token.item(Int.self)) }
+}
+actor LFMService {
+    private var container: MLXLMCommon.ModelContainer?
+    private let choice: AIModelChoice
+    init(choice: AIModelChoice = .current) { self.choice = choice }
+    nonisolated private let cancellation = InferenceCancellation()
+    func prepare() async throws {
+        #if targetEnvironment(simulator)
+        throw NSError(domain: "FoLog", code: 2, userInfo: [NSLocalizedDescriptionKey: "画像AIは実機のiPhoneで使えます。シミュレーターではタイマーを利用してね。"])
+        #else
+        guard container == nil else { return }
+        guard choice.installed else { throw NSError(domain: "FoLog", code: 1, userInfo: [NSLocalizedDescriptionKey: "設定の「端末内AI」からAIをインストールしてね。タイマーは使えます。"] ) }
+        Memory.cacheLimit = 32 * 1024 * 1024
+        container = try await Self.loadLocalModel(choice.directory)
+        #endif
+    }
+    func classify(_ rgb: Data) async throws -> DeskResult {
+        let token = cancellation.token()
+        try await prepare()
+        guard token == cancellation.token(), let container else { throw CancellationError() }
+        let dimension = CameraService.dimension
+        guard rgb.count == dimension * dimension * 3 else { throw CancellationError() }
+        let prompt = """
+        Look at the image. Classify the visible desk activity and school subject.
+        Reply with JSON only: {"activity":"unknown","subject":"unknown"}.
+        Activity choices: study, work, reading, away, other, unknown.
+        Subject choices: math, english, japanese, science, social, programming, creative, other, unknown.
+        If the image does not show clear evidence, choose unknown. Never guess concentration or understanding.
+        """
+        let cancellation = cancellation
+        let text: String = try await container.perform { context in
+            let image = MLXArray(Array(rgb), [dimension, dimension, 3])
+            let input = try await context.processor.prepare(input: UserInput(prompt: prompt, images: [.array(image)]))
+            guard let endToken = context.tokenizer.eosTokenId ?? context.configuration.eosTokenIds.first else { throw CancellationError() }
+            let choices = Activity.allCases.flatMap { activity in
+                Subject.allCases.map { subject in
+                    context.tokenizer.encode(text: "{\"activity\":\"\(activity.rawValue)\",\"subject\":\"\(subject.rawValue)\"}", addSpecialTokens: false)
+                }
+            }
+            let iterator = try TokenIterator(input: input, model: context.model,
+                processor: DeskJSONProcessor(constraint: .init(choices: choices, endToken: endToken)),
+                sampler: ArgMaxSampler(), maxTokens: 80)
+            let (stream, generationTask) = MLXLMCommon.generateTask(promptTokenCount: input.text.tokens.size,
+                modelConfiguration: context.configuration, tokenizer: context.tokenizer, iterator: iterator)
+            defer { generationTask.cancel() }
+            var text = ""
+            for await item in stream {
+                guard token == cancellation.token(), !Task.isCancelled else { throw CancellationError() }
+                if case .chunk(let chunk) = item { text += chunk }
+            }
+            return text
+        }
+        guard token == cancellation.token() else { throw CancellationError() }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let json = trimmed.hasPrefix("```") ? trimmed.replacingOccurrences(of: "```json", with: "").replacingOccurrences(of: "```", with: "").trimmingCharacters(in: .whitespacesAndNewlines) : trimmed
         return try DeskResult.parse(json)
     }
-    nonisolated func cancel() { engine.cancel() }
+    nonisolated func cancel() { cancellation.cancel() }
+
+    // The pinned 450M export includes dormant projector layer-norm tensors even
+    // though config.json disables that layer. Keep the verified download intact
+    // and omit only those unused tensors while loading. Verify all active weights.
+    private static func loadLocalModel(_ directory: URL) async throws -> MLXLMCommon.ModelContainer {
+        let decoder = JSONDecoder()
+        let data = try Data(contentsOf: directory.appending(path: "config.json"))
+        let config = try decoder.decode(LFM2VLConfiguration.self, from: data)
+        let base = try decoder.decode(BaseConfiguration.self, from: data)
+        let model = LFM2VL(config)
+        var weights: [String: MLXArray] = [:]
+        for url in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) where url.pathExtension == "safetensors" {
+            weights.merge(try loadArrays(url: url)) { _, new in new }
+        }
+        weights = model.sanitize(weights: weights)
+        if !config.projectorUseLayernorm {
+            weights = weights.filter { !$0.key.hasPrefix("multi_modal_projector.layer_norm.") }
+        }
+        if let quantization = base.perLayerQuantization {
+            quantize(model: model) { path, _ in
+                weights["\(path).scales"] == nil ? nil : quantization.quantization(layer: path)?.asTuple
+            }
+        }
+        try model.update(parameters: ModuleParameters.unflattened(weights), verify: [.all])
+        eval(model)
+        var configuration = ModelConfiguration(directory: directory)
+        configuration.eosTokenIds = Set(base.eosTokenIds?.values ?? [])
+        if let generationData = try? Data(contentsOf: directory.appending(path: "generation_config.json")),
+           let generation = try? decoder.decode(GenerationConfigFile.self, from: generationData),
+           let eos = generation.eosTokenIds?.values { configuration.eosTokenIds = Set(eos) }
+        let tokenizer = try await loadTokenizer(configuration: configuration, hub: defaultHubApi)
+        let processorURL = directory.appending(path: "preprocessor_config.json")
+        let processorData = try Data(contentsOf: FileManager.default.fileExists(atPath: processorURL.path) ? processorURL : directory.appending(path: "processor_config.json"))
+        let processor = LFM2VLProcessor(try decoder.decode(LFM2VLProcessorConfiguration.self, from: processorData), tokenizer: tokenizer)
+        return MLXLMCommon.ModelContainer(context: .init(configuration: configuration, model: model, processor: processor, tokenizer: tokenizer))
+    }
 }

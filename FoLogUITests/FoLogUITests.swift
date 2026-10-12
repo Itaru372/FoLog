@@ -114,6 +114,32 @@ final class FoLogUITests: XCTestCase {
         app.tabBars.buttons["集中"].tap()
         XCTAssertTrue(app.buttons["15分"].isSelected)
     }
+    func testActivityMeaningAndGroupNavigation() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "--design-preview", "--design-friends"]
+        app.launch()
+        let avatar = app.buttons["あお、勉強してる"]
+        XCTAssertTrue(avatar.waitForExistence(timeout: 10))
+        capture("friends-groups", app)
+        scrollTo(avatar, in: app); avatar.tap()
+        XCTAssertTrue(app.alerts["いまの活動"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.alerts.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "勉強してる")).firstMatch.exists)
+        app.alerts.buttons["OK"].tap()
+        app.swipeDown()
+        let group = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "放課後のいつメン")).firstMatch
+        XCTAssertTrue(group.waitForExistence(timeout: 5)); group.tap()
+        XCTAssertTrue(app.staticTexts["それぞれのペースで、いっしょに。"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["3人のグループ"].exists)
+        capture("group", app)
+        app.tabBars.buttons["集中"].tap()
+        app.buttons["設定"].tap()
+        let modelSettings = app.buttons["AIを準備・確認する"]
+        XCTAssertTrue(modelSettings.waitForExistence(timeout: 5))
+        scrollTo(modelSettings, in: app); modelSettings.tap()
+        XCTAssertTrue(app.staticTexts["このiPhoneに、\nぴったりのAIを。"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["AIをインストール"].exists || app.staticTexts["準備できたよ"].exists)
+        capture("model-install", app)
+    }
     private func capture(_ name: String, _ app: XCUIApplication) {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
     }

@@ -37,6 +37,10 @@ struct SettingsView: View {
                         Text("自分のペースに合わせて、いつでも変えられます。").font(.footnote).foregroundStyle(Palette.secondary).padding(.horizontal, 8)
                     }
                     VStack(alignment: .leading, spacing: 12) {
+                        sectionTitle("端末内AI")
+                        NavigationLink { AIModelView() } label: { settingsRow("AIを準備・確認する") }.buttonStyle(.plain)
+                    }
+                    VStack(alignment: .leading, spacing: 12) {
                         sectionTitle("画像と記録")
                         NavigationLink { PrivacyDetailsView() } label: {
                             HStack(spacing: 16) {
@@ -88,7 +92,7 @@ struct PrivacyDetailsView: View {
                 Text("自分の記録は、\n自分のもの。").font(.largeTitle.bold()).tracking(-1)
                 Card { Label("画像はiPhoneの中だけで判定", systemImage: "iphone").font(.headline); Text("カメラを使うと、1分ごとに机の活動を判定します。画像はすぐに破棄し、保存も共有もしません。").foregroundStyle(Palette.secondary) }
                 Card { Label("残るのは時間と活動", systemImage: "book.closed").font(.headline); Text("時間・活動・教科を記録します。AIの判定は目安です。集中力や理解度を測るものではありません。気になる記録はあとから直せます。").foregroundStyle(Palette.secondary) }
-                Card { Label("共有は、自分で選んだときだけ", systemImage: "person.2").font(.headline); Text("友だちに共有するのは時間と予定の教科だけ。画像・AIの詳細・自己評価は共有しません。集中中の表示も、自分でオンにしたときだけです。").foregroundStyle(Palette.secondary) }
+                Card { Label("共有は、自分で選んだときだけ", systemImage: "person.2").font(.headline); Text("友だちとグループに共有するのは、自分で選んだログの時間と予定の教科だけ。活動の絵文字も、自分でオンにしたときだけです。画像・AIの判定全文・自己評価は共有しません。").foregroundStyle(Palette.secondary) }
                 Text("アプリを離れると、記録は一時停止します。カメラをオフにして、タイマーだけでも使えます。").font(.subheadline).foregroundStyle(Palette.secondary)
             }.lineSpacing(4).padding(24)
         }.navigationTitle("画像と記録").navigationBarTitleDisplayMode(.inline)
@@ -151,11 +155,15 @@ struct AccountDeletionView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     Text("アカウントを削除").font(.largeTitle.bold())
                     Text("友だち関係と共有したログを削除します。この操作は取り消せません。このiPhoneの個人のログは残ります。").foregroundStyle(Palette.secondary)
-                    Text("本人確認のため、Appleでサインインしてください。").font(.headline)
-                    SignInWithAppleButton(.continue, onRequest: social.prepareApple, onCompletion: { result in
-                        deleting = true; social.errorMessage = nil
-                        Task { await social.deleteAccount(authorization: result, context: context); deleting = false; if social.errorMessage == nil { dismiss() } }
-                    }).signInWithAppleButtonStyle(.black).frame(height: 56).clipShape(Capsule()).disabled(deleting)
+                    Text("本人確認のあと、アカウントを削除します。").font(.headline)
+                    Button(deleting ? "本人確認中…" : "本人確認して削除") {
+                        deleting = true
+                        Task {
+                            let deleted = await social.deleteAccount(context: context)
+                            deleting = false
+                            if deleted { dismiss() }
+                        }
+                    }.buttonStyle(PrimaryButton()).disabled(deleting || social.busy)
                 }.padding(24)
             }.toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
         }.interactiveDismissDisabled(deleting)
@@ -163,6 +171,6 @@ struct AccountDeletionView: View {
     }
 }
 struct LicenseView: View {
-    var body: some View { ScrollView { VStack(alignment: .leading, spacing: 24) { Text("LFM2.5-VL-3B").font(.headline); Text(text("LFM-LICENSE")); Text("llama.cpp").font(.headline); Text(text("LLAMA-LICENSE")) }.font(.caption).textSelection(.enabled).padding(24) }.navigationTitle("ライセンス") }
+    var body: some View { ScrollView { VStack(alignment: .leading, spacing: 24) { Text("LFM2.5-VL").font(.headline); Text(text("LFM-LICENSE")); Text("MLX Swift / MLX Swift LM (MIT)").font(.headline); Text(text("ThirdParty-LICENSES")); Link("MLX Swiftのライセンス", destination: URL(string: "https://github.com/ml-explore/mlx-swift/blob/main/LICENSE")!); Link("MLX Swift LMのライセンス", destination: URL(string: "https://github.com/ml-explore/mlx-swift-lm/blob/main/LICENSE")!) }.font(.caption).textSelection(.enabled).padding(24) }.navigationTitle("ライセンス") }
     private func text(_ name: String) -> String { Bundle.main.url(forResource: name, withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "ライセンスはプロジェクトのdocsフォルダーにも同梱しています。" }
 }

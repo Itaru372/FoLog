@@ -9,24 +9,29 @@ settings:
     ARCHS: arm64
     CLANG_CXX_LANGUAGE_STANDARD: c++17
     ENABLE_USER_SCRIPT_SANDBOXING: NO
+packages:
+  MLXSwiftLM:
+    url: https://github.com/ml-explore/mlx-swift-lm
+    exactVersion: 2.31.3
+  MLXSwift:
+    url: https://github.com/ml-explore/mlx-swift
+    exactVersion: 0.31.3
 targets:
   FoLog:
     type: application
     platform: iOS
     sources:
       - path: FoLog
-        excludes: ['Resources/Models/*.gguf']
-      - path: Native/LFMBridge
+        excludes: ['Resources/Models', 'Resources/LLAMA-LICENSE.txt']
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: jp.folog.app
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: FoLog
-        INFOPLIST_KEY_NSCameraUsageDescription: 机の活動を端末内AIで記録します。画像は保存・共有しません。
+        INFOPLIST_KEY_NSCameraUsageDescription: 机の活動の端末内AI判定と、友だち・グループの招待QRの読み取りに使います。画像は保存・共有しません。
         CODE_SIGN_ENTITLEMENTS: FoLog/FoLog.entitlements
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: ZXPF859N6C
-        SWIFT_OBJC_BRIDGING_HEADER: Native/LFMBridge/FoLog-Bridging-Header.h
         TARGETED_DEVICE_FAMILY: '1'
         MARKETING_VERSION: '0.1.0'
         CURRENT_PROJECT_VERSION: '1'
@@ -34,23 +39,27 @@ targets:
         OTHER_LDFLAGS: ['$(inherited)', '-lc++']
       configs:
         Debug:
-          CODE_SIGN_ENTITLEMENTS: ''
-          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG LOCAL_ONLY
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
     dependencies:
-      - framework: Native/LFMRuntime.xcframework
-        embed: false
+      - package: MLXSwiftLM
+        product: MLXVLM
+      - package: MLXSwiftLM
+        product: MLXLMCommon
+      - package: MLXSwift
+        product: MLX
+      - package: MLXSwift
+        product: MLXNN
       - sdk: Metal.framework
       - sdk: MetalKit.framework
       - sdk: Accelerate.framework
-    postBuildScripts:
-      - name: Bundle verified on-device models
-        script: |
-          set -e
-          if [ "$PLATFORM_NAME" = "iphoneos" ]; then
-            python3 "$SRCROOT/scripts/verify_models.py" "$SRCROOT/FoLog/Resources/Models"
-            cp -c -f "$SRCROOT/FoLog/Resources/Models/"*.gguf "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/"
-          fi
-        basedOnDependencyAnalysis: false
+    info:
+      path: FoLog/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleURLTypes:
+          - CFBundleURLName: jp.folog.invite
+            CFBundleURLSchemes: [folog]
   FoLogTests:
     type: bundle.unit-test
     platform: iOS
