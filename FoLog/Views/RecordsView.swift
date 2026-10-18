@@ -9,17 +9,25 @@ struct ReflectionView: View {
     @State private var rating: Int?
     @State private var saveError: String?
     var body: some View {
-        GeometryReader { proxy in ScrollView { VStack(spacing: 24) {
-            Spacer(minLength: 0); FocusEmblem().frame(width: 76, height: 80)
-            Text("\(session.durationLabel)、おつかれさま。").font(.title.bold())
-            Text("どれくらい集中できた？").font(.title3.bold())
-            Text("今の気分で選んでね。\nあとからでも残せます。").font(.subheadline).foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
-            RatingPicker(rating: $rating)
-            Text("自己評価は友だちに公開されません。").font(.footnote).foregroundStyle(Palette.secondary)
-            Spacer()
-            Button("完了") { finishReflection(rating) }.buttonStyle(PrimaryButton())
-            Button("あとで") { finishReflection(nil) }.font(.subheadline).padding(8)
-        }.multilineTextAlignment(.center).padding(28).frame(minHeight: proxy.size.height) }.background(Palette.background) }.fologSheet().onAppear { rating = session.selfRating }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                HStack {
+                    Label("今回のふりかえり", systemImage: "checkmark.circle.fill").font(.subheadline.bold()).foregroundStyle(Palette.interactive)
+                    Spacer()
+                    Text(session.durationLabel).font(.subheadline).foregroundStyle(Palette.secondary)
+                }
+                Text("今回のログ").font(.system(.largeTitle, design: .rounded, weight: .bold)).tracking(-1)
+                FocusReportView(session: session, rating: rating, showDetails: false)
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("自己評価").font(.title3.bold())
+                    RatingPicker(rating: $rating)
+                }
+                FocusReportView(session: session, rating: rating, showScore: false)
+                Button("完了") { finishReflection(rating) }.buttonStyle(PrimaryButton())
+                if rating == nil { Button("自己評価はあとで") { finishReflection(nil) }.font(.subheadline).frame(maxWidth: .infinity, minHeight: 44) }
+            }.padding(24).padding(.vertical, 12)
+        }.background(Palette.background).fologSheet().onAppear { rating = session.selfRating }
+            .sensoryFeedback(.selection, trigger: rating)
             .alert("保存について", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) { Button("OK") {} } message: { Text(saveError ?? "") }
     }
     private func finishReflection(_ value: Int?) {
@@ -91,7 +99,7 @@ struct RecordsView: View {
                 }
                 Text("これまでのログ").font(.title2.bold())
                 if finished.isEmpty {
-                    EmptyCard(title: "まだログはありません", message: "集中した時間がここに並びます。\nあとから見返したり、実感を残したりできます。")
+                    EmptyCard(title: "まだログはありません")
                 } else {
                     LazyVStack(spacing: 12) {
                         ForEach(finished) { session in
@@ -112,20 +120,32 @@ struct SessionDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Card() { Text(session.durationLabel).font(.largeTitle.bold()); Text("机に向かった時間").font(.subheadline); Divider().padding(.vertical, 8); Text("活動を確認できた時間 約\(Int(session.estimatedSeconds / 60))分").font(.headline); Text("1分ごとの画像からの推定です。判定なし・中断した時間は含めません。").font(.caption).foregroundStyle(Palette.secondary).padding(.top, 6) }
-                Card { Text("どれくらい集中できた？").font(.headline); RatingPicker(rating: $session.selfRating).padding(.top, 12); Text("自分だけに見える記録です。").font(.caption).foregroundStyle(Palette.secondary) }
+                FocusReportView(session: session, rating: session.selfRating)
+                Text("机に向かった時間 \(session.durationLabel)").font(.subheadline).foregroundStyle(Palette.secondary)
+                Card { Text("自己評価").font(.headline); RatingPicker(rating: $session.selfRating).padding(.top, 12) }
                 if social.userID != nil {
                     Card() {
                         Text("友だちに共有").font(.headline)
-                        Text("共有するのは時間と予定の教科だけ。画像・AIの詳細・自己評価は共有しません。").font(.caption).padding(.vertical, 8)
+                        Text("時間・教科を友だちとグループに共有").font(.caption).padding(.vertical, 8)
                         if session.shared { Button("共有を取り消す") { Task { await social.unshare(session, context: context) } } }
                         else { Button("この記録を共有する") { social.enqueue(session, context: context) }.buttonStyle(PrimaryButton()) }
                     }
                 }
-                Text("1分ごとの記録").font(.headline)
-                if session.observations.isEmpty { Text("カメラの記録はありません。集中した時間は残っています。").font(.subheadline).foregroundStyle(Palette.secondary) }
+                Text("判定の記録").font(.headline)
+                if session.observations.isEmpty { Text("AIの判定はありません").font(.subheadline).foregroundStyle(Palette.secondary) }
                 ForEach(session.observations.sorted { $0.offset < $1.offset }) { observation in
-                    Button { selected = observation } label: { HStack { Text(timeLabel(observation.offset)).monospacedDigit().font(.subheadline); Image(systemName: (Activity(rawValue: observation.activity) ?? .unknown).symbol).frame(width: 24); Text((Activity(rawValue: observation.activity) ?? .unknown).label); Spacer(); Text((Subject(rawValue: observation.subject) ?? .unknown).inferredLabel).font(.caption); Image(systemName: "pencil").font(.caption) }.padding(16).background(Palette.surface, in: RoundedRectangle(cornerRadius: 24)) }.buttonStyle(.plain)
+                    Button { selected = observation } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: observation.focusState.symbol).font(.title3).foregroundStyle(observation.focusState.color).frame(width: 36, height: 44)
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("\(timeLabel(observation.offset))–\(timeLabel(observation.coveredUntil))").font(.caption).monospacedDigit().foregroundStyle(Palette.secondary)
+                                Text(observation.focusState.label + " · " + (Subject(rawValue: observation.subject) ?? .unknown).inferredLabel).font(.subheadline.bold())
+                                Text(observation.focusReason.label).font(.caption).foregroundStyle(Palette.secondary)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "pencil").font(.caption).foregroundStyle(Palette.secondary)
+                        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Palette.surface, in: RoundedRectangle(cornerRadius: 24))
+                    }.buttonStyle(.plain)
                 }
             }.padding(22)
         }.background(Palette.background).navigationTitle(session.title).navigationBarTitleDisplayMode(.inline)
@@ -140,12 +160,135 @@ struct CorrectionView: View {
     let observation: DeskObservation
     @State private var activity = Activity.study
     @State private var subject = Subject.unknown
+    @State private var focusState = FocusState.unknown
     @State private var errorMessage: String?
     var body: some View { NavigationStack { Form {
-        Section("この1分を直す") { Picker("活動", selection: $activity) { ForEach(Activity.allCases, id: \.self) { Text($0.label).tag($0) } }; Picker("教科・作業", selection: $subject) { ForEach(Subject.allCases, id: \.self) { Text($0.label).tag($0) } } }
-        Section { Text("訂正は任意です。画像は残っていません。自分で直した記録として保存します。").font(.footnote).foregroundStyle(Palette.secondary) }
-    }.navigationTitle("記録を訂正").toolbar { ToolbarItem(placement: .confirmationAction) { Button("保存") { observation.activity = activity.rawValue; observation.subject = subject.rawValue; observation.source = "manual"; do { try context.save(); dismiss() } catch { errorMessage = "保存できませんでした。" } } }; ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } } } }
-        .onAppear { activity = Activity(rawValue: observation.activity) ?? .unknown; subject = Subject(rawValue: observation.subject) ?? .unknown }
+        Section("この区間を直す") { Picker("集中の状態", selection: $focusState) { ForEach(FocusState.allCases, id: \.self) { Text($0.label).tag($0) } }; Picker("活動", selection: $activity) { ForEach(Activity.allCases, id: \.self) { Text($0.label).tag($0) } }; Picker("教科・作業", selection: $subject) { ForEach(Subject.allCases, id: \.self) { Text($0.label).tag($0) } } }
+        Section { Text("変更は自分の記録に反映されます").font(.footnote).foregroundStyle(Palette.secondary) }
+    }.navigationTitle("記録を訂正").toolbar { ToolbarItem(placement: .confirmationAction) { Button("保存") { observation.activity = activity.rawValue; observation.subject = subject.rawValue; observation.source = "manual"; observation.focusStateRaw = focusState.rawValue; observation.focusReasonRaw = FocusReason.manual.rawValue; do { try context.save(); dismiss() } catch { errorMessage = "保存できませんでした。" } } }; ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } } } }
+        .onAppear { focusState = observation.focusState; activity = Activity(rawValue: observation.activity) ?? .unknown; subject = Subject(rawValue: observation.subject) ?? .unknown }
         .alert("お知らせ", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) { Button("OK") {} } message: { Text(errorMessage ?? "") }
+    }
+}
+
+extension FocusState {
+    var color: Color {
+        switch self {
+        case .focused: Palette.coral; case .still: Palette.secondary
+        case .distracted, .away: Palette.accent; case .unknown: Palette.secondary.opacity(0.35)
+        }
+    }
+}
+
+struct FocusReportView: View {
+    let session: FocusSession
+    let rating: Int?
+    var showScore = true
+    var showDetails = true
+    @ScaledMetric(relativeTo: .largeTitle) private var scoreSize: CGFloat = 80
+    private var summary: FocusSummary { session.focusSummary }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            if showScore { scoreCard }
+            if showDetails { details }
+        }
+    }
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack {
+                    Text("集中のながれ").font(.headline)
+                    Spacer()
+                    Text("AI判定 \(summary.coveragePercent)%").font(.caption).foregroundStyle(Palette.secondary)
+                }
+                FocusTimeline(session: session).frame(height: 22)
+                HStack {
+                    Text("0:00"); Spacer(); Text(timeLabel(session.activeSeconds))
+                }.font(.caption2).monospacedDigit().foregroundStyle(Palette.secondary)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 16) { legend }
+                    VStack(alignment: .leading, spacing: 10) { legend }
+                }
+            }
+            VStack(spacing: 14) {
+                durationRow("集中（推定）", seconds: summary.focused, symbol: "pencil.and.outline", color: Palette.coral)
+                durationRow("停滞（推定）", seconds: summary.still, symbol: "pause.circle", color: Palette.secondary)
+                durationRow("別のこと・離席", seconds: summary.distracted + summary.away, symbol: "arrow.turn.up.right", color: Palette.accent)
+                durationRow("未判定", seconds: summary.unknown, symbol: "questionmark.circle", color: Palette.secondary)
+            }
+            Text("停滞は動きの少なさからの推定です。タップして修正できます。")
+                .font(.caption).foregroundStyle(Palette.secondary).lineSpacing(3)
+            DisclosureGroup("スコアのしくみ") {
+                Text("AIが判定できた時間の集中率70% ＋ 自己評価30%。自己評価は1〜5を0〜100点に換算します。30秒以上・記録の半分以上を判定できたときに表示します。未判定はAIの得点計算から除きます。集中％は休憩・一時停止を除く記録全体が分母です。集中力や理解度を測るものではありません。")
+                    .font(.caption).foregroundStyle(Palette.secondary).lineSpacing(4).padding(.top, 8)
+            }.font(.subheadline)
+        }
+    }
+    private var scoreCard: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            HStack {
+                Text("集中スコア").font(.headline)
+                Spacer()
+                Image(systemName: "sparkle").font(.title2).foregroundStyle(Palette.interactive).accessibilityHidden(true)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(summary.score(rating: rating).map(String.init) ?? "—")
+                    .font(.system(size: scoreSize, weight: .black, design: .rounded)).tracking(-4).monospacedDigit()
+                    .foregroundStyle(Palette.interactive).contentTransition(.numericText()).minimumScaleFactor(0.5).lineLimit(1)
+                    .accessibilityIdentifier("focusScore")
+                Text("/ 100").font(.title3.bold()).foregroundStyle(Palette.secondary)
+            }.accessibilityElement(children: .combine).accessibilityIdentifier("focusScoreGroup")
+            Text(!summary.canScore ? "判定データ不足" : rating == nil ? "自己評価を選択" : "AI判定・自己評価から算出")
+                .font(.subheadline).foregroundStyle(Palette.secondary)
+            Rectangle().fill(Palette.line).frame(height: 1)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(summary.focusPercent.map { "\($0)%" } ?? "—")
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold)).monospacedDigit().accessibilityIdentifier("focusPercent")
+                Text("集中（推定）").font(.headline)
+            }
+            Text("記録全体に対する推定 · \(session.durationLabel)のうち\(duration(summary.focused))")
+                .font(.caption).foregroundStyle(Palette.secondary)
+            if summary.judged == 0 {
+                Text("AI判定なし").font(.caption).foregroundStyle(Palette.secondary)
+            } else {
+                Text("判定できた時間の集中率 \(summary.assessedPercent ?? 0)% · 自己評価 \(rating.map { "\($0)/5" } ?? "未入力")")
+                    .font(.caption).foregroundStyle(Palette.secondary)
+            }
+        }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 32))
+    }
+    @ViewBuilder private var legend: some View {
+        Label("集中", systemImage: "circle.fill").foregroundStyle(Palette.coral)
+        Label("停滞・別のこと", systemImage: "pause.circle.fill").foregroundStyle(Palette.secondary)
+        Label("未判定", systemImage: "circle.dotted").foregroundStyle(Palette.secondary)
+    }
+    private func durationRow(_ title: String, seconds: Double, symbol: String, color: Color) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).foregroundStyle(color).frame(width: 24)
+            Text(title).font(.subheadline)
+            Spacer(minLength: 8)
+            Text(duration(seconds)).font(.subheadline.bold()).monospacedDigit()
+        }.accessibilityElement(children: .combine)
+    }
+    private func duration(_ seconds: Double) -> String {
+        let value = max(0, Int(seconds.rounded(.down)))
+        return value < 60 ? "\(value)秒" : "\(value / 60)分\(value % 60)秒"
+    }
+}
+
+struct FocusTimeline: View {
+    let session: FocusSession
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Palette.line))
+            guard session.activeSeconds > 0 else { return }
+            for observation in session.observations {
+                let start = max(0, min(1, observation.offset / session.activeSeconds))
+                let end = max(start, min(1, observation.coveredUntil / session.activeSeconds))
+                let rect = CGRect(x: start * size.width, y: 0, width: (end - start) * size.width, height: size.height)
+                context.fill(Path(rect), with: .color(observation.focusState.color))
+            }
+        }.clipShape(Capsule()).accessibilityElement(children: .ignore)
+            .accessibilityLabel("集中のながれ。集中\(Int(session.focusSummary.focused))秒、停滞\(Int(session.focusSummary.still))秒、未判定\(Int(session.focusSummary.unknown))秒")
     }
 }

@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import AuthenticationServices
+import AppIntents
 
 struct SettingsView: View {
     @Environment(\.modelContext) private var context
@@ -21,40 +22,35 @@ struct SettingsView: View {
                             Button { editingProfile = true } label: {
                                 HStack(spacing: 16) {
                                     Image(systemName: "person.crop.circle").font(.largeTitle)
-                                    Text("名前と色を変える").font(.headline)
+                                    Text("プロフィールを編集").font(.headline)
                                     Spacer(); Image(systemName: "chevron.right")
                                 }.padding(24).background(Palette.surface, in: Capsule())
                             }.buttonStyle(.plain)
                         }
                     }
                     VStack(alignment: .leading, spacing: 12) {
-                        sectionTitle("目標の時間")
+                        sectionTitle("目標")
                         Card {
                             Stepper("1日 \(dailyGoal)分", value: $dailyGoal, in: 5...600, step: 5).font(.headline)
                             Divider().padding(.vertical, 8)
                             Stepper("1週間 \(weeklyGoal)分", value: $weeklyGoal, in: 5...4200, step: 25).font(.headline)
                         }
-                        Text("自分のペースに合わせて、いつでも変えられます。").font(.footnote).foregroundStyle(Palette.secondary).padding(.horizontal, 8)
+                    }
+                    VStack(alignment: .leading, spacing: 12) {
+                        sectionTitle("Siriとショートカット")
+                        Card {
+                            ShortcutsLink().shortcutsLinkStyle(.automatic)
+                        }
+                        Text("「FoLogで集中する準備」で設定を開きます")
+                            .font(.footnote).foregroundStyle(Palette.secondary).padding(.horizontal, 8)
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         sectionTitle("端末内AI")
-                        NavigationLink { AIModelView() } label: { settingsRow("AIを準備・確認する") }.buttonStyle(.plain)
-                    }
-                    VStack(alignment: .leading, spacing: 12) {
-                        sectionTitle("画像と記録")
-                        NavigationLink { PrivacyDetailsView() } label: {
-                            HStack(spacing: 16) {
-                                Image(systemName: "lock.shield").font(.title2)
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text("画像は保存・共有しません").font(.headline)
-                                    Text("記録のしくみを見る").font(.subheadline).foregroundStyle(Palette.secondary)
-                                }
-                                Spacer(); Image(systemName: "chevron.right")
-                            }.padding(24).background(Palette.surface, in: RoundedRectangle(cornerRadius: 30))
-                        }.buttonStyle(.plain)
+                        NavigationLink { AIModelView() } label: { settingsRow("端末内AI") }.buttonStyle(.plain)
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         sectionTitle("FoLogについて")
+                        NavigationLink { PrivacyDetailsView() } label: { settingsRow("プライバシー") }.buttonStyle(.plain)
                         NavigationLink { LicenseView() } label: { settingsRow("ライセンス") }.buttonStyle(.plain)
                         Text("FoLog 0.1 · 開発版").font(.footnote).foregroundStyle(Palette.secondary).padding(.horizontal, 8)
                     }
@@ -89,13 +85,30 @@ struct PrivacyDetailsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                Text("自分の記録は、\n自分のもの。").font(.largeTitle.bold()).tracking(-1)
-                Card { Label("画像はiPhoneの中だけで判定", systemImage: "iphone").font(.headline); Text("カメラを使うと、1分ごとに机の活動を判定します。画像はすぐに破棄し、保存も共有もしません。").foregroundStyle(Palette.secondary) }
-                Card { Label("残るのは時間と活動", systemImage: "book.closed").font(.headline); Text("時間・活動・教科を記録します。AIの判定は目安です。集中力や理解度を測るものではありません。気になる記録はあとから直せます。").foregroundStyle(Palette.secondary) }
-                Card { Label("共有は、自分で選んだときだけ", systemImage: "person.2").font(.headline); Text("友だちとグループに共有するのは、自分で選んだログの時間と予定の教科だけ。活動の絵文字も、自分でオンにしたときだけです。画像・AIの判定全文・自己評価は共有しません。").foregroundStyle(Palette.secondary) }
-                Text("アプリを離れると、記録は一時停止します。カメラをオフにして、タイマーだけでも使えます。").font(.subheadline).foregroundStyle(Palette.secondary)
-            }.lineSpacing(4).padding(24)
-        }.navigationTitle("画像と記録").navigationBarTitleDisplayMode(.inline)
+                Text("プライバシー").font(.largeTitle.bold())
+                Text("FoLogにおける情報の取り扱いについて説明します。利用する機能によって、端末内で扱う情報と、外部サービスに送信する情報が異なります。")
+                privacySection("カメラ画像の取り扱い", text: "カメラを有効にした場合、机や手元の画像を使って活動・教科・動きの少なさを端末内で推定します。画像と比較用の特徴は一時的な処理に使用し、写真や動画として保存したり、友だちや外部のAIサービスに送信したりしません。カメラを使わず、時間だけを記録することもできます。")
+                privacySection("端末に保存する情報", text: "集中の開始・終了日時、取り組んだ時間、予定、活動や教科の判定、集中・停滞の推定、自己評価、手動で修正した内容をアプリ内に保存します。目標時間やアプリの設定も端末に保存します。個人の記録をアプリから自動で外部に送信することはありません。ただし、iOSのバックアップ設定によってはアプリのデータがバックアップに含まれる場合があります。")
+                privacySection("AIによる推定", text: "カメラの確認は10秒ごとを目標に行いますが、処理速度や端末の発熱などによって間隔が長くなる場合があります。動きが少ない状態が30秒以上続くと停滞と推定するため、考え中や読書中の時間も停滞と判定されることがあります。判定できなかった時間は未判定として扱います。判定は集中力や理解度を測定するものではなく、記録から修正できます。アプリを離れたときは記録を一時停止します。")
+                privacySection("アカウントとプロフィール", text: "友だち機能を利用する場合、アカウントの識別子、本人確認用メールアドレス、パスキーの公開鍵、プロフィール名、プロフィールの色、友だち関係、グループの情報をSupabaseで扱います。メールアドレスは友だちには表示しません。ログインに必要な認証情報は端末のKeychainに保存します。FoLogが顔や指紋の情報、パスキーの秘密鍵を取得することはありません。")
+                privacySection("友だち・グループへの共有", text: "ログごとに共有を選んだ場合、取り組んだ時間、予定の教科、終了日時を送信し、友だちや参加しているグループのメンバーに表示します。カメラ画像、集中スコア、集中率、AIの判定詳細、自己評価は共有しません。活動の共有は初期状態ではオフです。オンにした場合のみ、現在の活動を表す絵文字を表示します。共有したログは、ログの詳細から共有を取り消せます。")
+                privacySection("交流に関する情報", text: "友だち機能では、招待、リアクション、ブロック、問題の報告に必要な情報をSupabaseで扱います。プロフィールの一般公開や匿名での閲覧は行いません。招待は受け取った人が追加・参加を選んだときに成立します。友だちをブロックすると、お互いの共有表示を停止します。")
+                privacySection("外部サービスとの通信", text: "ログイン画面の提供にはVercel、認証と友だち機能にはSupabase、AIモデルのダウンロードにはHugging Faceを利用します。通信時には、接続先にIPアドレスなど通常の通信情報が渡ります。AIモデルの取得時にカメラ画像や個人のログを送信することはなく、取得後の画像の判定は端末内で実行します。FoLogには広告やトラッキングのためのSDKを組み込んでいません。")
+                privacySection("ログアウトと削除", text: "ログアウトすると、この端末の認証情報と未送信の共有データを削除します。端末内の個人のログは残ります。設定の「アカウントを削除」から本人確認を行うと、クラウド上のアカウントと関連するプロフィール、友だち関係、共有データを削除します。この操作は取り消せません。アカウントを削除した場合も、この端末内の個人のログは残ります。")
+                privacySection("端末の権限とSiri", text: "カメラと通知の許可は、iPhoneの設定から変更できます。通知をタップしただけでカメラが起動することはありません。Siriやショートカットから集中の設定や記録を開く場合も、集中の開始はアプリ内で確認します。記録の読み上げには端末のロック解除が必要です。Siriの利用には、端末と言語の設定が必要です。")
+            }
+            .font(.body).foregroundStyle(Palette.ink).lineSpacing(6)
+            .textSelection(.enabled).padding(24)
+        }
+        .background(Palette.background)
+        .navigationTitle("プライバシー").navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func privacySection(_ title: String, text: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+            Text(text)
+        }
     }
 }
 struct ProfileEditorView: View {
@@ -111,7 +124,6 @@ struct ProfileEditorView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     Text("プロフィール").font(.largeTitle.bold())
-                    Text("友だちに表示する名前と色です。").foregroundStyle(Palette.secondary)
                     ProfileAvatar(name: name.isEmpty ? "自分" : name, style: avatar).frame(maxWidth: .infinity).padding(.vertical, 12)
                     VStack(alignment: .leading, spacing: 12) {
                         Text("名前").font(.headline)

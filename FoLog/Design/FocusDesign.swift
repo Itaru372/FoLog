@@ -113,12 +113,12 @@ struct Card<Content: View>: View {
 }
 struct EmptyCard: View {
     let title: String
-    let message: String
+    var message: String = ""
     var body: some View {
         Card {
             FocusEmblem().frame(width: 48, height: 48).padding(.bottom, 8)
             Text(title).font(.title3.bold())
-            Text(message).font(.subheadline).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true).lineSpacing(3)
+            if !message.isEmpty { Text(message).font(.subheadline).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true).lineSpacing(3) }
         }
     }
 }
@@ -150,6 +150,7 @@ struct SessionRow: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(session.title).font(.headline).fixedSize(horizontal: false, vertical: true)
             Text(session.startedAt, format: .dateTime.month().day().hour().minute()).font(.caption).foregroundStyle(Palette.secondary)
+            if let score = session.focusSummary.score(rating: session.selfRating) { Text("集中スコア \(score) · \(session.focusSummary.focusPercent ?? 0)%").font(.caption.bold()).foregroundStyle(Palette.interactive) }
             if let rating = session.selfRating { Text("実感 \(rating)/5").font(.caption).foregroundStyle(Palette.secondary) }
         }
     }

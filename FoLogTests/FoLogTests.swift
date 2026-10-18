@@ -4,6 +4,52 @@ import CoreImage
 @testable import FoLog
 
 final class FoLogTests: XCTestCase {
+    @MainActor func testPrepareIntentTransfersParametersAndRejectsInvalidDuration() async throws {
+        let router = FoLogSystemRouter.shared
+        router.pending = nil
+        defer { router.pending = nil }
+        let intent = PrepareFocusIntent()
+        intent.minutes = 40; intent.subject = .math
+        _ = try await intent.perform()
+        XCTAssertEqual(router.pending, .prepare(minutes: 40, subject: .math))
+        for invalid in [-1, 0, 4, 181, Int.max] {
+            intent.minutes = invalid
+            do {
+                _ = try await intent.perform()
+                XCTFail("Out-of-range duration was accepted")
+            } catch {}
+            XCTAssertEqual(router.pending, .prepare(minutes: 40, subject: .math))
+        }
+        _ = try await OpenFocusRecordsIntent().perform()
+        XCTAssertEqual(router.pending, .records)
+    }
+
+    @MainActor func testTodayIntentTotalExcludesOtherDaysAndUnfinishedSessions() throws {
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-10-18T03:00:00Z"))
+        let start = calendar.startOfDay(for: now)
+        let end = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: start))
+        func add(_ date: Date, _ seconds: Double, ended: Bool = true) {
+            let session = FocusSession(targetMinutes: 25)
+            session.startedAt = date; session.activeSeconds = seconds
+            session.endedAt = ended ? date.addingTimeInterval(seconds) : nil
+            context.insert(session)
+        }
+        XCTAssertEqual(try TodayFocusTotal.read(in: context, now: now, calendar: calendar).count, 0)
+        add(start, 61); add(now, 59) // Round only after summing: 2 minutes.
+        add(start.addingTimeInterval(-1), 600)
+        add(end, 900)
+        add(now, 1200, ended: false)
+        try context.save()
+        let total = try TodayFocusTotal.read(in: context, now: now, calendar: calendar)
+        XCTAssertEqual(total.count, 2)
+        XCTAssertEqual(total.minutes, 2)
+    }
+
     func testTokenChoicesRejectProseAndCannotMixCategories() {
         var grammar = TokenChoiceConstraint(choices: [[1, 2, 3], [1, 4, 5]], endToken: 7)
         XCTAssertEqual(grammar.allowedTokens, [1])
@@ -116,4 +162,97 @@ final class FoLogTests: XCTestCase {
         context.delete(session); try context.save()
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<DeskObservation>()),0)
     }
+    func testStillnessNeedsThirtySecondsAndResetsOnMotionAndGaps() {
+        var evidence = FocusEvidence()
+        let learning = DeskResult(activity: .study, subject: .math, cue: .engaged)
+        XCTAssertEqual(evidence.evaluate(result: learning, motion: nil, interval: 0, usable: true).state, .unknown)
+        for _ in 0..<2 { XCTAssertEqual(evidence.evaluate(result: learning, motion: 0.001, interval: 10, usable: true).state, .focused) }
+        XCTAssertEqual(evidence.evaluate(result: learning, motion: 0.001, interval: 10, usable: true), .init(state: .still, reason: .lowMotion))
+        XCTAssertEqual(evidence.evaluate(result: learning, motion: 0.05, interval: 10, usable: true).state, .focused)
+        XCTAssertEqual(evidence.stillSeconds, 0)
+        _ = evidence.evaluate(result: learning, motion: 0, interval: 20, usable: true)
+        XCTAssertEqual(evidence.evaluate(result: learning, motion: 0, interval: 25, usable: true).state, .unknown)
+        XCTAssertEqual(evidence.stillSeconds, 0)
+        XCTAssertEqual(evidence.evaluate(result: learning, motion: 0.5, interval: 10, usable: true).state, .unknown)
+        XCTAssertEqual(evidence.evaluate(result: learning, motion: 0, interval: 10, usable: false).state, .unknown)
+        XCTAssertEqual(evidence.evaluate(result: .init(activity: .study, subject: .math, cue: .unclear), motion: 0, interval: 10, usable: true).state, .unknown)
+        XCTAssertEqual(evidence.evaluate(result: .init(activity: .study, subject: .math, cue: .distracted), motion: 0, interval: 10, usable: true).state, .distracted)
+        XCTAssertEqual(evidence.evaluate(result: .init(activity: .away, subject: .unknown, cue: .absent), motion: 0, interval: 10, usable: true).state, .away)
+    }
+    func testFocusPercentUsesWholeSessionButScoreExcludesUnknown() {
+        let summary = FocusSummary(spans: [
+            .init(start: 0, end: 60, state: .focused),
+            .init(start: 60, end: 80, state: .still),
+            .init(start: 100, end: 110, state: .away),
+            .init(start: 110, end: 120, state: .distracted)
+        ], elapsed: 120)
+        XCTAssertEqual(summary.focusPercent, 50)
+        XCTAssertEqual(summary.assessedPercent, 60)
+        XCTAssertEqual(summary.unknown, 20)
+        XCTAssertEqual(summary.coveragePercent, 83)
+        XCTAssertEqual(summary.score(rating: 5), 72)
+        XCTAssertEqual(summary.score(rating: 1), 42)
+        XCTAssertNil(summary.score(rating: nil))
+        XCTAssertNil(summary.score(rating: 6))
+        let missing = FocusSummary(spans: [], elapsed: 120)
+        XCTAssertNil(missing.focusPercent); XCTAssertNil(missing.score(rating: 5))
+        let sparse = FocusSummary(spans: [.init(start: 0, end: 30, state: .focused)], elapsed: 100)
+        XCTAssertEqual(sparse.focusPercent, 30); XCTAssertNil(sparse.score(rating: 5))
+        let short = FocusSummary(spans: [.init(start: 0, end: 20, state: .focused)], elapsed: 20)
+        XCTAssertNil(short.score(rating: 5))
+    }
+    func testCoverageClipsOverlapsAndOutOfBounds() {
+        let summary = FocusSummary(spans: [
+            .init(start: 20, end: 70, state: .still),
+            .init(start: -10, end: 30, state: .focused),
+            .init(start: 70, end: 200, state: .away)
+        ], elapsed: 100)
+        XCTAssertEqual(summary.focused, 30)
+        XCTAssertEqual(summary.still, 40)
+        XCTAssertEqual(summary.away, 30)
+        XCTAssertEqual(summary.unknown, 0)
+        XCTAssertEqual(summary.coveragePercent, 100)
+    }
+    func testMotionSignatureRejectsCoveredCameraAndIgnoresExposureShift() {
+        XCTAssertFalse(MotionSignature(rgb: Data(repeating: 0, count: 32 * 32 * 3), dimension: 32).usable)
+        XCTAssertFalse(MotionSignature(rgb: Data(repeating: 128, count: 32 * 32 * 3), dimension: 32).usable)
+        var bytes = [UInt8](repeating: 0, count: 32 * 32 * 3)
+        for i in bytes.indices { bytes[i] = (i / 3) % 2 == 0 ? 60 : 170 }
+        let first = MotionSignature(rgb: Data(bytes), dimension: 32)
+        let shifted = MotionSignature(rgb: Data(bytes.map { $0 + 20 }), dimension: 32)
+        XCTAssertTrue(first.usable)
+        XCTAssertEqual(first.difference(from: shifted) ?? 1, 0, accuracy: 0.00001)
+        XCTAssertNil(first.difference(from: MotionSignature(rgb: Data(), dimension: 32)))
+    }
+    func testVisionCueParsingAndLegacyDataRemainUnknown() throws {
+        let result = try DeskResult.parse(#"{"activity":"study","subject":"math","cue":"engaged"}"#)
+        XCTAssertEqual(result.cue, .engaged)
+        XCTAssertThrowsError(try DeskResult.parse(#"{"activity":"study","subject":"math","cue":"mind_reading"}"#))
+        XCTAssertNil(try DeskResult.parse(#"{"activity":"study","subject":"math"}"#).cue)
+        let old = DeskObservation(offset: 0, result: .init(activity: .study, subject: .math))
+        old.coveredUntil = 60
+        XCTAssertEqual(old.focusState, .unknown)
+        let session = FocusSession(targetMinutes: 25)
+        session.activeSeconds = 60; session.observations = [old]
+        XCTAssertEqual(session.estimatedSeconds, 60)
+        XCTAssertNil(session.focusSummary.score(rating: 5))
+        old.focusStateRaw = FocusState.focused.rawValue
+        old.focusReasonRaw = FocusReason.manual.rawValue
+        XCTAssertEqual(session.focusSummary.score(rating: 5), 100)
+    }
+    @MainActor func testFocusFieldsSurviveSaveAndRefetch() throws {
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let session = FocusSession(targetMinutes: 25)
+        session.activeSeconds = 60; session.selfRating = 4
+        let observation = DeskObservation(offset: 0, result: .init(activity: .study, subject: .math, cue: .engaged))
+        observation.coveredUntil = 60; observation.focusStateRaw = FocusState.still.rawValue
+        observation.focusReasonRaw = FocusReason.lowMotion.rawValue; observation.motionValue = 0.001; observation.inferenceDuration = 4
+        session.observations = [observation]; container.mainContext.insert(session); try container.mainContext.save()
+        let context = ModelContext(container)
+        let saved = try XCTUnwrap(context.fetch(FetchDescriptor<FocusSession>()).first)
+        XCTAssertEqual(saved.focusSummary.still, 60)
+        XCTAssertEqual(saved.focusSummary.score(rating: saved.selfRating), 23)
+        XCTAssertEqual(saved.observations.first?.focusReason, .lowMotion)
+    }
+
 }
