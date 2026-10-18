@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F02700000000000000000013 /* AppShortcuts.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = F02700000000000000000003 /* AppShortcuts.xcstrings */; };
+		F02700000000000000000012 /* FoLogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F02700000000000000000002 /* FoLogStore.swift */; };
+		F02700000000000000000011 /* FoLogIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = F02700000000000000000001 /* FoLogIntents.swift */; };
 		0026C2E19B6AD09B9ACEC4DE /* FoLogApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3E1521EAD22A8AD4CF84E27 /* FoLogApp.swift */; };
 		005D05498D61DBBD631D3F91 /* FocusCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E7F52967CEC806978158C63 /* FocusCoordinator.swift */; };
 		00894298B520A2AA19A069F1 /* FoLogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF81E3D252FB11D11BF88359 /* FoLogTests.swift */; };
@@ -62,6 +65,9 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		F02700000000000000000003 /* AppShortcuts.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = AppShortcuts.xcstrings; sourceTree = "<group>"; };
+		F02700000000000000000002 /* FoLogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoLogStore.swift; sourceTree = "<group>"; };
+		F02700000000000000000001 /* FoLogIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoLogIntents.swift; sourceTree = "<group>"; };
 		0E66533EC58F142740B171DB /* FoLog.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FoLog.entitlements; sourceTree = "<group>"; };
 		0FA6FBEB14AF1E356F27F420 /* RecordsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordsView.swift; sourceTree = "<group>"; };
 		17269B6F38F15CB051759281 /* WebAuthenticationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAuthenticationTests.swift; sourceTree = "<group>"; };
@@ -156,6 +162,7 @@
 			isa = PBXGroup;
 			children = (
 				EBF649F5384896EE4B0AC7BF /* Assets.xcassets */,
+				F02700000000000000000003 /* AppShortcuts.xcstrings */,
 				F61DA33AE526319A73547371 /* Backend.json */,
 				D9218276640796BA1ADCB496 /* LFM-LICENSE.txt */,
 				2A32A8422C0CD61078B4C902 /* PrivacyInfo.xcprivacy */,
@@ -189,6 +196,8 @@
 			isa = PBXGroup;
 			children = (
 				B3E1521EAD22A8AD4CF84E27 /* FoLogApp.swift */,
+				F02700000000000000000002 /* FoLogStore.swift */,
+				F02700000000000000000001 /* FoLogIntents.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -329,9 +338,10 @@
 				};
 			};
 			buildConfigurationList = 57C7B2B2A3AFAC229CEF0CDC /* Build configuration list for PBXProject "FoLog" */;
-			developmentRegion = en;
+			developmentRegion = ja;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				ja,
 				Base,
 				en,
 			);
@@ -359,6 +369,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				90F127D89F3C5535263DCDBD /* Assets.xcassets in Resources */,
+				F02700000000000000000013 /* AppShortcuts.xcstrings in Resources */,
 				8C3028EC98FA9182334A9B43 /* Backend.json in Resources */,
 				D47C4094D149DCF36EE46F85 /* LFM-LICENSE.txt in Resources */,
 				31D65CFF7D1688A576E5CF7F /* PrivacyInfo.xcprivacy in Resources */,
@@ -378,6 +389,8 @@
 				8481CA98CA3D3EE256888F17 /* AIModelView.swift in Sources */,
 				CF3867059AA2E51D5628D6F5 /* CameraService.swift in Sources */,
 				0026C2E19B6AD09B9ACEC4DE /* FoLogApp.swift in Sources */,
+				F02700000000000000000012 /* FoLogStore.swift in Sources */,
+				F02700000000000000000011 /* FoLogIntents.swift in Sources */,
 				005D05498D61DBBD631D3F91 /* FocusCoordinator.swift in Sources */,
 				36B0A435AD40FB83D4DA863E /* FocusDesign.swift in Sources */,
 				6D8E78F6ED539198F91EF920 /* FocusModels.swift in Sources */,

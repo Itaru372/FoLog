@@ -1,0 +1,72 @@
+{
+  "sourceLanguage": "ja",
+  "strings": {
+    "${applicationName}で集中する準備": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}で集中する準備"
+          }
+        }
+      }
+    },
+    "${applicationName}で集中を準備して": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}で集中を準備して"
+          }
+        }
+      }
+    },
+    "${applicationName}の今日の集中時間": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}の今日の集中時間"
+          }
+        }
+      }
+    },
+    "${applicationName}で今日はどれくらい集中した": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}で今日はどれくらい集中した"
+          }
+        }
+      }
+    },
+    "${applicationName}のログを開いて": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}のログを開いて"
+          }
+        }
+      }
+    },
+    "${applicationName}で集中の記録を見る": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${applicationName}で集中の記録を見る"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

@@ -89,3 +89,35 @@ final class PreviewView: UIView {
     override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
     var preview: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
 }
+
+// A small, memory-only luminance signature of the desk region. Never written to disk.
+struct MotionSignature {
+    private var values: [Double]
+    let usable: Bool
+    init(rgb: Data, dimension: Int = CameraService.dimension) {
+        var cells: [Double] = []
+        guard dimension >= 32, rgb.count == dimension * dimension * 3 else {
+            values = []; usable = false; return
+        }
+        rgb.withUnsafeBytes { raw in
+            let bytes = raw.bindMemory(to: UInt8.self)
+            for row in 0..<32 {
+                for column in 0..<32 {
+                    let y = Int((0.1 + Double(row) / 31 * 0.8) * Double(dimension - 1))
+                    let x = Int((0.1 + Double(column) / 31 * 0.6) * Double(dimension - 1))
+                    let i = (y * dimension + x) * 3
+                    cells.append((Double(bytes[i]) * 0.299 + Double(bytes[i + 1]) * 0.587 + Double(bytes[i + 2]) * 0.114) / 255)
+                }
+            }
+        }
+        let mean = cells.reduce(0, +) / Double(cells.count)
+        let variance = cells.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(cells.count)
+        usable = mean > 0.04 && mean < 0.96 && variance > 0.002
+        values = cells.map { $0 - mean }
+    }
+    func difference(from previous: MotionSignature) -> Double? {
+        guard usable, previous.usable, values.count == previous.values.count, !values.isEmpty else { return nil }
+        return zip(values, previous.values).reduce(0) { $0 + abs($1.0 - $1.1) } / Double(values.count)
+    }
+    mutating func clear() { for index in values.indices { values[index] = 0 }; values.removeAll() }
+}

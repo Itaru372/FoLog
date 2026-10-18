@@ -11,8 +11,7 @@ struct CreateGroupView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    Text("いつものメンバーで。").font(.largeTitle.bold())
-                    Text("放課後の勉強も、テスト前のひと頑張りも。").foregroundStyle(Palette.secondary)
+                    Text("グループを作成").font(.largeTitle.bold())
                     TextField("グループ名", text: $name).padding(20).background(Palette.surface, in: RoundedRectangle(cornerRadius: 24)).onChange(of: name) { name = String(name.prefix(30)) }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 48))], spacing: 8) {
                         ForEach(["🌱", "📚", "☀️", "🎨", "🚀", "🎧"], id: \.self) { value in
@@ -32,7 +31,7 @@ struct CreateGroupView: View {
                             }.padding(16).background(Palette.surface, in: RoundedRectangle(cornerRadius: 24))
                         }.buttonStyle(.plain).accessibilityAddTraits(selected.contains(friend.id) ? .isSelected : [])
                     }
-                    Text("あとからQRでも招待できます。共有したログと、オンにした活動だけがグループに見えます。").font(.footnote).foregroundStyle(Palette.secondary)
+                    Text("共有したログ・活動がメンバーに表示されます").font(.footnote).foregroundStyle(Palette.secondary)
                     Button(working ? "作っています…" : "グループを作る") {
                         working = true
                         Task { if await social.createGroup(name: name, emoji: emoji, friends: selected) != nil { dismiss() }; working = false }
@@ -68,11 +67,10 @@ struct GroupDetailView: View {
                     Text(group.emoji).font(.system(size: 44)).frame(width: 80, height: 80).background(Palette.butter, in: RoundedRectangle(cornerRadius: 26))
                     VStack(alignment: .leading, spacing: 6) { Text(group.name).font(.title.bold()); Text("\(members.count)人のグループ").foregroundStyle(Palette.secondary) }
                 }
-                Text("それぞれのペースで、いっしょに。").font(.headline)
                 ForEach(members) { member in
                     HStack(spacing: 16) {
                         Button { selectedActivity = member.currentActivity } label: { ProfileAvatar(name: member.display_name, style: member.avatar, activity: member.currentActivity) }.buttonStyle(.plain)
-                        VStack(alignment: .leading, spacing: 5) { Text(member.display_name).font(.headline); Text(member.currentActivity?.label ?? "またあとで").font(.subheadline).foregroundStyle(Palette.secondary) }
+                        VStack(alignment: .leading, spacing: 5) { Text(member.display_name).font(.headline); Text(member.currentActivity?.label ?? "—").font(.subheadline).foregroundStyle(Palette.secondary) }
                         Spacer()
                         if member.id == social.userID { Text("自分").font(.caption).foregroundStyle(Palette.secondary) }
                         else {
@@ -87,7 +85,7 @@ struct GroupDetailView: View {
                 ForEach(social.cards.filter { card in members.contains { $0.id == card.user_id } }) { card in
                     Card {
                         HStack(spacing: 12) { ProfileAvatar(name: card.display_name, style: card.avatar); Text(card.display_name).font(.headline); Spacer() }
-                        Text("\(card.duration_seconds / 60)分、集中したよ").font(.title3.bold())
+                        Text("\(card.duration_seconds / 60)分").font(.title3.bold())
                         HStack {
                             ForEach(["👏", "🌱", "✨"], id: \.self) { emoji in
                                 Button { Task { await social.react(card, emoji: emoji) } } label: { Text(emoji).font(.title2).frame(width: 48, height: 44).controlSurface() }.buttonStyle(.plain).disabled(previewing)
@@ -98,7 +96,7 @@ struct GroupDetailView: View {
                 }
                 if let invite {
                     Card(color: Palette.butter) {
-                        Text("このグループにおいで。").font(.title3.bold())
+                        Text("メンバーを招待").font(.title3.bold())
                         InviteQRCode(invite: invite).frame(maxWidth: .infinity)
                         Text("24時間有効・1人が参加すると無効になります").font(.footnote).foregroundStyle(Palette.secondary)
                         ShareLink(item: invite.url) { Label("招待リンクを送る", systemImage: "square.and.arrow.up") }.buttonStyle(SecondaryButton())

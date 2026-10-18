@@ -5,28 +5,8 @@ import SwiftData
     @State private var focus = FocusCoordinator()
     @State private var social = SocialService()
     @State private var modelInstaller = AIModelInstaller()
-    private let container: Result<ModelContainer, Error> = Result {
-        #if DEBUG
-        let testing = ProcessInfo.processInfo.arguments.contains("--ui-test")
-        let previewing = ProcessInfo.processInfo.arguments.contains("--design-preview")
-        if testing { UserDefaults.standard.set(false, forKey: "onboarded") }
-        if previewing { UserDefaults.standard.set(true, forKey: "onboarded") }
-        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self, FocusSchedule.self, ShareJob.self, configurations: ModelConfiguration(isStoredInMemoryOnly: testing || previewing))
-        if previewing {
-            // Ephemeral review data. Never inserted into the user's persistent store.
-            for (minutes, subject) in [(25, Subject.english), (20, Subject.math)] {
-                let session = FocusSession(targetMinutes: minutes, subject: subject)
-                session.startedAt = Calendar.current.startOfDay(for: .now).addingTimeInterval(Double(minutes * 60))
-                session.activeSeconds = Double(minutes * 60); session.endedAt = session.startedAt.addingTimeInterval(session.activeSeconds)
-                session.state = "finished"; container.mainContext.insert(session)
-            }
-            try container.mainContext.save()
-        }
-        return container
-        #else
-        return try ModelContainer(for: FocusSession.self, DeskObservation.self, FocusSchedule.self, ShareJob.self)
-        #endif
-    }
+    private let container = FoLogStore.container
+    init() { FoLogShortcuts.updateAppShortcutParameters() }
     var body: some Scene {
         WindowGroup {
             switch container {
@@ -46,6 +26,7 @@ struct RootView: View {
     @Query private var schedules: [FocusSchedule]
     @AppStorage("onboarded") private var onboarded = false
     @State private var scheduleService = ScheduleService()
+    @State private var systemRouter = FoLogSystemRouter.shared
     @State private var tab = 0
     @State private var incomingSchedule: FocusSchedule?
     var body: some View {
@@ -58,13 +39,26 @@ struct RootView: View {
         .tint(Palette.interactive)
         .foregroundStyle(Palette.ink)
         .sheet(isPresented: Binding(get: { !onboarded }, set: { if !$0 { onboarded = true } })) { WelcomeView { tab = 0; onboarded = true }.interactiveDismissDisabled() }
-        .sheet(isPresented: $focus.showSetup) { SessionSetupView(scheduledMinutes: focus.setupMinutes) }
+        .sheet(isPresented: $focus.showSetup) { SessionSetupView(scheduledMinutes: focus.setupMinutes, scheduledSubject: focus.setupSubject) }
         .fullScreenCover(isPresented: Binding(get: { focus.active != nil }, set: { _ in })) { FocusRoomView() }
         .sheet(item: $focus.completed) { session in ReflectionView(session: session) }
         .sheet(item: $incomingSchedule) { schedule in SessionSetupView(scheduledMinutes: schedule.durationMinutes, scheduledSubject: Subject(rawValue: schedule.subject) ?? .unknown) }
         .alert("お知らせ", isPresented: Binding(get: { focus.errorMessage != nil }, set: { if !$0 { focus.errorMessage = nil } })) { Button("OK") { focus.errorMessage = nil } } message: { Text(focus.errorMessage ?? "") }
         .task {
             focus.attach(context)
+            #if DEBUG
+            // Exercise the real intent handoff against an isolated UI-test store.
+            if ProcessInfo.processInfo.arguments.contains("--ui-test") {
+                if ProcessInfo.processInfo.arguments.contains("--intent-prepare") {
+                    let intent = PrepareFocusIntent()
+                    intent.minutes = 40; intent.subject = .math
+                    _ = try? await intent.perform()
+                }
+                if ProcessInfo.processInfo.arguments.contains("--intent-records") {
+                    _ = try? await OpenFocusRecordsIntent().perform()
+                }
+            }
+            #endif
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--design-preview") {
                 social.friends = [
@@ -73,6 +67,9 @@ struct RootView: View {
                     FriendProfile(id: UUID(), display_name: "りく", avatar: 2, focusing: false)
                 ]
                 social.groups = [FriendGroup(id: UUID(), name: "放課後のいつメン", emoji: "🌱", owner_id: UUID(), member_count: 3)]
+                if ProcessInfo.processInfo.arguments.contains("--design-reflection") {
+                    focus.completed = (try? context.fetch(FetchDescriptor<FocusSession>(sortBy: [SortDescriptor(\.startedAt)])))?.first
+                }
                 if ProcessInfo.processInfo.arguments.contains("--design-friends") { tab = 2 }
                 if ProcessInfo.processInfo.arguments.contains("--design-focus") {
                     await focus.start(minutes: 25, subject: .english, cameraEnabled: false)
@@ -86,6 +83,8 @@ struct RootView: View {
                 try? await Task.sleep(for: .seconds(60))
             }
         }
+        .onChange(of: systemRouter.pending, initial: true) { _, _ in handleSystemRequest() }
+        .onChange(of: onboarded) { _, _ in handleSystemRequest() }
         .onOpenURL { url in
             if social.handleAuthenticationURL(url) { return }
             guard let invite = SocialInvite.parse(url.absoluteString) else { return }
@@ -96,18 +95,33 @@ struct RootView: View {
         .onChange(of: social.sharePresence) { _, _ in Task { await social.presence(activity: focus.sharedActivity) } }
         .onChange(of: phase) { _, phase in if phase == .background { focus.backgrounded(); Task { await social.presence(focusing: false) } } }
     }
+    private func handleSystemRequest() {
+        guard onboarded, let request = systemRouter.pending else { return }
+        systemRouter.pending = nil
+        guard focus.active == nil, focus.completed == nil, incomingSchedule == nil, !focus.showSetup,
+              social.incomingInvite == nil else {
+            focus.errorMessage = "いま開いている集中や画面を終えてから、もう一度試してください。"
+            return
+        }
+        switch request {
+        case .prepare(let minutes, let subject):
+            tab = 0
+            focus.setupMinutes = minutes
+            focus.setupSubject = subject
+            focus.showSetup = true
+        case .records:
+            tab = 1
+        }
+    }
+
 }
 struct WelcomeView: View {
     let done: () -> Void
     var body: some View {
         GeometryReader { proxy in ScrollView { VStack(alignment: .leading, spacing: 24) {
             Spacer(minLength: 0); Image("BrandIcon").resizable().frame(width: 120, height: 120).clipShape(RoundedRectangle(cornerRadius: 30)).frame(maxWidth: .infinity)
-            Text("集中した時間を、\n自分のログに。").font(.title.bold()).tracking(-1)
-            Text("時間を選んで、机に向かう。\n今日やったことが、少しずつ残ります。").foregroundStyle(Palette.secondary)
-            Label("カメラを使うと、1分ごとに活動を記録。画像は保存・共有しません。", systemImage: "lock.shield").font(.subheadline)
-            Label("アプリを開いたまま使ってね。離れると一時停止します。", systemImage: "iphone").font(.subheadline)
-            Text("カメラはオフでも使えます。AIの判定は目安です。").font(.footnote).foregroundStyle(Palette.secondary)
-            Spacer(); Button("はじめよう", action: done).buttonStyle(PrimaryButton())
+            Text("FoLog").font(.title.bold()).tracking(-1)
+            Spacer(); Button("はじめる", action: done).buttonStyle(PrimaryButton())
         }.padding(28).frame(minHeight: proxy.size.height) }.background(Palette.background) }
     }
 }

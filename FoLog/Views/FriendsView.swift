@@ -21,20 +21,20 @@ struct FriendsView: View {
             VStack(alignment: .leading, spacing: 28) {
                 if social.userID != nil || previewing {
                     Card {
-                        Toggle("いまの活動を知らせる", isOn: $social.sharePresence).font(.headline).tint(Palette.interactive).disabled(previewing)
-                        Text("オンにすると、友だちとグループに活動の絵文字が見えます。画像は共有しません。オフや終了、接続切れで消えます。").font(.subheadline).foregroundStyle(Palette.secondary).lineSpacing(3)
+                        Toggle("活動を共有", isOn: $social.sharePresence).font(.headline).tint(Palette.interactive).disabled(previewing)
+                        Text("友だち・グループに表示").font(.subheadline).foregroundStyle(Palette.secondary).lineSpacing(3)
                     }
                     VStack(alignment: .leading, spacing: 16) {
                         HStack {
                             Text("グループ").font(.title2.bold()); Spacer()
                             Button { showCreateGroup = true } label: { Label("作る", systemImage: "plus").font(.subheadline.bold()).padding(12).controlSurface() }.disabled(previewing)
                         }
-                        if social.groups.isEmpty { Text("いつものメンバーと、ゆるくつながろう。QRであとから招待もできます。").font(.subheadline).foregroundStyle(Palette.secondary) }
+                        if social.groups.isEmpty { Text("グループはありません").font(.subheadline).foregroundStyle(Palette.secondary) }
                         ForEach(social.groups) { group in
                             NavigationLink { GroupDetailView(group: group) } label: {
                                 HStack(spacing: 16) {
                                     Text(group.emoji).font(.largeTitle).frame(width: 56, height: 56).background(Palette.butter, in: RoundedRectangle(cornerRadius: 18))
-                                    VStack(alignment: .leading, spacing: 5) { Text(group.name).font(.headline); Text("\(group.member_count)人 · それぞれのペースで").font(.subheadline).foregroundStyle(Palette.secondary) }
+                                    VStack(alignment: .leading, spacing: 5) { Text(group.name).font(.headline); Text("\(group.member_count)人").font(.subheadline).foregroundStyle(Palette.secondary) }
                                     Spacer(); Image(systemName: "chevron.right").font(.caption.bold())
                                 }.padding(18).background(Palette.surface, in: RoundedRectangle(cornerRadius: 28))
                             }.buttonStyle(.plain)
@@ -44,7 +44,7 @@ struct FriendsView: View {
                         Text("友だち").font(.title2.bold()); Spacer()
                         Button { showInvite = true } label: { Image(systemName: "plus").font(.title2).frame(width: 48, height: 48).controlSurface() }.accessibilityLabel("友だちを追加").disabled(previewing)
                     }
-                    if social.friends.isEmpty { EmptyCard(title: "友だちを追加しよう", message: "QRを見せ合って追加。離れている友だちには招待リンクを送れます。") }
+                    if social.friends.isEmpty { EmptyCard(title: "友だちはまだいません") }
                     LazyVStack(spacing: 12) {
                         ForEach(social.friends) { friend in
                             HStack(spacing: 16) {
@@ -53,7 +53,7 @@ struct FriendsView: View {
                                 }.buttonStyle(.plain).accessibilityHint("絵文字の意味を見る")
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(friend.display_name).font(.headline)
-                                    Text(friend.currentActivity?.label ?? "またあとで").font(.subheadline).foregroundStyle(Palette.secondary)
+                                    Text(friend.currentActivity?.label ?? "—").font(.subheadline).foregroundStyle(Palette.secondary)
                                 }
                                 Spacer()
                                 Menu {
@@ -64,7 +64,7 @@ struct FriendsView: View {
                         }
                     }
                     Text("みんなのログ").font(.title2.bold())
-                    if social.cards.isEmpty { Text("共有されたログがここに並びます。").font(.subheadline).foregroundStyle(Palette.secondary) }
+                    if social.cards.isEmpty { Text("共有されたログはありません").font(.subheadline).foregroundStyle(Palette.secondary) }
                     LazyVStack(spacing: 16) {
                         ForEach(social.cards) { card in
                             Card {
@@ -75,7 +75,7 @@ struct FriendsView: View {
                                         Text(card.completed_at, format: .dateTime.month().day().hour().minute()).font(.caption).foregroundStyle(Palette.secondary)
                                     }
                                 }
-                                Text("\(card.duration_seconds / 60)分、集中したよ").font(.title2.bold()).padding(.top, 12)
+                                Text("\(card.duration_seconds / 60)分").font(.title2.bold()).padding(.top, 12)
                                 if let subject = Subject(rawValue: card.subject), subject != .unknown { Text(subject.label).font(.subheadline).foregroundStyle(Palette.secondary) }
                                 GlassControls {
                                     ViewThatFits(in: .horizontal) {
@@ -87,12 +87,11 @@ struct FriendsView: View {
                         }
                     }
                 } else if !social.available {
-                    EmptyCard(title: "友だちのログも、ここに。", message: "この開発版では友だち機能を利用できません。自分のログはそのまま使えます。")
+                    EmptyCard(title: "友だち機能を利用できません")
                 } else {
                     VStack(alignment: .leading, spacing: 24) {
                         FocusEmblem().frame(width: 72, height: 72)
-                        Text("今日やったことを、\n友だちにも。").font(.largeTitle.bold()).tracking(-1)
-                        Text("招待した友だちと、集中した時間を共有。\n画像や自己評価は、自分だけのものです。").foregroundStyle(Palette.secondary).lineSpacing(4)
+                        Text("ログイン").font(.largeTitle.bold()).tracking(-1)
                         Button { Task { await social.signInWithPasskey() } } label: {
                             Label(social.busy ? "ログイン中…" : "パスキーでログイン", systemImage: "person.badge.key.fill")
                         }.buttonStyle(PrimaryButton()).disabled(social.busy).accessibilityIdentifier("passkeySignIn")
@@ -126,7 +125,6 @@ struct FriendInviteView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     Text("友だちを追加").font(.largeTitle.bold())
-                    Text("QRを見せ合うだけ。リンクでの招待もできるよ。").foregroundStyle(Palette.secondary)
                     Card {
                         Text("自分の招待コード").font(.headline)
                         if let invite = social.inviteCode {

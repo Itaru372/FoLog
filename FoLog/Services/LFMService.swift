@@ -45,11 +45,16 @@ actor LFMService {
         let dimension = CameraService.dimension
         guard rgb.count == dimension * dimension * 3 else { throw CancellationError() }
         let prompt = """
-        Look at the image. Classify the visible desk activity and school subject.
-        Reply with JSON only: {"activity":"unknown","subject":"unknown"}.
+        Inspect the desk, hands, books, paper and screens. Classify visible activity, school subject and visual engagement evidence.
+        Reply with JSON only: {"activity":"unknown","subject":"unknown","cue":"unclear"}.
         Activity choices: study, work, reading, away, other, unknown.
         Subject choices: math, english, japanese, science, social, programming, creative, other, unknown.
-        If the image does not show clear evidence, choose unknown. Never guess concentration or understanding.
+        Cue choices: engaged, distracted, absent, unclear.
+        engaged: visible hands working with learning/work materials, or a person visibly reading.
+        distracted: clear unrelated activity such as playing a game or using an unrelated phone.
+        absent: a clearly empty workstation. unclear: no clear evidence, hidden hands or an unreadable/obstructed image.
+        Books alone do not prove engagement. A phone can be a study tool; use distracted only with clear evidence.
+        When uncertain choose unknown and unclear. Never infer thoughts, concentration or understanding from a still image.
         """
         let cancellation = cancellation
         let text: String = try await container.perform { context in
@@ -57,8 +62,10 @@ actor LFMService {
             let input = try await context.processor.prepare(input: UserInput(prompt: prompt, images: [.array(image)]))
             guard let endToken = context.tokenizer.eosTokenId ?? context.configuration.eosTokenIds.first else { throw CancellationError() }
             let choices = Activity.allCases.flatMap { activity in
-                Subject.allCases.map { subject in
-                    context.tokenizer.encode(text: "{\"activity\":\"\(activity.rawValue)\",\"subject\":\"\(subject.rawValue)\"}", addSpecialTokens: false)
+                Subject.allCases.flatMap { subject in
+                    VisualCue.allCases.map { cue in
+                        context.tokenizer.encode(text: "{\"activity\":\"\(activity.rawValue)\",\"subject\":\"\(subject.rawValue)\",\"cue\":\"\(cue.rawValue)\"}", addSpecialTokens: false)
+                    }
                 }
             }
             let iterator = try TokenIterator(input: input, model: context.model,

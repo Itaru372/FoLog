@@ -28,6 +28,7 @@ enum Subject: String, Codable, CaseIterable {
 struct DeskResult: Codable, Equatable {
     let activity: Activity
     let subject: Subject
+    var cue: VisualCue? = nil
     static func parse(_ json: String) throws -> DeskResult {
         try JSONDecoder().decode(DeskResult.self, from: Data(json.utf8))
     }
@@ -73,6 +74,9 @@ struct TokenChoiceConstraint {
     var estimatedSeconds: Double {
         ObservationCoverage.total(observations.map { ($0.offset, $0.coveredUntil, Activity(rawValue: $0.activity) ?? .unknown) }, elapsed: activeSeconds)
     }
+    var focusSummary: FocusSummary {
+        FocusSummary(spans: observations.map { .init(start: $0.offset, end: $0.coveredUntil, state: $0.focusState) }, elapsed: activeSeconds)
+    }
 }
 @Model final class DeskObservation {
     var id: UUID
@@ -82,10 +86,17 @@ struct TokenChoiceConstraint {
     var activity: String
     var subject: String
     var source: String
+    // Optional additions migrate existing stores without fabricating old focus data.
+    var focusStateRaw: String?
+    var focusReasonRaw: String?
+    var motionValue: Double?
+    var inferenceDuration: Double?
     init(offset: Double, result: DeskResult) {
         id = UUID(); takenAt = .now; self.offset = offset; coveredUntil = offset
         activity = result.activity.rawValue; subject = result.subject.rawValue; source = "model"
     }
+    var focusState: FocusState { FocusState(rawValue: focusStateRaw ?? "") ?? .unknown }
+    var focusReason: FocusReason { FocusReason(rawValue: focusReasonRaw ?? "") ?? .unavailable }
 }
 @Model final class FocusSchedule {
     @Attribute(.unique) var id: UUID
@@ -130,4 +141,107 @@ struct SharedCard: Codable {
     let duration_seconds: Int
     let subject: String
     let completed_at: Date
+}
+
+// Visible evidence only. These labels never claim to read a person's thoughts.
+enum VisualCue: String, Codable, CaseIterable {
+    case engaged, distracted, absent, unclear
+}
+enum FocusState: String, Codable, CaseIterable {
+    case focused, still, distracted, away, unknown
+    var label: String {
+        switch self {
+        case .focused: "集中"; case .still: "停滞"; case .distracted: "別のこと"
+        case .away: "離席"; case .unknown: "未判定"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .focused: "pencil.and.outline"; case .still: "pause.circle"
+        case .distracted: "arrow.turn.up.right"; case .away: "figure.walk"; case .unknown: "questionmark.circle"
+        }
+    }
+}
+enum FocusReason: String, Codable {
+    case engaged, lowMotion, distraction, absent, unclear, unavailable, manual
+    var label: String {
+        switch self {
+        case .engaged: "学習・作業の様子を確認"
+        case .lowMotion: "30秒以上、手元の変化が小さい"
+        case .distraction: "別の活動の様子を確認"
+        case .absent: "離席の様子を確認"
+        case .unclear: "手元や活動がはっきりしない"
+        case .unavailable: "集中判定のデータなし"
+        case .manual: "自分で見直した記録"
+        }
+    }
+}
+struct FocusDecision: Equatable {
+    let state: FocusState
+    let reason: FocusReason
+}
+struct FocusEvidence {
+    private(set) var stillSeconds: Double = 0
+    mutating func reset() { stillSeconds = 0 }
+    mutating func evaluate(result: DeskResult, motion: Double?, interval: Double, usable: Bool) -> FocusDecision {
+        guard usable else { reset(); return .init(state: .unknown, reason: .unclear) }
+        if result.activity == .away || result.cue == .absent {
+            reset(); return .init(state: .away, reason: .absent)
+        }
+        if result.cue == .distracted {
+            reset(); return .init(state: .distracted, reason: .distraction)
+        }
+        guard [.study, .work, .reading].contains(result.activity), result.cue == .engaged else {
+            reset(); return .init(state: .unknown, reason: .unclear)
+        }
+        guard let motion, interval > 0, interval <= 20 else {
+            reset(); return .init(state: .unknown, reason: .unclear)
+        }
+        // Ignore global exposure changes in MotionSignature; a camera bump resets continuity.
+        if motion > 0.18 { reset(); return .init(state: .unknown, reason: .unclear) }
+        stillSeconds = motion < 0.012 ? stillSeconds + interval : 0
+        return stillSeconds >= 30 ? .init(state: .still, reason: .lowMotion) : .init(state: .focused, reason: .engaged)
+    }
+}
+struct FocusSpan {
+    let start: Double
+    let end: Double
+    let state: FocusState
+}
+struct FocusSummary {
+    let elapsed: Double
+    let focused: Double
+    let still: Double
+    let distracted: Double
+    let away: Double
+    let unknown: Double
+    var judged: Double { focused + still + distracted + away }
+    var coverage: Double { elapsed > 0 ? judged / elapsed : 0 }
+    // Whole-session percentage: pauses and breaks are already excluded by FocusClock.
+    var focusPercent: Int? { judged > 0 && elapsed > 0 ? Int((focused / elapsed * 100).rounded()) : nil }
+    var assessedPercent: Int? { judged > 0 ? Int((focused / judged * 100).rounded()) : nil }
+    var coveragePercent: Int { Int((coverage * 100).rounded()) }
+    var canScore: Bool { judged >= 30 && coverage >= 0.5 }
+    init(spans: [FocusSpan], elapsed: Double) {
+        self.elapsed = max(0, elapsed)
+        var totals: [FocusState: Double] = [:]
+        var cursor: Double = 0
+        for span in spans.sorted(by: { $0.start < $1.start }) {
+            let start = max(0, cursor, span.start)
+            let end = min(max(0, elapsed), span.end)
+            guard end > start else { continue }
+            totals[span.state, default: 0] += end - start
+            cursor = end
+        }
+        focused = totals[.focused, default: 0]; still = totals[.still, default: 0]
+        distracted = totals[.distracted, default: 0]; away = totals[.away, default: 0]
+        unknown = max(0, self.elapsed - focused - still - distracted - away)
+    }
+    func score(rating: Int?) -> Int? {
+        guard canScore, let rating, (1...5).contains(rating) else { return nil }
+        // AI part uses judged time so missing/thermal/slow-inference gaps are not failures.
+        let ai = focused / judged * 100
+        let personal = Double(rating - 1) / 4 * 100
+        return Int((ai * 0.7 + personal * 0.3).rounded())
+    }
 }

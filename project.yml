@@ -1,5 +1,6 @@
 name: FoLog
 options:
+  developmentLanguage: ja
   bundleIdPrefix: jp.folog
   deploymentTarget:
     iOS: '18.0'

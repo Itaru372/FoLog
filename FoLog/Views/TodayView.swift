@@ -12,6 +12,7 @@ struct TodayView: View {
     @Binding var selectedTab: Int
     let scheduleService: ScheduleService
     @State private var showSettings = false
+    @State private var showSchedules = false
     @Namespace private var durationSelection
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 34
     private var todaySessions: [FocusSession] { sessions.filter { Calendar.current.isDateInToday($0.startedAt) && $0.endedAt != nil } }
@@ -24,7 +25,7 @@ struct TodayView: View {
                     HStack {
                         Text("FoLog").font(.system(.largeTitle, design: .rounded, weight: .black)).tracking(-1.5).foregroundStyle(Palette.coral)
                         Spacer(minLength: 12)
-                        NavigationLink { SchedulesView(service: scheduleService) } label: {
+                        Button { showSchedules = true } label: {
                             Image(systemName: "calendar").font(.system(size: 21)).frame(width: 48, height: 48).controlSurface()
                         }.accessibilityLabel("予定")
                         Button { showSettings = true } label: {
@@ -35,20 +36,19 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack(alignment: .top, spacing: 16) {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("自分の時間").font(.subheadline).foregroundStyle(Palette.secondary)
-                            Text("\(minutes)分、\n集中しよう。").font(.system(size: titleSize, weight: .bold, design: .rounded)).tracking(-1).fixedSize(horizontal: false, vertical: true)
+                            Text("集中").font(.subheadline).foregroundStyle(Palette.secondary)
+                            Text("\(minutes)分").font(.system(size: titleSize, weight: .bold, design: .rounded)).tracking(-1).fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 0)
                         if !typeSize.isAccessibilitySize { FocusEmblem().frame(width: 58, height: 64).rotationEffect(.degrees(10)).padding(.top, 8) }
                     }
-                    Text("時間を選んで、机に向かうだけ。").font(.subheadline).foregroundStyle(Palette.secondary)
                     GlassControls {
                         Group {
                             if typeSize.isAccessibilitySize { VStack(spacing: 8) { durationChoices } }
                             else { HStack(spacing: 8) { durationChoices } }
                         }
                     }
-                    Button { focus.setupMinutes = minutes; focus.showSetup = true } label: {
+                    Button { focus.setupMinutes = minutes; focus.setupSubject = .unknown; focus.showSetup = true } label: {
                         Label("集中する", systemImage: "play.fill")
                     }.buttonStyle(PrimaryButton()).accessibilityIdentifier("startFocus")
                 }.padding(24).background(Palette.surface, in: RoundedRectangle(cornerRadius: 32))
@@ -61,7 +61,6 @@ struct TodayView: View {
                         }
                         VStack(alignment: .leading, spacing: 5) {
                             Text(focusingCount > 0 ? "\(focusingCount)人が集中中" : "友だち").font(.headline)
-                            Text(social.friends.isEmpty ? "友だちと、今日のログを共有" : "みんなのログを見る").font(.subheadline).foregroundStyle(Palette.secondary)
                         }
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right").font(.body.weight(.medium))
@@ -77,10 +76,10 @@ struct TodayView: View {
                         Text("\(Int(today / 60))").font(.system(.largeTitle, design: .rounded, weight: .bold)).monospacedDigit()
                         Text("分").font(.headline)
                         Spacer()
-                        Text(today >= Double(dailyGoal * 60) ? "今日の目標、達成！" : "目標 \(dailyGoal)分").font(.subheadline).foregroundStyle(Palette.secondary)
+                        Text(today >= Double(dailyGoal * 60) ? "目標達成" : "目標 \(dailyGoal)分").font(.subheadline).foregroundStyle(Palette.secondary)
                     }
                     if todaySessions.isEmpty {
-                        Text("まだログはありません。\n集中した時間が、ここに残ります。").font(.subheadline).foregroundStyle(Palette.secondary).lineSpacing(4).padding(.vertical, 12)
+                        Text("まだログはありません").font(.subheadline).foregroundStyle(Palette.secondary).lineSpacing(4).padding(.vertical, 12)
                     } else {
                         ForEach(todaySessions.prefix(2)) { session in
                             NavigationLink { SessionDetailView(session: session) } label: { SessionRow(session: session) }.buttonStyle(.plain)
@@ -91,6 +90,7 @@ struct TodayView: View {
             }.padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 32)
         }.background(Palette.background).toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showSettings) { SettingsView().fologSheet() }
+        .sheet(isPresented: $showSchedules) { SchedulesView(service: scheduleService) }
     }
     private var durationChoices: some View {
         ForEach([15, 25, 50], id: \.self) { value in
@@ -121,8 +121,7 @@ struct SessionSetupView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("はじめる前に").font(.largeTitle.bold()).tracking(-1)
-                        Text("時間と、今日やることを選ぼう。").foregroundStyle(Palette.secondary)
+                        Text("集中の設定").font(.largeTitle.bold()).tracking(-1)
                     }
                     Card {
                         Stepper("集中する時間：\(minutes)分", value: $minutes, in: 5...180, step: 5).font(.headline)
@@ -140,19 +139,18 @@ struct SessionSetupView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         if !AIModelChoice.current.installed {
                             NavigationLink { AIModelView() } label: { Label("画像AIを準備する", systemImage: "arrow.down.circle").font(.headline).frame(maxWidth: .infinity).padding(20).background(Palette.butter, in: RoundedRectangle(cornerRadius: 24)) }.buttonStyle(.plain)
-                            Text("まだAIがないときは、タイマーだけで始められます。").font(.footnote).foregroundStyle(Palette.secondary)
+                            Text("AIなしでもタイマーを使えます").font(.footnote).foregroundStyle(Palette.secondary)
                         }
                         Card { Toggle("カメラで記録", isOn: $cameraEnabled).font(.headline).tint(Palette.interactive) }
-                        Text(cameraEnabled ? "机と手元が映る場所にiPhoneを置いてね。画像はiPhoneの中で判定し、保存・共有しません。" : "カメラを使わず、時間だけを記録します。")
+                        Text(cameraEnabled ? "机と手元を映してください" : "時間のみ記録")
                             .font(.subheadline).foregroundStyle(Palette.secondary).lineSpacing(4).padding(.horizontal, 8)
                     }
                     VStack(spacing: 14) {
-                        Button(starting ? "準備しています…" : "この時間で始める") {
+                        Button(starting ? "準備しています…" : "開始") {
                             starting = true
                             Task { focus.showSetup = false; dismiss(); await focus.start(minutes: minutes, rest: breakMinutes, subject: subject, cameraEnabled: cameraEnabled) }
                         }.buttonStyle(PrimaryButton()).disabled(starting)
-                        Label("アプリを開いたまま使ってね", systemImage: "iphone").font(.footnote).foregroundStyle(Palette.secondary)
-                        Text("別のアプリを開くと一時停止します。").font(.caption).foregroundStyle(Palette.secondary)
+                        Label("アプリを離れると一時停止", systemImage: "iphone").font(.footnote).foregroundStyle(Palette.secondary)
                     }
                 }.padding(24).padding(.top, 12)
             }.toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
@@ -168,7 +166,7 @@ struct FocusRoomView: View {
     @State private var confirmFinish = false
     @ScaledMetric(relativeTo: .largeTitle) private var timerSize: CGFloat = 80
     private var progress: Double { min(max(focus.elapsed / Double(max(1, focus.active?.targetMinutes ?? 25) * 60), 0), 1) }
-    private var status: String { focus.isResting ? "ひと休み中" : focus.isPaused ? "一時停止中" : "記録中" }
+    private var status: String { focus.isResting ? "休憩中" : focus.isPaused ? "一時停止中" : "記録中" }
     var body: some View {
         GeometryReader { proxy in
             ScrollView {
@@ -182,8 +180,8 @@ struct FocusRoomView: View {
                         VStack(spacing: 8) {
                             if focus.cameraReady {
                                 CameraPreview(session: focus.camera.session).frame(height: 150).clipShape(RoundedRectangle(cornerRadius: 24))
-                                Text("プレビュー · 画像は保存しません").font(.caption)
-                            } else { Label("カメラはお休み中です", systemImage: "video.slash").font(.subheadline).frame(maxWidth: .infinity).padding(24).background(Palette.surface, in: RoundedRectangle(cornerRadius: 24)) }
+                                Text("プレビュー").font(.caption)
+                            } else { Label("カメラオフ", systemImage: "video.slash").font(.subheadline).frame(maxWidth: .infinity).padding(24).background(Palette.surface, in: RoundedRectangle(cornerRadius: 24)) }
                         }
                     }
                     if let activity = focus.sharedActivity {
@@ -193,6 +191,7 @@ struct FocusRoomView: View {
                     }
                     if typeSize.isAccessibilitySize { timerContent.padding(.vertical, 24) }
                     else { timerRing(size: min(proxy.size.width * 0.73, 310)) }
+                    liveFocus
                     VStack(spacing: 12) {
                         Button {
                             if focus.isPaused || focus.isResting { Task { await focus.resume() } }
@@ -209,7 +208,6 @@ struct FocusRoomView: View {
                             }
                         }
                         Text(focus.isResting ? "休憩中は集中時間に含めません" : focus.aiStatus).font(.caption).foregroundStyle(Palette.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                        Text("アプリを開いたままで記録します").font(.caption).foregroundStyle(Palette.secondary)
                     }.padding(.top, 16).overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 1) }
                     Spacer(minLength: 0)
                 }.padding(.horizontal, 28).padding(.vertical, 16).frame(minHeight: proxy.size.height)
@@ -218,6 +216,25 @@ struct FocusRoomView: View {
             .confirmationDialog("今回の記録を残して終えますか？", isPresented: $confirmFinish, titleVisibility: .visible) {
                 Button("記録して終える") { focus.finish() }
             }
+    }
+    private var liveFocus: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: focus.isAnalyzing ? "sparkle" : "waveform.path").foregroundStyle(Palette.interactive)
+                Text(focus.isAnalyzing ? "手元を確認中" : "集中のながれ").font(.subheadline.bold())
+                Spacer(minLength: 0)
+                if let percent = focus.active?.focusSummary.focusPercent {
+                    Text("\(percent)%").font(.title3.bold()).monospacedDigit()
+                }
+            }
+            if let session = focus.active { FocusTimeline(session: session).frame(height: 12) }
+            Text(focus.cameraReady ? "AI判定中" : "時間のみ記録")
+                .font(.caption).foregroundStyle(Palette.secondary)
+            if let seconds = focus.lastInferenceSeconds {
+                Text(String(format: "直近のAI処理 %.1f秒", seconds) + (seconds >= 10 ? " · 処理が終わり次第、次を確認" : ""))
+                    .font(.caption2).foregroundStyle(Palette.secondary)
+            }
+        }.padding(20).background(Palette.surface, in: RoundedRectangle(cornerRadius: 24))
     }
     @ViewBuilder private var secondaryActions: some View {
         if typeSize.isAccessibilitySize { VStack(spacing: 12) { secondaryButtons } }
@@ -231,7 +248,7 @@ struct FocusRoomView: View {
         VStack(spacing: 12) {
             Text(timeLabel(focus.isResting ? Double(focus.restRemaining) : focus.elapsed))
                 .font(.system(size: timerSize, weight: .heavy, design: .rounded)).monospacedDigit().minimumScaleFactor(0.3).lineLimit(1).accessibilityIdentifier("focusTimer")
-            Text(focus.isResting ? "あと少し、ひと息。" : "目標 \(focus.active?.targetMinutes ?? 25)分").font(.subheadline)
+            Text(focus.isResting ? "休憩" : "目標 \(focus.active?.targetMinutes ?? 25)分").font(.subheadline)
             Text(status).font(.subheadline).foregroundStyle(Palette.secondary)
         }
     }

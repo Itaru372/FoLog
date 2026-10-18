@@ -30,11 +30,11 @@ struct InviteAcceptView: View {
         NavigationStack {
             VStack(spacing: 24) {
                 Text(invite.kind == .friend ? "🤝" : "🌱").font(.system(size: 72))
-                Text(invite.kind == .friend ? "友だちになろう。" : "同じグループで、いっしょに。").font(.title.bold()).multilineTextAlignment(.center)
+                Text(invite.kind == .friend ? "友だちを追加" : "グループに参加").font(.title.bold()).multilineTextAlignment(.center)
                 Text(invite.kind == .friend ? "追加すると、お互いに共有したログと活動が見られます。" : "参加すると、グループのみんなと共有したログ・活動を見られます。友だちには自動で追加されません。")
                     .foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
                 if social.userID == nil {
-                    Text("Appleでサインインして、この招待を受け取ろう。").font(.headline)
+                    Text("ログインして続ける").font(.headline)
                     SignInWithAppleButton(.signIn, onRequest: social.prepareApple, onCompletion: { result in
                         Task { await social.finishApple(result) }
                     }).signInWithAppleButtonStyle(.black).frame(height: 56).clipShape(Capsule()).disabled(social.busy)
@@ -46,7 +46,7 @@ struct InviteAcceptView: View {
                 }
             }.padding(28).frame(maxHeight: .infinity).background(Palette.background)
                 .toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
-        }.alert("招待を確認してね", isPresented: Binding(get: { social.errorMessage != nil }, set: { if !$0 { social.errorMessage = nil } })) {
+        }.alert("招待を確認してください", isPresented: Binding(get: { social.errorMessage != nil }, set: { if !$0 { social.errorMessage = nil } })) {
             Button("OK") { social.errorMessage = nil }
         } message: { Text(social.errorMessage ?? "") }
     }
@@ -59,18 +59,17 @@ struct QRScannerSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 20) {
-                Text("QRを枠に入れてね").font(.title2.bold())
-                Text("友だち追加も、グループへの参加も。").foregroundStyle(Palette.secondary)
+                Text("QRを読み取る").font(.title2.bold())
                 if DataScannerViewController.isSupported && permission == .notDetermined {
                     ProgressView("カメラを準備しています…").frame(maxHeight: .infinity)
                 } else if permission == .authorized && DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
                     QRScanner { text in
                         if let invite = SocialInvite.parse(text) { dismiss(); onInvite(invite) }
-                        else { error = "FoLogの招待QRを読み取ってね。" }
+                        else { error = "FoLogの招待QRを読み取ってください。" }
                     } onError: { error = $0 }
                     .clipShape(RoundedRectangle(cornerRadius: 30)).padding(.horizontal, 24)
                 } else {
-                    ContentUnavailableView("カメラを使えません", systemImage: "camera", description: Text("カメラのアクセスを設定で許可してね。招待リンクやコードでも追加できます。"))
+                    ContentUnavailableView("カメラを使えません", systemImage: "camera", description: Text("設定でカメラへのアクセスを許可してください。"))
                 }
                 if let error { Text(error).font(.subheadline).foregroundStyle(Palette.secondary).padding() }
             }.padding(.vertical, 24).background(Palette.background).navigationTitle("QRを読み取る")

@@ -1,11 +1,39 @@
 import XCTest
 
 final class FoLogUITests: XCTestCase {
+    func testPrepareIntentWaitsForOnboardingAndKeepsParameters() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "--intent-prepare"]
+        app.launch()
+        let welcome = app.buttons["はじめる"]
+        XCTAssertTrue(welcome.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["開始"].exists)
+        welcome.tap()
+        XCTAssertTrue(app.steppers["集中する時間：40分"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["教科・作業、数学"].exists)
+        XCTAssertFalse(app.staticTexts["focusTimer"].exists)
+        app.buttons["閉じる"].tap()
+        XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 5))
+        app.buttons["startFocus"].tap()
+        XCTAssertTrue(app.buttons["教科・作業、おまかせ"].waitForExistence(timeout: 5))
+    }
+
+    func testRecordsIntentOpensLogsAfterOnboarding() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "--intent-records"]
+        app.launch()
+        let welcome = app.buttons["はじめる"]
+        XCTAssertTrue(welcome.waitForExistence(timeout: 10)); welcome.tap()
+        let logs = app.tabBars.buttons["ログ"]
+        XCTAssertTrue(logs.waitForExistence(timeout: 5))
+        XCTAssertTrue(logs.isSelected)
+    }
+
     func testStartFinishAndPrivateReflection() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test"]
         app.launch()
-        let welcome = app.buttons["はじめよう"]
+        let welcome = app.buttons["はじめる"]
         XCTAssertTrue(welcome.waitForExistence(timeout: 10)); welcome.tap()
         XCTAssertFalse(welcome.waitForExistence(timeout: 3))
         app.tabBars.buttons["集中"].tap()
@@ -13,7 +41,7 @@ final class FoLogUITests: XCTestCase {
         app.buttons["50分"].tap()
         app.buttons["startFocus"].tap()
         XCTAssertTrue(app.steppers["集中する時間：50分"].waitForExistence(timeout: 5))
-        let begin = app.buttons["この時間で始める"]
+        let begin = app.buttons["開始"]
         XCTAssertTrue(begin.waitForExistence(timeout: 5)); begin.tap()
         XCTAssertTrue(app.staticTexts["focusTimer"].waitForExistence(timeout: 10))
         let room = XCTAttachment(screenshot: app.screenshot()); room.name = "focus-room"; room.lifetime = .keepAlways; add(room)
@@ -22,21 +50,21 @@ final class FoLogUITests: XCTestCase {
         app.buttons["再開する"].tap()
         XCTAssertTrue(app.buttons["一時停止"].waitForExistence(timeout: 5))
         app.buttons["休憩を始める"].tap()
-        XCTAssertTrue(app.staticTexts["ひと休み中"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["休憩中"].waitForExistence(timeout: 3))
         app.buttons["再開する"].tap()
         XCTAssertTrue(app.buttons["一時停止"].waitForExistence(timeout: 5))
         app.buttons["finishFocus"].tap()
         app.buttons["記録して終える"].tap()
         let rating = app.buttons["集中の実感 4、5段階中"]
-        XCTAssertTrue(rating.waitForExistence(timeout: 5)); rating.tap()
+        XCTAssertTrue(rating.waitForExistence(timeout: 5)); scrollTo(rating, in: app); rating.tap()
         let reflection = XCTAttachment(screenshot: app.screenshot()); reflection.name = "reflection"; reflection.lifetime = .keepAlways; add(reflection)
-        app.buttons["完了"].tap()
+        scrollTo(app.buttons["完了"], in: app); app.buttons["完了"].tap()
         app.tabBars.buttons["ログ"].tap()
         XCTAssertTrue(app.staticTexts["実感 4/5"].waitForExistence(timeout: 5))
     }
     func testRecurringScheduleSaves() {
         let app = XCUIApplication(); app.launchArguments = ["--ui-test"]; app.launch()
-        XCTAssertTrue(app.buttons["はじめよう"].waitForExistence(timeout: 10)); app.buttons["はじめよう"].tap()
+        XCTAssertTrue(app.buttons["はじめる"].waitForExistence(timeout: 10)); app.buttons["はじめる"].tap()
         app.buttons["予定"].tap(); app.buttons["予定を追加"].tap()
         let field = app.textFields["予定の名前"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -52,13 +80,13 @@ final class FoLogUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-preferredFocusMinutes", "25"]
         app.launch()
-        let welcome = app.buttons["はじめよう"]
+        let welcome = app.buttons["はじめる"]
         XCTAssertTrue(welcome.waitForExistence(timeout: 10))
         scrollTo(welcome, in: app); welcome.tap()
         let start = app.buttons["startFocus"]
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         scrollTo(start, in: app); start.tap()
-        let begin = app.buttons["この時間で始める"]
+        let begin = app.buttons["開始"]
         scrollTo(begin, in: app)
         XCTAssertTrue(begin.exists); begin.tap()
         XCTAssertTrue(app.staticTexts["focusTimer"].waitForExistence(timeout: 10))
@@ -77,14 +105,13 @@ final class FoLogUITests: XCTestCase {
     }
     func testSettingsPrivacyAndSetupDismissal() {
         let app = XCUIApplication(); app.launchArguments = ["--ui-test"]; app.launch()
-        XCTAssertTrue(app.buttons["はじめよう"].waitForExistence(timeout: 10)); app.buttons["はじめよう"].tap()
+        XCTAssertTrue(app.buttons["はじめる"].waitForExistence(timeout: 10)); app.buttons["はじめる"].tap()
         app.buttons["設定"].tap()
         let settings = XCTAttachment(screenshot: app.screenshot()); settings.name = "settings"; settings.lifetime = .keepAlways; add(settings)
-        let privacy = app.buttons["画像は保存・共有しません"]
-        // NavigationLink may expose its combined label as a single accessibility element.
-        let link = privacy.exists ? privacy : app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "記録のしくみを見る")).firstMatch
+        let link = app.buttons["プライバシー"]
+        scrollTo(link, in: app)
         XCTAssertTrue(link.waitForExistence(timeout: 5)); link.tap()
-        XCTAssertTrue(app.staticTexts["画像はiPhoneの中だけで判定"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["カメラ画像の取り扱い"].waitForExistence(timeout: 5))
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "privacy-details"; shot.lifetime = .keepAlways; add(shot)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         app.buttons["閉じる"].tap()
@@ -128,18 +155,35 @@ final class FoLogUITests: XCTestCase {
         app.swipeDown()
         let group = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "放課後のいつメン")).firstMatch
         XCTAssertTrue(group.waitForExistence(timeout: 5)); group.tap()
-        XCTAssertTrue(app.staticTexts["それぞれのペースで、いっしょに。"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["3人のグループ"].exists)
         capture("group", app)
         app.tabBars.buttons["集中"].tap()
         app.buttons["設定"].tap()
-        let modelSettings = app.buttons["AIを準備・確認する"]
+        let modelSettings = app.buttons["端末内AI"]
         XCTAssertTrue(modelSettings.waitForExistence(timeout: 5))
         scrollTo(modelSettings, in: app); modelSettings.tap()
-        XCTAssertTrue(app.staticTexts["このiPhoneに、\nぴったりのAIを。"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["AIをインストール"].exists || app.staticTexts["準備できたよ"].exists)
+        XCTAssertTrue(app.staticTexts["未インストール"].waitForExistence(timeout: 5) || app.staticTexts["インストール済み"].exists)
+        XCTAssertTrue(app.buttons["AIをインストール"].exists || app.staticTexts["準備完了"].exists)
         capture("model-install", app)
     }
+    func testReflectionScoreRespondsToSelfRatingAndPersists() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "--design-preview", "--design-reflection"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["focusScore"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts["focusScore"].label, "—")
+        XCTAssertNotEqual(app.staticTexts["focusPercent"].label, "—")
+        capture("focus-report-before-rating", app)
+        let rating = app.buttons["集中の実感 4、5段階中"]
+        scrollTo(rating, in: app); rating.tap()
+        app.swipeDown(); app.swipeDown()
+        XCTAssertEqual(app.staticTexts["focusScore"].label, "81")
+        capture("focus-report-rated", app)
+        scrollTo(app.buttons["完了"], in: app); app.buttons["完了"].tap()
+        app.tabBars.buttons["ログ"].tap()
+        XCTAssertTrue(app.staticTexts["実感 4/5"].waitForExistence(timeout: 5))
+    }
+
     private func capture(_ name: String, _ app: XCUIApplication) {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
     }
