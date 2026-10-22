@@ -42,6 +42,7 @@ targets:
         Debug:
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
     dependencies:
+      - target: FoLogWidgets
       - package: MLXSwiftLM
         product: MLXVLM
       - package: MLXSwiftLM
@@ -58,9 +59,40 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSSupportsLiveActivities: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         CFBundleURLTypes:
           - CFBundleURLName: jp.folog.invite
             CFBundleURLSchemes: [folog]
+  FoLogWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: FoLogWidgets
+      - path: FoLog/LiveActivity/FocusActivityAttributes.swift
+      - path: FoLog/Models/FocusGuardModels.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: jp.folog.app.widgets
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ZXPF859N6C
+        TARGETED_DEVICE_FAMILY: '1'
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        MARKETING_VERSION: '0.1.0'
+        CURRENT_PROJECT_VERSION: '1'
+        GENERATE_INFOPLIST_FILE: YES
+    info:
+      path: FoLogWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: FoLog
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   FoLogTests:
     type: bundle.unit-test
     platform: iOS

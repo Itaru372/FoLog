@@ -28,24 +28,26 @@ struct InviteAcceptView: View {
     @State private var working = false
     var body: some View {
         NavigationStack {
-            VStack(spacing: 24) {
-                Text(invite.kind == .friend ? "🤝" : "🌱").font(.system(size: 72))
-                Text(invite.kind == .friend ? "友だちを追加" : "グループに参加").font(.title.bold()).multilineTextAlignment(.center)
-                Text(invite.kind == .friend ? "追加すると、お互いに共有したログと活動が見られます。" : "参加すると、グループのみんなと共有したログ・活動を見られます。友だちには自動で追加されません。")
-                    .foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
-                if social.userID == nil {
-                    Text("ログインして続ける").font(.headline)
-                    SignInWithAppleButton(.signIn, onRequest: social.prepareApple, onCompletion: { result in
-                        Task { await social.finishApple(result) }
-                    }).signInWithAppleButtonStyle(.black).frame(height: 56).clipShape(Capsule()).disabled(social.busy)
-                } else {
-                    Button(working ? "確認しています…" : invite.kind == .friend ? "友だちを追加" : "グループに参加") {
-                        working = true
-                        Task { let accepted = await social.accept(invite); working = false; if accepted { dismiss() } }
-                    }.buttonStyle(PrimaryButton()).disabled(working)
-                }
-            }.padding(28).frame(maxHeight: .infinity).background(Palette.background)
-                .toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
+            ScrollView {
+                VStack(spacing: 24) {
+                    Text(invite.kind == .friend ? "🤝" : "🌱").font(.system(size: 72))
+                    Text(invite.kind == .friend ? "友だちを追加" : "グループに参加").font(.title.bold()).multilineTextAlignment(.center)
+                    Text(invite.kind == .friend ? "追加すると、お互いに共有したログと活動が見られます。" : "参加すると、グループのみんなと共有したログ・活動を見られます。友だちには自動で追加されません。")
+                        .foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
+                    if social.userID == nil {
+                        Text("ログインして続ける").font(.headline)
+                        SignInWithAppleButton(.signIn, onRequest: social.prepareApple, onCompletion: { result in
+                            Task { await social.finishApple(result) }
+                        }).signInWithAppleButtonStyle(.black).frame(height: 56).clipShape(Capsule()).disabled(social.busy)
+                    } else {
+                        Button(working ? "確認しています…" : invite.kind == .friend ? "友だちを追加" : "グループに参加") {
+                            working = true
+                            Task { let accepted = await social.accept(invite); working = false; if accepted { dismiss() } }
+                        }.buttonStyle(PrimaryButton()).disabled(working)
+                    }
+                }.padding(28).readableContent()
+            }.background(Palette.background)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
         }.alert("招待を確認してください", isPresented: Binding(get: { social.errorMessage != nil }, set: { if !$0 { social.errorMessage = nil } })) {
             Button("OK") { social.errorMessage = nil }
         } message: { Text(social.errorMessage ?? "") }

@@ -1,6 +1,124 @@
 import XCTest
 
 final class FoLogUITests: XCTestCase {
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    func testResizingKeepsDurationAndActiveSession() {
+        let device = XCUIDevice.shared
+        device.orientation = .portrait
+        defer { device.orientation = .portrait }
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "--design-preview"]
+        app.launch()
+        XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 10))
+        app.buttons["50分"].tap()
+        rotate(.landscapeLeft, app: app)
+        XCTAssertTrue(app.buttons["50分"].isSelected)
+        capture("adaptive-home-landscape", app)
+        scrollTo(app.buttons["startFocus"], in: app)
+        app.buttons["startFocus"].tap()
+        XCTAssertTrue(app.steppers["集中する時間：50分"].waitForExistence(timeout: 5))
+        scrollTo(app.buttons["開始"], in: app)
+        app.buttons["開始"].tap()
+        XCTAssertTrue(app.staticTexts["focusTimer"].waitForExistence(timeout: 10))
+        scrollTo(app.buttons["一時停止"], in: app)
+        app.buttons["一時停止"].tap()
+        XCTAssertTrue(app.buttons["再開する"].waitForExistence(timeout: 5))
+        let pausedTime = app.staticTexts["focusTimer"].label
+        capture("adaptive-focus-landscape", app)
+        rotate(.portrait, app: app)
+        XCTAssertTrue(app.buttons["再開する"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["focusTimer"].label, pausedTime)
+        scrollTo(app.buttons["finishFocus"], in: app)
+        app.buttons["finishFocus"].tap()
+        app.buttons["記録して終える"].tap()
+        let save = app.buttons["完了"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        scrollTo(save, in: app); save.tap()
+        app.tabBars.buttons["ログ"].tap()
+        let record = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "英語、")).firstMatch
+        XCTAssertTrue(record.waitForExistence(timeout: 5))
+        scrollTo(record, in: app)
+        record.tap()
+        XCTAssertTrue(app.staticTexts["机に向かった時間 25分"].waitForExistence(timeout: 5))
+        rotate(.landscapeLeft, app: app)
+        XCTAssertTrue(app.staticTexts["机に向かった時間 25分"].waitForExistence(timeout: 5))
+        capture("adaptive-log-detail-landscape", app)
+    }
+
+    func testLandscapeWelcomeCanStartWithoutScrolling() {
+        checkLandscapeWelcome(largeText: false)
+    }
+
+    func testLandscapeWelcomeWithLargestTextCanStartWithoutScrolling() {
+        checkLandscapeWelcome(largeText: true)
+    }
+
+    private func checkLandscapeWelcome(largeText: Bool) {
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test"]
+        if largeText {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        }
+        app.launch()
+        let start = app.buttons["finishOnboarding"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        rotate(.landscapeLeft, app: app)
+        XCTAssertTrue(start.isHittable)
+        XCTAssertTrue(app.staticTexts["時間を記録"].exists)
+        XCTAssertFalse(app.scrollViews.allElementsBoundByIndex.contains { $0.isHittable })
+        capture(largeText ? "adaptive-welcome-landscape-largest-text" : "adaptive-welcome-landscape", app)
+        start.tap()
+        XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 5))
+    }
+
+    private func rotate(_ orientation: UIDeviceOrientation, app: XCUIApplication) {
+        XCUIDevice.shared.orientation = orientation
+        let landscape = orientation == .landscapeLeft || orientation == .landscapeRight
+        let predicate = NSPredicate { _, _ in
+            landscape ? app.frame.width > app.frame.height : app.frame.height > app.frame.width
+        }
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed)
+    }
+
+    func testWelcomeFeaturesAndMotionControlWithoutScrolling() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test"]
+        app.launch()
+        let start = app.buttons["finishOnboarding"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        XCTAssertTrue(start.isHittable)
+        XCTAssertTrue(app.staticTexts["時間を記録"].exists)
+        XCTAssertFalse(app.scrollViews.allElementsBoundByIndex.contains { $0.isHittable })
+
+        let motion = app.buttons["welcomeMotion"]
+        motion.tap()
+        XCTAssertEqual(motion.label, "アニメーションを再生")
+        app.buttons["welcomeFeature1"].tap()
+        XCTAssertTrue(app.staticTexts["記録を振り返る"].waitForExistence(timeout: 3))
+        app.buttons["welcomeFeature2"].tap()
+        XCTAssertTrue(app.staticTexts["友だちと続ける"].waitForExistence(timeout: 3))
+        XCTAssertTrue(start.isHittable)
+        XCTAssertFalse(app.scrollViews.allElementsBoundByIndex.contains { $0.isHittable })
+
+        start.tap()
+        XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["focusTimer"].exists)
+        app.buttons["設定"].tap()
+        let replay = app.buttons["使い方を見る"]
+        scrollTo(replay, in: app)
+        replay.tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        XCTAssertTrue(app.staticTexts["FoLogについて"].waitForExistence(timeout: 5))
+    }
+
     func testPrepareIntentWaitsForOnboardingAndKeepsParameters() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--intent-prepare"]
@@ -42,7 +160,7 @@ final class FoLogUITests: XCTestCase {
         app.buttons["startFocus"].tap()
         XCTAssertTrue(app.steppers["集中する時間：50分"].waitForExistence(timeout: 5))
         let begin = app.buttons["開始"]
-        XCTAssertTrue(begin.waitForExistence(timeout: 5)); begin.tap()
+        XCTAssertTrue(begin.waitForExistence(timeout: 5)); scrollTo(begin, in: app); begin.tap()
         XCTAssertTrue(app.staticTexts["focusTimer"].waitForExistence(timeout: 10))
         let room = XCTAttachment(screenshot: app.screenshot()); room.name = "focus-room"; room.lifetime = .keepAlways; add(room)
         app.buttons["一時停止"].tap()
@@ -62,6 +180,73 @@ final class FoLogUITests: XCTestCase {
         app.tabBars.buttons["ログ"].tap()
         XCTAssertTrue(app.staticTexts["実感 4/5"].waitForExistence(timeout: 5))
     }
+    func testLeavingReturnsToPausedStudyAndKeepsIntentionalBreak() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "-focusReminderMode", "frequent", "-focusLiveActivityEnabled", "YES"]
+        app.launch()
+        XCTAssertTrue(app.buttons["はじめる"].waitForExistence(timeout: 10)); app.buttons["はじめる"].tap()
+        app.buttons["startFocus"].tap()
+        let camera = app.switches["カメラで記録"]
+        if camera.value as? String == "1" { camera.tap() }
+        let begin = app.buttons["開始"]
+        scrollTo(begin, in: app); begin.tap()
+        XCTAssertTrue(app.buttons["一時停止"].waitForExistence(timeout: 10))
+
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+        app.activate()
+        let resume = app.buttons["勉強を再開"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        capture("return-to-study", app)
+        resume.tap()
+        XCTAssertTrue(app.buttons["一時停止"].waitForExistence(timeout: 5))
+
+        app.buttons["休憩を始める"].tap()
+        XCTAssertTrue(app.staticTexts["休憩中"].waitForExistence(timeout: 3))
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+        app.activate()
+        XCTAssertTrue(app.staticTexts["休憩中"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["勉強を再開"].exists)
+        app.buttons["再開する"].tap()
+        XCTAssertTrue(app.buttons["一時停止"].waitForExistence(timeout: 5))
+        app.buttons["一時停止"].tap()
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+        app.activate()
+        XCTAssertTrue(app.buttons["再開する"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["勉強を再開"].exists)
+        app.buttons["finishFocus"].tap(); app.buttons["記録して終える"].tap()
+    }
+
+    func testFocusSupportSetupCanDisableRemindersAndLiveActivity() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test"]
+        app.launch()
+        XCTAssertTrue(app.buttons["はじめる"].waitForExistence(timeout: 10)); app.buttons["はじめる"].tap()
+        app.buttons["startFocus"].tap()
+        let mode = app.buttons["returnReminderMode"]
+        scrollTo(mode, in: app); mode.tap()
+        app.buttons["こまめ"].tap()
+        mode.tap()
+        app.buttons["オフ"].tap()
+        XCTAssertTrue(app.staticTexts["戻る通知は送りません"].exists)
+        let activity = app.switches["focusLiveActivity"]
+        scrollTo(activity, in: app)
+        if activity.value as? String == "0" {
+            activity.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        }
+        activity.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let disabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0"), object: activity)
+        XCTAssertEqual(XCTWaiter.wait(for: [disabled], timeout: 3), .completed)
+        capture("focus-support-setup", app)
+        app.buttons["閉じる"].tap()
+        app.buttons["startFocus"].tap()
+        scrollTo(app.staticTexts["戻る通知は送りません"], in: app)
+        XCTAssertTrue(app.staticTexts["戻る通知は送りません"].exists)
+        XCTAssertEqual(app.switches["focusLiveActivity"].value as? String, "0")
+    }
+
     func testRecurringScheduleSaves() {
         let app = XCUIApplication(); app.launchArguments = ["--ui-test"]; app.launch()
         XCTAssertTrue(app.buttons["はじめる"].waitForExistence(timeout: 10)); app.buttons["はじめる"].tap()

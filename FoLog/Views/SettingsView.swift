@@ -11,6 +11,7 @@ struct SettingsView: View {
     @State private var editingProfile = false
     @State private var deleting = false
     @State private var signingOut = false
+    @State private var showingWelcome = false
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -50,6 +51,7 @@ struct SettingsView: View {
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         sectionTitle("FoLogについて")
+                        Button { showingWelcome = true } label: { settingsRow("使い方を見る") }.buttonStyle(.plain)
                         NavigationLink { PrivacyDetailsView() } label: { settingsRow("プライバシー") }.buttonStyle(.plain)
                         NavigationLink { LicenseView() } label: { settingsRow("ライセンス") }.buttonStyle(.plain)
                         Text("FoLog 0.1 · 開発版").font(.footnote).foregroundStyle(Palette.secondary).padding(.horizontal, 8)
@@ -62,10 +64,11 @@ struct SettingsView: View {
                             }.buttonStyle(.plain)
                         }
                     }
-                }.padding(24)
+                }.padding(24).readableContent()
             }.toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
         }.tint(Palette.interactive)
         .sheet(isPresented: $editingProfile) { ProfileEditorView().fologSheet() }
+        .fullScreenCover(isPresented: $showingWelcome) { WelcomeView { showingWelcome = false } }
         .confirmationDialog("ログアウトしますか？", isPresented: $signingOut, titleVisibility: .visible) {
             Button("ログアウト") { Task { await social.signOut(context: context) } }
         } message: { Text("このiPhoneのログは残ります。") }
@@ -95,10 +98,11 @@ struct PrivacyDetailsView: View {
                 privacySection("交流に関する情報", text: "友だち機能では、招待、リアクション、ブロック、問題の報告に必要な情報をSupabaseで扱います。プロフィールの一般公開や匿名での閲覧は行いません。招待は受け取った人が追加・参加を選んだときに成立します。友だちをブロックすると、お互いの共有表示を停止します。")
                 privacySection("外部サービスとの通信", text: "ログイン画面の提供にはVercel、認証と友だち機能にはSupabase、AIモデルのダウンロードにはHugging Faceを利用します。通信時には、接続先にIPアドレスなど通常の通信情報が渡ります。AIモデルの取得時にカメラ画像や個人のログを送信することはなく、取得後の画像の判定は端末内で実行します。FoLogには広告やトラッキングのためのSDKを組み込んでいません。")
                 privacySection("ログアウトと削除", text: "ログアウトすると、この端末の認証情報と未送信の共有データを削除します。端末内の個人のログは残ります。設定の「アカウントを削除」から本人確認を行うと、クラウド上のアカウントと関連するプロフィール、友だち関係、共有データを削除します。この操作は取り消せません。アカウントを削除した場合も、この端末内の個人のログは残ります。")
+                privacySection("集中サポート", text: "集中中にFoLogを離れると、記録とカメラを一時停止します。戻る通知を有効にした場合、控えめでは30・90・180秒後、こまめでは10・30・60・120・180・300秒後に端末内の通知を予約します。画面ロック中も対象となり、利用中の他アプリや表示内容は取得しません。FoLogに戻ると通知を取り消します。休憩中や自分で一時停止した場合は戻る通知を送りません。Live Activityを有効にすると、残り時間と記録の状態をロック画面や対応機種のDynamic Islandに表示します。教科、カメラ画像、AI判定、自己評価は表示しません。通知やLive Activityを開くだけで記録やカメラを再開することはありません。iOSの通知設定や集中モードによって、通知の時刻や表示は変わります。")
                 privacySection("端末の権限とSiri", text: "カメラと通知の許可は、iPhoneの設定から変更できます。通知をタップしただけでカメラが起動することはありません。Siriやショートカットから集中の設定や記録を開く場合も、集中の開始はアプリ内で確認します。記録の読み上げには端末のロック解除が必要です。Siriの利用には、端末と言語の設定が必要です。")
             }
             .font(.body).foregroundStyle(Palette.ink).lineSpacing(6)
-            .textSelection(.enabled).padding(24)
+            .textSelection(.enabled).padding(24).readableContent()
         }
         .background(Palette.background)
         .navigationTitle("プライバシー").navigationBarTitleDisplayMode(.inline)

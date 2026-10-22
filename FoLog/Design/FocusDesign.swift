@@ -40,7 +40,31 @@ struct GlassControls<Content: View>: View {
         else { content }
     }
 }
+
+// Use the space offered by the window, including while it is being resized.
+// AnyLayout keeps view identity (and local selections) when the columns change.
+struct AdaptiveColumns<Content: View>: View {
+    let width: CGFloat
+    var spacing: CGFloat = 28
+    @ViewBuilder let content: Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    var body: some View {
+        let minimumWidth: CGFloat = horizontalSizeClass == .regular ? 600 : 700
+        let layout = width >= minimumWidth && !typeSize.isAccessibilitySize
+            ? AnyLayout(HStackLayout(alignment: .top, spacing: spacing))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+        layout { content }
+    }
+}
+
 extension View {
+    func readableContent(maxWidth: CGFloat = 640) -> some View {
+        frame(maxWidth: maxWidth)
+            .frame(maxWidth: .infinity, alignment: .top)
+    }
+
     func controlSurface(_ color: Color = .clear, prominent: Bool = false) -> some View {
         modifier(ControlSurface(color: color, prominent: prominent))
     }
@@ -124,6 +148,7 @@ struct EmptyCard: View {
 }
 struct SessionRow: View {
     let session: FocusSession
+    var showsDisclosure = true
     private var subject: Subject { Subject(rawValue: session.plannedSubject) ?? .unknown }
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -132,7 +157,9 @@ struct SessionRow: View {
                 labels
                 Spacer(minLength: 4)
                 Text(session.durationLabel).font(.title3.bold()).fixedSize()
-                Image(systemName: "chevron.right").font(.body.weight(.medium)).accessibilityHidden(true)
+                if showsDisclosure {
+                    Image(systemName: "chevron.right").font(.body.weight(.medium)).accessibilityHidden(true)
+                }
             }
             VStack(alignment: .leading, spacing: 12) {
                 HStack { symbol; Spacer(); Text(session.durationLabel).font(.title2.bold()) }
