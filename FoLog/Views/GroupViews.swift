@@ -36,7 +36,7 @@ struct CreateGroupView: View {
                         working = true
                         Task { if await social.createGroup(name: name, emoji: emoji, friends: selected) != nil { dismiss() }; working = false }
                     }.buttonStyle(PrimaryButton()).disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || working)
-                }.padding(24)
+                }.padding(24).readableContent()
             }.background(Palette.background).toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
         }.alert("作成できませんでした", isPresented: Binding(get: { social.errorMessage != nil }, set: { if !$0 { social.errorMessage = nil } })) {
             Button("OK") { social.errorMessage = nil }
@@ -108,7 +108,7 @@ struct GroupDetailView: View {
                 }.buttonStyle(PrimaryButton()).disabled(working || previewing)
                 Button("グループを抜ける", role: .destructive) { leaving = true }.frame(maxWidth: .infinity, minHeight: 44).disabled(working || previewing)
                 if let error { Text(error).foregroundStyle(Palette.secondary) }
-            }.padding(24)
+            }.padding(24).readableContent()
         }.background(Palette.background).navigationTitle("グループ").navigationBarTitleDisplayMode(.inline)
             .task { if previewing { members = social.friends } else { while !Task.isCancelled { await reload(); try? await Task.sleep(for: .seconds(20)) } } }
             .refreshable { if !previewing { await reload() } }

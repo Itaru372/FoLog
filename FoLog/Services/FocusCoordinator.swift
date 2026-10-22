@@ -15,6 +15,24 @@ import SwiftData
     var showSetup = false
     var setupMinutes = 25
     var setupSubject = Subject.unknown
+    var awaySince: Date?
+    let reminders: FocusReminderService
+    let liveActivity = FocusLiveActivityService()
+    private var reminderMode = FocusReminderMode.off
+    private var isInBackground = false
+    private var attached = false
+    private var resuming = false
+
+    init(reminders: FocusReminderService? = nil) { self.reminders = reminders ?? FocusReminderService() }
+
+    var remainingSeconds: Int { max(0, Int(ceil(Double((active?.targetMinutes ?? 25) * 60) - elapsed))) }
+    private var activityState: FoLogFocusAttributes.ContentState {
+        let phase: FoLogFocusAttributes.ContentState.Phase = isResting ? .resting : awaySince != nil ? .away : isPaused ? .paused : .focusing
+        let remaining = isResting ? restRemaining : remainingSeconds
+        return .init(phase: phase, remainingSeconds: remaining, targetSeconds: (active?.targetMinutes ?? 25) * 60,
+            countdownEnd: isResting ? Date.now.addingTimeInterval(Double(restRemaining)) : !isPaused ? Date.now.addingTimeInterval(Double(remaining)) : nil,
+            awaySince: awaySince)
+    }
     var sharedActivity: SharedActivity? {
         guard active != nil else { return nil }
         if isResting { return .resting }
@@ -44,14 +62,21 @@ import SwiftData
     private func resetEvidence() {
         previousSignature?.clear(); previousSignature = nil; previousSampleAt = nil; evidence.reset()
     }
-    func attach(_ context: ModelContext) {
+    func attach(_ context: ModelContext) async {
+        guard !attached else { return }
+        attached = true
         self.context = context
         let sessions = (try? context.fetch(FetchDescriptor<FocusSession>())) ?? []
         for session in sessions where session.endedAt == nil { session.state = "interrupted"; session.endedAt = .now }
         save()
+        await reminders.clearStale()
+        await liveActivity.clearStale()
     }
-    func start(minutes: Int, rest: Int = 5, subject: Subject = .unknown, cameraEnabled: Bool = true) async {
-        guard active == nil else { return }
+    func start(minutes: Int, rest: Int = 5, subject: Subject = .unknown, cameraEnabled: Bool = true,
+               reminderMode: FocusReminderMode = .off, liveActivityEnabled: Bool = true) async {
+        guard active == nil, !isInBackground else { return }
+        self.reminderMode = reminderMode
+        awaySince = nil; reminders.cancel()
         let session = FocusSession(targetMinutes: minutes, breakMinutes: rest, subject: subject)
         recordWithCamera = cameraEnabled
         thermalPaused = false
@@ -70,16 +95,18 @@ import SwiftData
         #endif
         UIApplication.shared.isIdleTimerDisabled = true
         save()
-        let ready = cameraEnabled && AIModelChoice.current.installed ? await camera.start() : false
-        guard generation == token, active?.id == session.id, !isPaused, !isResting else { camera.stop(); return }
-        cameraReady = ready
-        aiStatus = cameraReady ? "画像AIを準備しています…" : cameraEnabled && !AIModelChoice.current.installed ? "AI未インストール · 時間のみ記録" : "時間のみ記録"
+        liveActivity.start(sessionID: session.id, targetMinutes: minutes, state: activityState, enabled: liveActivityEnabled)
+        // Start the clock before awaiting camera permission so a quick leave cannot lose the timer task.
         timer = Task { [weak self] in
             while !Task.isCancelled {
                 self?.tick()
                 try? await Task.sleep(for: .seconds(1))
             }
         }
+        let ready = cameraEnabled && AIModelChoice.current.installed ? await camera.start() : false
+        guard generation == token, active?.id == session.id, !isPaused, !isResting else { camera.stop(); return }
+        cameraReady = ready
+        aiStatus = cameraReady ? "画像AIを準備しています…" : cameraEnabled && !AIModelChoice.current.installed ? "AI未インストール · 時間のみ記録" : "時間のみ記録"
     }
     private func tick() {
         guard let active else { return }
@@ -101,7 +128,7 @@ import SwiftData
         }
         if isResting, let end = restEnds {
             restRemaining = max(0, Int(ceil(end - now)))
-            if restRemaining == 0 { isResting = false; isPaused = true; aiStatus = "休憩終了" }
+            if restRemaining == 0 { isResting = false; isPaused = true; restEnds = nil; aiStatus = "休憩終了"; liveActivity.update(activityState) }
         }
         if Int(elapsed) % 10 == 0 { save() }
         if !isPaused && !isResting && !targetAnnounced && elapsed >= Double(active.targetMinutes * 60) {
@@ -158,41 +185,82 @@ import SwiftData
     }
 
     func pause() {
+        reminders.cancel(); awaySince = nil
         resetEvidence(); latestResult = nil; lastResultAt = nil
         clock.pause(at: ProcessInfo.processInfo.systemUptime); elapsed = clock.accumulated
         active?.activeSeconds = elapsed; aiStatus = "一時停止中"; isPaused = true; generation = UUID(); lfm.cancel(); camera.stop(); cameraReady = false
         save()
+        UIApplication.shared.isIdleTimerDisabled = false
+        liveActivity.update(activityState)
     }
     func resume() async {
-        guard active != nil else { return }
+        guard active != nil, !isInBackground, !resuming, isPaused || isResting else { return }
+        resuming = true
+        defer { resuming = false }
+        reminders.cancel()
+        awaySince = nil
         let token = generation
         isResting = false; restEnds = nil
         let tooHot = ProcessInfo.processInfo.thermalState == .serious || ProcessInfo.processInfo.thermalState == .critical
         thermalPaused = recordWithCamera && tooHot
         let ready = recordWithCamera && AIModelChoice.current.installed && !tooHot ? await camera.start() : false
-        guard active != nil, generation == token else { camera.stop(); return }
+        guard active != nil, generation == token, !isInBackground else { camera.stop(); return }
         cameraReady = ready
         aiStatus = cameraReady ? "画像AIを準備しています…" : thermalPaused ? "発熱のためAI休止中 · 時間は記録中" : "時間のみ記録"
         generation = UUID(); nextSample = elapsed; isPaused = false
         clock.start(at: ProcessInfo.processInfo.systemUptime)
         UIApplication.shared.isIdleTimerDisabled = true
+        liveActivity.update(activityState)
     }
     func takeBreak() {
         pause(); isResting = true; isPaused = false
         restRemaining = (active?.breakMinutes ?? 5) * 60
         restEnds = ProcessInfo.processInfo.systemUptime + Double(restRemaining)
+        liveActivity.update(activityState)
     }
     func finish() {
         guard let session = active else { return }
         pause(); session.endedAt = .now; session.state = "finished"
+        var finalState = activityState; finalState.phase = .finished; finalState.countdownEnd = nil
+        liveActivity.finish(finalState)
         completed = session; active = nil; timer?.cancel(); timer = nil; isResting = false
         UIApplication.shared.isIdleTimerDisabled = false; save()
     }
     func backgrounded() {
-        guard active != nil else { return }
-        pause(); isResting = false; restEnds = nil
-        aiStatus = "アプリを離れたため一時停止"
+        let alreadyInBackground = isInBackground
+        isInBackground = true
+        guard !alreadyInBackground, let session = active else { return }
+        // An intentional break or pause is not an escape. Keep break timing intact.
+        if !isResting && (!isPaused || awaySince != nil) {
+            pause()
+            if remainingSeconds > 0 {
+                awaySince = .now
+                reminders.schedule(sessionID: session.id, remainingSeconds: remainingSeconds, mode: reminderMode)
+                aiStatus = "アプリを離れたため一時停止"
+                liveActivity.update(activityState)
+            }
+        } else {
+            // Invalidate any camera startup that was awaiting permission while paused.
+            generation = UUID(); camera.stop(); cameraReady = false
+        }
         UIApplication.shared.isIdleTimerDisabled = false
+        // Complete the small OS scheduling/update operations before suspension.
+        let taskID = UIApplication.shared.beginBackgroundTask(withName: "FocusReturn")
+        Task {
+            await reminders.waitForPendingWork()
+            await liveActivity.waitForPendingWork()
+            if taskID != .invalid { UIApplication.shared.endBackgroundTask(taskID) }
+        }
+    }
+    func foregrounded() {
+        isInBackground = false
+        reminders.cancel()
+        // Reconcile a break that ended while the process was suspended.
+        if active != nil { tick() }
+    }
+    func openFocus(sessionID: UUID) {
+        guard active?.id == sessionID else { return }
+        foregrounded()
     }
     func rate(_ value: Int?) { completed?.selfRating = value; save(); completed = nil }
     func save() { do { try context?.save() } catch { errorMessage = "記録を保存できませんでした。空き容量を確認してください。" } }

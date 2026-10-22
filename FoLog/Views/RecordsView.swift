@@ -25,7 +25,7 @@ struct ReflectionView: View {
                 FocusReportView(session: session, rating: rating, showScore: false)
                 Button("完了") { finishReflection(rating) }.buttonStyle(PrimaryButton())
                 if rating == nil { Button("自己評価はあとで") { finishReflection(nil) }.font(.subheadline).frame(maxWidth: .infinity, minHeight: 44) }
-            }.padding(24).padding(.vertical, 12)
+            }.padding(24).padding(.vertical, 12).readableContent()
         }.background(Palette.background).fologSheet().onAppear { rating = session.selfRating }
             .sensoryFeedback(.selection, trigger: rating)
             .alert("保存について", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) { Button("OK") {} } message: { Text(saveError ?? "") }
@@ -70,47 +70,66 @@ struct RecordsView: View {
     private var days: [Date] { (0..<7).compactMap { Calendar.current.date(byAdding: .day, value: $0 - 6, to: Calendar.current.startOfDay(for: .now)) } }
     private func minutes(on date: Date) -> Double { finished.filter { Calendar.current.isDate($0.startedAt, inSameDayAs: date) }.reduce(0) { $0 + $1.activeSeconds } / 60 }
     private var weekMinutes: Double { days.reduce(0) { $0 + minutes(on: $1) } }
+    @State private var selectedSessionID: UUID?
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                Card {
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("この7日間").font(.subheadline).foregroundStyle(Palette.secondary)
-                            Text("\(Int(weekMinutes))分").font(.system(.largeTitle, design: .rounded, weight: .bold)).monospacedDigit()
-                        }
-                        Spacer()
-                        FocusEmblem().frame(width: 48, height: 48)
-                    }
-                    HStack(alignment: .bottom, spacing: 12) {
-                        ForEach(days, id: \.self) { date in
-                            let value = minutes(on: date)
-                            VStack(spacing: 10) {
-                                RoundedRectangle(cornerRadius: 6).fill(value == 0 ? Palette.line : Palette.coral)
-                                    .frame(height: value == 0 ? 5 : max(8, value / max(1, days.map { minutes(on: $0) }.max() ?? 1) * 72))
-                                Text(date, format: .dateTime.weekday(.narrow)).font(.caption).foregroundStyle(Palette.secondary)
-                            }.frame(maxWidth: .infinity)
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel(Text(date, format: .dateTime.month().day()))
-                                .accessibilityValue("\(Int(value))分")
-                        }
-                    }.frame(height: 105, alignment: .bottom).padding(.top, 16)
-                    Text("目標 \(weeklyGoal)分").font(.footnote).foregroundStyle(Palette.secondary).padding(.top, 8)
+        NavigationSplitView {
+            List(selection: $selectedSessionID) {
+                Section {
+                    weeklySummary.listRowInsets(EdgeInsets(top: 12, leading: 20, bottom: 20, trailing: 20))
+                        .listRowSeparator(.hidden)
                 }
-                Text("これまでのログ").font(.title2.bold())
-                if finished.isEmpty {
-                    EmptyCard(title: "まだログはありません")
-                } else {
-                    LazyVStack(spacing: 12) {
+                Section("これまでのログ") {
+                    if finished.isEmpty {
+                        EmptyCard(title: "まだログはありません").listRowSeparator(.hidden)
+                    } else {
                         ForEach(finished) { session in
-                            NavigationLink { SessionDetailView(session: session) } label: { SessionRow(session: session) }.buttonStyle(.plain)
+                            NavigationLink(value: session.id) { SessionRow(session: session, showsDisclosure: false) }
+                                .listRowSeparator(.hidden)
                         }
                     }
                 }
-            }.padding(24)
-        }.background(Palette.background).navigationTitle("ログ")
+            }
+            .listStyle(.plain)
+            .background(Palette.background)
+            .navigationTitle("ログ")
+            .navigationSplitViewColumnWidth(min: 260, ideal: 340, max: 420)
+        } detail: {
+            if let session = finished.first(where: { $0.id == selectedSessionID }) {
+                SessionDetailView(session: session)
+            } else {
+                ContentUnavailableView("ログを選択", systemImage: "square.stack")
+            }
+        }
+    }
+    private var weeklySummary: some View {
+        Card {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("この7日間").font(.subheadline).foregroundStyle(Palette.secondary)
+                    Text("\(Int(weekMinutes))分").font(.system(.largeTitle, design: .rounded, weight: .bold)).monospacedDigit()
+                }
+                Spacer()
+                FocusEmblem().frame(width: 48, height: 48)
+            }
+            HStack(alignment: .bottom, spacing: 12) {
+                ForEach(days, id: \.self) { date in
+                    let value = minutes(on: date)
+                    VStack(spacing: 10) {
+                        RoundedRectangle(cornerRadius: 6).fill(value == 0 ? Palette.line : Palette.coral)
+                            .frame(height: value == 0 ? 5 : max(8, value / max(1, days.map { minutes(on: $0) }.max() ?? 1) * 72))
+                        Text(date, format: .dateTime.weekday(.narrow)).font(.caption).foregroundStyle(Palette.secondary)
+                    }.frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(date, format: .dateTime.month().day()))
+                        .accessibilityValue("\(Int(value))分")
+                }
+            }.frame(height: 105, alignment: .bottom).padding(.top, 16)
+            Text("目標 \(weeklyGoal)分").font(.footnote).foregroundStyle(Palette.secondary).padding(.top, 8)
+        }
     }
 }
+
 struct SessionDetailView: View {
     @Environment(\.modelContext) private var context
     @Environment(SocialService.self) private var social
@@ -147,7 +166,7 @@ struct SessionDetailView: View {
                         }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Palette.surface, in: RoundedRectangle(cornerRadius: 24))
                     }.buttonStyle(.plain)
                 }
-            }.padding(22)
+            }.padding(22).readableContent()
         }.background(Palette.background).navigationTitle(session.title).navigationBarTitleDisplayMode(.inline)
         .onChange(of: session.selfRating) { _, _ in do { try context.save() } catch { errorMessage = "保存できませんでした。" } }
         .sheet(item: $selected) { observation in CorrectionView(observation: observation) }

@@ -27,7 +27,7 @@ struct AIModelView: View {
                     if let error = installer.errorMessage { Text(error).font(.subheadline).foregroundStyle(Palette.secondary) }
                 }
                 Link("モデルの配布元を見る", destination: URL(string: "https://huggingface.co/" + installer.choice.repository)!).font(.subheadline).frame(minHeight: 44)
-            }.padding(24)
+            }.padding(24).readableContent()
         }.background(Palette.background).navigationTitle("端末内AI").navigationBarTitleDisplayMode(.inline)
     }
 }

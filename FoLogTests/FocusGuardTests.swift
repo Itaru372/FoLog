@@ -1,0 +1,166 @@
+import XCTest
+import UserNotifications
+@testable import FoLog
+
+@MainActor final class FocusGuardTests: XCTestCase {
+    func testLeavingSchedulesSixRemindersAndReturnKeepsStudyPaused() async throws {
+        let client = ReminderClientSpy()
+        let reminders = FocusReminderService(client: client)
+        await reminders.prepare(mode: .frequent)
+        let focus = FocusCoordinator(reminders: reminders)
+        await focus.start(minutes: 25, cameraEnabled: false, reminderMode: .frequent, liveActivityEnabled: false)
+        defer { focus.finish() }
+        focus.backgrounded()
+        let seconds = focus.elapsed
+        await reminders.waitForPendingWork()
+        XCTAssertTrue(focus.isPaused)
+        XCTAssertNotNil(focus.awaySince)
+        XCTAssertEqual(client.requests.count, 6)
+        XCTAssertEqual(client.requests.compactMap { ($0.trigger as? UNTimeIntervalNotificationTrigger)?.timeInterval }.map { Int($0.rounded()) }, [10, 30, 60, 120, 180, 300])
+        XCTAssertTrue(client.requests.allSatisfy { $0.content.userInfo["focusSessionID"] as? String == focus.active?.id.uuidString })
+        focus.backgrounded() // A duplicate lifecycle event must not create a second batch.
+        await reminders.waitForPendingWork()
+        XCTAssertEqual(client.requests.count, 6)
+        focus.foregrounded()
+        XCTAssertTrue(client.pending.isEmpty)
+        XCTAssertTrue(focus.isPaused) // Opening a notification must never start the camera.
+        XCTAssertEqual(focus.elapsed, seconds)
+        // Leaving again without pressing Resume is still an unfinished return, not an intentional pause.
+        focus.backgrounded()
+        await reminders.waitForPendingWork()
+        XCTAssertEqual(client.requests.count, 12)
+        XCTAssertEqual(client.pending.count, 6)
+        focus.foregrounded()
+        XCTAssertTrue(client.pending.isEmpty)
+        await focus.resume()
+        XCTAssertFalse(focus.isPaused)
+        XCTAssertNil(focus.awaySince)
+    }
+
+    func testIntentionalPauseAndBreakNeverScheduleReturnReminders() async {
+        let client = ReminderClientSpy()
+        let reminders = FocusReminderService(client: client)
+        await reminders.prepare(mode: .frequent)
+        let focus = FocusCoordinator(reminders: reminders)
+        await focus.start(minutes: 25, cameraEnabled: false, reminderMode: .frequent, liveActivityEnabled: false)
+        defer { focus.finish() }
+        focus.pause(); focus.backgrounded()
+        await reminders.waitForPendingWork()
+        XCTAssertTrue(client.requests.isEmpty)
+        XCTAssertNil(focus.awaySince)
+        focus.foregrounded(); await focus.resume(); focus.takeBreak()
+        focus.backgrounded()
+        await reminders.waitForPendingWork()
+        XCTAssertTrue(focus.isResting)
+        XCTAssertGreaterThan(focus.restRemaining, 0)
+        XCTAssertTrue(client.requests.isEmpty)
+        focus.foregrounded()
+        XCTAssertTrue(focus.isResting)
+    }
+
+    func testDeniedPermissionAndOffNeverScheduleAndDoNotRepeatPrompt() async {
+        let client = ReminderClientSpy()
+        client.authorization = .denied
+        let reminders = FocusReminderService(client: client)
+        await reminders.prepare(mode: .frequent)
+        XCTAssertFalse(reminders.permitted)
+        XCTAssertNotNil(reminders.notice)
+        XCTAssertEqual(client.permissionRequests, 0)
+        reminders.schedule(sessionID: UUID(), remainingSeconds: 600, mode: .frequent)
+        await reminders.waitForPendingWork()
+        XCTAssertTrue(client.requests.isEmpty)
+        client.authorization = .notDetermined
+        await reminders.prepare(mode: .off)
+        XCTAssertEqual(client.permissionRequests, 0)
+        await reminders.prepare(mode: .gentle)
+        XCTAssertTrue(reminders.permitted)
+        XCTAssertEqual(client.permissionRequests, 1)
+        reminders.schedule(sessionID: UUID(), remainingSeconds: 600, mode: .off)
+        await reminders.waitForPendingWork()
+        XCTAssertTrue(client.requests.isEmpty)
+    }
+
+    func testReturnDuringInFlightAddRemovesLateNotificationAndPreservesSchedules() async {
+        let client = ReminderClientSpy()
+        client.pending = ["focus.existing.weekday"]
+        client.suspendNextAdd = true
+        let reminders = FocusReminderService(client: client)
+        await reminders.prepare(mode: .frequent)
+        reminders.schedule(sessionID: UUID(), remainingSeconds: 600, mode: .frequent)
+        while client.continuation == nil { await Task.yield() }
+        reminders.cancel()
+        client.continuation?.resume(); client.continuation = nil
+        await reminders.waitForPendingWork()
+        XCTAssertEqual(client.pending, ["focus.existing.weekday"])
+        XCTAssertEqual(client.requests.count, 1)
+    }
+
+    func testFinishCancelsRemindersAndColdLaunchCleanupPreservesOtherNotifications() async {
+        let client = ReminderClientSpy()
+        let reminders = FocusReminderService(client: client)
+        await reminders.prepare(mode: .gentle)
+        let focus = FocusCoordinator(reminders: reminders)
+        await focus.start(minutes: 25, cameraEnabled: false, reminderMode: .gentle, liveActivityEnabled: false)
+        focus.backgrounded(); await reminders.waitForPendingWork()
+        XCTAssertEqual(client.pending.count, 3)
+        focus.finish()
+        XCTAssertTrue(client.pending.isEmpty)
+        client.pending = ["focus.schedule.2", "folog.return.old.0"]
+        await reminders.clearStale()
+        XCTAssertEqual(client.pending, ["focus.schedule.2"])
+    }
+
+    func testCleanupKeepsCurrentEpisodeAndRemovesOlderRequests() async {
+        let client = ReminderClientSpy()
+        let reminders = FocusReminderService(client: client)
+        await reminders.prepare(mode: .gentle)
+        reminders.schedule(sessionID: UUID(), remainingSeconds: 600, mode: .gentle)
+        await reminders.waitForPendingWork()
+        let current = client.pending
+        client.pending.formUnion(["folog.return.previous.0", "focus.schedule.2"])
+        await reminders.clearStale()
+        XCTAssertEqual(client.pending, current.union(["focus.schedule.2"]))
+        reminders.cancel()
+    }
+
+    func testFailedSchedulingCleansUpPartialBatch() async {
+        let client = ReminderClientSpy()
+        client.failAfter = 2
+        let reminders = FocusReminderService(client: client)
+        await reminders.prepare(mode: .frequent)
+        reminders.schedule(sessionID: UUID(), remainingSeconds: 600, mode: .frequent)
+        await reminders.waitForPendingWork()
+        XCTAssertTrue(client.pending.isEmpty)
+        XCTAssertNotNil(reminders.notice)
+    }
+
+    func testReturnLinksRejectForeignAndAmbiguousTargets() {
+        let id = UUID()
+        XCTAssertEqual(FocusReturnLink.sessionID(from: FocusReturnLink.url(sessionID: id)), id)
+        for value in ["https://focus/\(id)", "folog://user@focus/\(id)", "folog://focus/\(id)?resume=true", "folog://focus/\(id)/extra", "folog://focus/\(id)#extra", "folog://focus/invalid"] {
+            XCTAssertNil(FocusReturnLink.sessionID(from: URL(string: value)!))
+        }
+    }
+}
+
+@MainActor private final class ReminderClientSpy: FocusNotificationClient {
+    var authorization = FocusNotificationPermission.allowed
+    var requests: [UNNotificationRequest] = []
+    var pending: Set<String> = []
+    var permissionRequests = 0
+    var suspendNextAdd = false
+    var continuation: CheckedContinuation<Void, Never>?
+    var failAfter: Int?
+    func permission() async -> FocusNotificationPermission { authorization }
+    func requestPermission() async throws -> Bool { permissionRequests += 1; return true }
+    func add(_ request: UNNotificationRequest) async throws {
+        if suspendNextAdd {
+            suspendNextAdd = false
+            await withCheckedContinuation { continuation = $0 }
+        }
+        if let failAfter, requests.count >= failAfter { throw NSError(domain: "ReminderTest", code: 1) }
+        requests.append(request); pending.insert(request.identifier)
+    }
+    func remove(_ identifiers: [String]) { pending.subtract(identifiers) }
+    func identifiers() async -> [String] { Array(pending) }
+}

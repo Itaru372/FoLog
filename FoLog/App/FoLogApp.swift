@@ -32,20 +32,26 @@ struct RootView: View {
     var body: some View {
         @Bindable var focus = focus
         TabView(selection: $tab) {
-            NavigationStack { TodayView(selectedTab: $tab, scheduleService: scheduleService) }.tabItem { Label("集中", systemImage: "timer") }.tag(0)
-            NavigationStack { RecordsView() }.tabItem { Label("ログ", systemImage: "square.stack") }.tag(1)
-            NavigationStack { FriendsView() }.tabItem { Label("友だち", systemImage: "person.2") }.tag(2)
+            Tab("集中", systemImage: "timer", value: 0) {
+                NavigationStack { TodayView(selectedTab: $tab, scheduleService: scheduleService) }
+            }
+            Tab("ログ", systemImage: "square.stack", value: 1) {
+                RecordsView()
+            }
+            Tab("友だち", systemImage: "person.2", value: 2) {
+                NavigationStack { FriendsView() }
+            }
         }
         .tint(Palette.interactive)
         .foregroundStyle(Palette.ink)
-        .sheet(isPresented: Binding(get: { !onboarded }, set: { if !$0 { onboarded = true } })) { WelcomeView { tab = 0; onboarded = true }.interactiveDismissDisabled() }
+        .fullScreenCover(isPresented: Binding(get: { !onboarded }, set: { if !$0 { onboarded = true } })) { WelcomeView { tab = 0; onboarded = true }.interactiveDismissDisabled() }
         .sheet(isPresented: $focus.showSetup) { SessionSetupView(scheduledMinutes: focus.setupMinutes, scheduledSubject: focus.setupSubject) }
         .fullScreenCover(isPresented: Binding(get: { focus.active != nil }, set: { _ in })) { FocusRoomView() }
         .sheet(item: $focus.completed) { session in ReflectionView(session: session) }
         .sheet(item: $incomingSchedule) { schedule in SessionSetupView(scheduledMinutes: schedule.durationMinutes, scheduledSubject: Subject(rawValue: schedule.subject) ?? .unknown) }
         .alert("お知らせ", isPresented: Binding(get: { focus.errorMessage != nil }, set: { if !$0 { focus.errorMessage = nil } })) { Button("OK") { focus.errorMessage = nil } } message: { Text(focus.errorMessage ?? "") }
         .task {
-            focus.attach(context)
+            await focus.attach(context)
             #if DEBUG
             // Exercise the real intent handoff against an isolated UI-test store.
             if ProcessInfo.processInfo.arguments.contains("--ui-test") {
@@ -77,6 +83,7 @@ struct RootView: View {
             }
             #endif
             scheduleService.onOpen = { id in incomingSchedule = schedules.first { $0.id == id } }
+            scheduleService.onOpenFocus = { id in tab = 0; focus.openFocus(sessionID: id) }
             while !Task.isCancelled {
                 await social.presence(activity: focus.sharedActivity)
                 await social.flush(context)
@@ -86,6 +93,7 @@ struct RootView: View {
         .onChange(of: systemRouter.pending, initial: true) { _, _ in handleSystemRequest() }
         .onChange(of: onboarded) { _, _ in handleSystemRequest() }
         .onOpenURL { url in
+            if let id = FocusReturnLink.sessionID(from: url) { tab = 0; focus.openFocus(sessionID: id); return }
             if social.handleAuthenticationURL(url) { return }
             guard let invite = SocialInvite.parse(url.absoluteString) else { return }
             tab = 2; social.incomingInvite = invite
@@ -93,7 +101,10 @@ struct RootView: View {
         .sheet(item: Binding(get: { onboarded && focus.active == nil && focus.completed == nil && incomingSchedule == nil && !focus.showSetup ? social.incomingInvite : nil }, set: { social.incomingInvite = $0 })) { invite in InviteAcceptView(invite: invite).fologSheet() }
         .onChange(of: focus.sharedActivity) { _, activity in Task { await social.presence(activity: activity) } }
         .onChange(of: social.sharePresence) { _, _ in Task { await social.presence(activity: focus.sharedActivity) } }
-        .onChange(of: phase) { _, phase in if phase == .background { focus.backgrounded(); Task { await social.presence(focusing: false) } } }
+        .onChange(of: phase) { _, phase in
+            if phase == .background { focus.backgrounded(); Task { await social.presence(focusing: false) } }
+            if phase == .active { focus.foregrounded() }
+        }
     }
     private func handleSystemRequest() {
         guard onboarded, let request = systemRouter.pending else { return }
@@ -114,14 +125,4 @@ struct RootView: View {
         }
     }
 
-}
-struct WelcomeView: View {
-    let done: () -> Void
-    var body: some View {
-        GeometryReader { proxy in ScrollView { VStack(alignment: .leading, spacing: 24) {
-            Spacer(minLength: 0); Image("BrandIcon").resizable().frame(width: 120, height: 120).clipShape(RoundedRectangle(cornerRadius: 30)).frame(maxWidth: .infinity)
-            Text("FoLog").font(.title.bold()).tracking(-1)
-            Spacer(); Button("はじめる", action: done).buttonStyle(PrimaryButton())
-        }.padding(28).frame(minHeight: proxy.size.height) }.background(Palette.background) }
-    }
 }
