@@ -1,0 +1,592 @@
+{
+  "date": "2026-10-26",
+  "selectedDesign": "docs/design-exploration/2026-10-15-timelapse/03-clip-pop.png",
+  "simulator": {
+    "name": "iPhone 18 Pro",
+    "id": "2AF5973A-FF32-48D2-B61A-01CDE6D3F3F7",
+    "os": "iOS 27.0",
+    "logicalSizePoints": [
+      402,
+      874
+    ],
+    "testScreenshotPixels": [
+      1206,
+      2622
+    ]
+  },
+  "initialFullSuite": {
+    "passed": 51,
+    "failed": 2,
+    "skipped": 2,
+    "xcresult": "/Users/okazaki_itaru/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/result-bundles/test_sim_2026-10-26T09-23-04-921Z_pid41181_2d3bc670.xcresult",
+    "failedCasesFixed": [
+      "landscape control reachability",
+      "H.264 coded buffer count assertion replaced by playable time-range verification"
+    ]
+  },
+  "subsequentRuns": [
+    {
+      "label": "clip-final-tests",
+      "summary": {
+        "status": "SUCCEEDED",
+        "durationMs": 112482,
+        "counts": {
+          "passed": 39,
+          "failed": 0,
+          "skipped": 2
+        },
+        "target": "simulator"
+      },
+      "artifacts": {
+        "buildLogPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/logs/test_sim_2026-10-26T09-33-14-148Z_pid41181_edeaf500.log",
+        "xcresultPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/result-bundles/test_sim_2026-10-26T09-33-14-148Z_pid41181_7844b08e.xcresult",
+        "testProductsPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/test-products/test_sim_2026-10-26T09-33-14-148Z_pid41181_89a701e5.xctestproducts"
+      },
+      "diagnostics": {
+        "warnings": [
+          {
+            "message": "-[FoLogTests.ClipTests testDayCompositionAndImportedBGMAreExported] : [Internal] Thread running at User-initiated quality-of-service class waiting on a thread without a QoS class specified (base priority 31). Investigate ways to avoid priority inversions",
+            "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/FoLogTests/ClipTests.swift:26"
+          },
+          {
+            "message": "-[FoLogUITests.ClipUITests testVideoDoubleTapLikesOnceAndAllowsUndoAndSubjectCorrection] :     AVAudioSession_iOS.mm:978   This method can lead to UI unresponsiveness if called on the main thread. Consider using the asynchronous activate/deactivate API instead for calls from the main thread.",
+            "location": "<unknown>:0"
+          },
+          {
+            "message": "-[FoLogUITests.FoLogUITests testResizingKeepsDurationAndActiveSession] :     AVAudioSession_iOS.mm:978   This method can lead to UI unresponsiveness if called on the main thread. Consider using the asynchronous activate/deactivate API instead for calls from the main thread.",
+            "location": "<unknown>:0"
+          }
+        ],
+        "errors": [],
+        "testFailures": []
+      },
+      "testCases": [
+        {
+          "suite": "ClipTests",
+          "test": "testCaptionCorrectionsAndLikesPersistWithoutSharing",
+          "status": "passed",
+          "durationMs": 36
+        },
+        {
+          "suite": "ClipTests",
+          "test": "testDayCompositionAndImportedBGMAreExported",
+          "status": "passed",
+          "durationMs": 2798
+        },
+        {
+          "suite": "ClipTests",
+          "test": "testEmptyRecordingDoesNotFabricateClip",
+          "status": "passed",
+          "durationMs": 4
+        },
+        {
+          "suite": "ClipTests",
+          "test": "testTimelapseOmitsAudioAndLongPause",
+          "status": "passed",
+          "durationMs": 121
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testCoverageClipsOverlapsAndOutOfBounds",
+          "status": "passed",
+          "durationMs": 2
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testExpiredPresenceDoesNotShowInferredActivity",
+          "status": "passed",
+          "durationMs": 0
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testFocusFieldsSurviveSaveAndRefetch",
+          "status": "passed",
+          "durationMs": 20
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testFocusPercentUsesWholeSessionButScoreExcludesUnknown",
+          "status": "passed",
+          "durationMs": 0
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testGeneratedQRCodeCanBeDecodedAsInvite",
+          "status": "passed",
+          "durationMs": 163
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testHuggingFaceInstall",
+          "status": "skipped",
+          "durationMs": 6
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testInviteRoundTripAndRejectForeignOrAmbiguousLinks",
+          "status": "passed",
+          "durationMs": 4
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testMalformedOrInventedCategoryRejected",
+          "status": "passed",
+          "durationMs": 1
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testMLXSyntheticInferenceOnDevice",
+          "status": "skipped",
+          "durationMs": 1
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testMotionSignatureRejectsCoveredCameraAndIgnoresExposureShift",
+          "status": "passed",
+          "durationMs": 2
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testOnlyObservedMinuteCounts",
+          "status": "passed",
+          "durationMs": 0
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testPauseExcludesRestAndBackground",
+          "status": "passed",
+          "durationMs": 0
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testPrepareIntentTransfersParametersAndRejectsInvalidDuration",
+          "status": "passed",
+          "durationMs": 16
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testPresenceTracksPauseBreakAndFinish",
+          "status": "passed",
+          "durationMs": 331
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testRAMModelSelectionIncludesMarketedMemoryTolerance",
+          "status": "passed",
+          "durationMs": 0
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testSessionPersistenceAndCascadingObservation",
+          "status": "passed",
+          "durationMs": 30
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testSharedPayloadHasNoPrivateFields",
+          "status": "passed",
+          "durationMs": 2
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testStillnessNeedsThirtySecondsAndResetsOnMotionAndGaps",
+          "status": "passed",
+          "durationMs": 0
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testTodayIntentTotalExcludesOtherDaysAndUnfinishedSessions",
+          "status": "passed",
+          "durationMs": 53
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testTokenChoicesRejectProseAndCannotMixCategories",
+          "status": "passed",
+          "durationMs": 2
+        },
+        {
+          "suite": "FoLogTests",
+          "test": "testVisionCueParsingAndLegacyDataRemainUnknown",
+          "status": "passed",
+          "durationMs": 1
+        },
+        {
+          "suite": "FocusGuardTests",
+          "test": "testCleanupKeepsCurrentEpisodeAndRemovesOlderRequests",
+          "status": "passed",
+          "durationMs": 1
+        },
+        {
+          "suite": "FocusGuardTests",
+          "test": "testDeniedPermissionAndOffNeverScheduleAndDoNotRepeatPrompt",
+          "status": "passed",
+          "durationMs": 1
+        },
+        {
+          "suite": "FocusGuardTests",
+          "test": "testFailedSchedulingCleansUpPartialBatch",
+          "status": "passed",
+          "durationMs": 2
+        },
+        {
+          "suite": "FocusGuardTests",
+          "test": "testFinishCancelsRemindersAndColdLaunchCleanupPreservesOtherNotifications",
+          "status": "passed",
+          "durationMs": 8
+        },
+        {
+          "suite": "FocusGuardTests",
+          "test": "testIntentionalPauseAndBreakNeverScheduleReturnReminders",
+          "status": "passed",
+          "durationMs": 2
+        },
+        {
+          "suite": "FocusGuardTests",
+          "test": "testLeavingSchedulesSixRemindersAndReturnKeepsStudyPaused",
+          "status": "passed",
+          "durationMs": 5
+        },
+        {
+          "suite": "FocusGuardTests",
+          "test": "testReturnDuringInFlightAddRemovesLateNotificationAndPreservesSchedules",
+          "status": "passed",
+          "durationMs": 1
+        },
+        {
+          "suite": "FocusGuardTests",
+          "test": "testReturnLinksRejectForeignAndAmbiguousTargets",
+          "status": "passed",
+          "durationMs": 1
+        },
+        {
+          "suite": "WebAuthenticationTests",
+          "test": "testDecryptsBrowserWebCryptoFixture",
+          "status": "passed",
+          "durationMs": 7
+        },
+        {
+          "suite": "WebAuthenticationTests",
+          "test": "testLoginURLContainsOnlyPublicAttemptValues",
+          "status": "passed",
+          "durationMs": 1
+        },
+        {
+          "suite": "WebAuthenticationTests",
+          "test": "testRejectsWrongAttemptRouteAndExpiredCallback",
+          "status": "passed",
+          "durationMs": 2
+        },
+        {
+          "suite": "WebAuthenticationTests",
+          "test": "testTamperedCiphertextIsRejected",
+          "status": "passed",
+          "durationMs": 4
+        },
+        {
+          "suite": "ClipUITests",
+          "test": "testDailyVideoMusicEntryAndShareSheet",
+          "status": "passed",
+          "durationMs": 11934
+        },
+        {
+          "suite": "ClipUITests",
+          "test": "testLargestTextKeepsStartVisibleAndCanFinishWithoutCamera",
+          "status": "passed",
+          "durationMs": 16429
+        },
+        {
+          "suite": "ClipUITests",
+          "test": "testVideoDoubleTapLikesOnceAndAllowsUndoAndSubjectCorrection",
+          "status": "passed",
+          "durationMs": 17805
+        },
+        {
+          "suite": "FoLogUITests",
+          "test": "testResizingKeepsDurationAndActiveSession",
+          "status": "passed",
+          "durationMs": 32531
+        }
+      ]
+    },
+    {
+      "label": "clip-ui-final-tests",
+      "summary": {
+        "status": "SUCCEEDED",
+        "durationMs": 74325,
+        "counts": {
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0
+        },
+        "target": "simulator"
+      },
+      "artifacts": {
+        "buildLogPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/logs/test_sim_2026-10-26T09-37-39-957Z_pid41181_fcf1d2c5.log",
+        "xcresultPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/result-bundles/test_sim_2026-10-26T09-37-39-957Z_pid41181_ead7f935.xcresult",
+        "testProductsPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/test-products/test_sim_2026-10-26T09-37-39-957Z_pid41181_26e29d21.xctestproducts"
+      },
+      "diagnostics": {
+        "warnings": [],
+        "errors": [],
+        "testFailures": []
+      },
+      "testCases": [
+        {
+          "suite": "ClipUITests",
+          "test": "testDailyVideoMusicEntryAndShareSheet",
+          "status": "passed",
+          "durationMs": 14950
+        },
+        {
+          "suite": "ClipUITests",
+          "test": "testLargestTextKeepsStartVisibleAndCanFinishWithoutCamera",
+          "status": "passed",
+          "durationMs": 16473
+        },
+        {
+          "suite": "ClipUITests",
+          "test": "testVideoDoubleTapLikesOnceAndAllowsUndoAndSubjectCorrection",
+          "status": "passed",
+          "durationMs": 17803
+        }
+      ]
+    },
+    {
+      "label": "clip-last-check",
+      "summary": {
+        "status": "SUCCEEDED",
+        "durationMs": 38269,
+        "counts": {
+          "passed": 5,
+          "failed": 0,
+          "skipped": 0
+        },
+        "target": "simulator"
+      },
+      "artifacts": {
+        "buildLogPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/logs/test_sim_2026-10-26T09-39-51-463Z_pid41181_1908d9a1.log",
+        "xcresultPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/result-bundles/test_sim_2026-10-26T09-39-51-463Z_pid41181_2c82191b.xcresult",
+        "testProductsPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/test-products/test_sim_2026-10-26T09-39-51-463Z_pid41181_be77a087.xctestproducts"
+      },
+      "diagnostics": {
+        "warnings": [
+          {
+            "message": "-[FoLogTests.ClipTests testDayCompositionAndImportedBGMAreExported] : [Internal] Thread running at User-initiated quality-of-service class waiting on a thread without a QoS class specified (base priority 31). Investigate ways to avoid priority inversions",
+            "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/FoLogTests/ClipTests.swift:26"
+          }
+        ],
+        "errors": [],
+        "testFailures": []
+      },
+      "testCases": [
+        {
+          "suite": "ClipTests",
+          "test": "testCaptionCorrectionsAndLikesPersistWithoutSharing",
+          "status": "passed",
+          "durationMs": 29
+        },
+        {
+          "suite": "ClipTests",
+          "test": "testDayCompositionAndImportedBGMAreExported",
+          "status": "passed",
+          "durationMs": 1052
+        },
+        {
+          "suite": "ClipTests",
+          "test": "testEmptyRecordingDoesNotFabricateClip",
+          "status": "passed",
+          "durationMs": 7
+        },
+        {
+          "suite": "ClipTests",
+          "test": "testTimelapseOmitsAudioAndLongPause",
+          "status": "passed",
+          "durationMs": 118
+        },
+        {
+          "suite": "ClipUITests",
+          "test": "testDailyVideoMusicEntryAndShareSheet",
+          "status": "passed",
+          "durationMs": 12353
+        }
+      ]
+    },
+    {
+      "label": "clip-caption-ui-test",
+      "summary": {
+        "status": "SUCCEEDED",
+        "durationMs": 43749,
+        "counts": {
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0
+        },
+        "target": "simulator"
+      },
+      "artifacts": {
+        "buildLogPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/logs/test_sim_2026-10-26T09-44-11-086Z_pid41181_15e93514.log",
+        "xcresultPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/result-bundles/test_sim_2026-10-26T09-44-11-087Z_pid41181_de391ef5.xcresult",
+        "testProductsPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/test-products/test_sim_2026-10-26T09-44-11-087Z_pid41181_82285b9a.xctestproducts"
+      },
+      "diagnostics": {
+        "warnings": [],
+        "errors": [],
+        "testFailures": []
+      },
+      "testCases": [
+        {
+          "suite": "ClipUITests",
+          "test": "testDailyVideoMusicEntryAndShareSheet",
+          "status": "passed",
+          "durationMs": 22792
+        }
+      ]
+    },
+    {
+      "label": "clip-accessibility-final-test",
+      "summary": {
+        "status": "SUCCEEDED",
+        "durationMs": 39846,
+        "counts": {
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0
+        },
+        "target": "simulator"
+      },
+      "artifacts": {
+        "buildLogPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/logs/test_sim_2026-10-26T09-53-57-315Z_pid41181_8430d4a2.log",
+        "xcresultPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/result-bundles/test_sim_2026-10-26T09-53-57-315Z_pid41181_37f1cb8c.xcresult",
+        "testProductsPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/test-products/test_sim_2026-10-26T09-53-57-315Z_pid41181_8da839d0.xctestproducts"
+      },
+      "diagnostics": {
+        "warnings": [],
+        "errors": [],
+        "testFailures": []
+      },
+      "testCases": [
+        {
+          "suite": "ClipUITests",
+          "test": "testLargestTextKeepsStartVisibleAndCanFinishWithoutCamera",
+          "status": "passed",
+          "durationMs": 20421
+        }
+      ]
+    },
+    {
+      "label": "clip-final-media-ui",
+      "summary": {
+        "status": "SUCCEEDED",
+        "durationMs": 78138,
+        "counts": {
+          "passed": 7,
+          "failed": 0,
+          "skipped": 0
+        },
+        "target": "simulator"
+      },
+      "artifacts": {
+        "buildLogPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/logs/test_sim_2026-10-26T09-56-53-491Z_pid41181_c5a43b21.log",
+        "xcresultPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/result-bundles/test_sim_2026-10-26T09-56-53-491Z_pid41181_5e20201d.xcresult",
+        "testProductsPath": "~/Library/Developer/XcodeBuildMCP/workspaces/FoLog-03b45d32bdc9/test-products/test_sim_2026-10-26T09-56-53-492Z_pid41181_9b8ef028.xctestproducts"
+      },
+      "diagnostics": {
+        "warnings": [
+          {
+            "message": "-[FoLogTests.ClipTests testDayCompositionAndImportedBGMAreExported] : [Internal] Thread running at User-initiated quality-of-service class waiting on a thread without a QoS class specified (base priority 31). Investigate ways to avoid priority inversions",
+            "location": "/Users/okazaki_itaru/Documents/ChatGPT/FoLog/FoLogTests/ClipTests.swift:26"
+          }
+        ],
+        "errors": [],
+        "testFailures": []
+      },
+      "testCases": [
+        {
+          "suite": "ClipTests",
+          "test": "testCaptionCorrectionsAndLikesPersistWithoutSharing",
+          "status": "passed",
+          "durationMs": 30
+        },
+        {
+          "suite": "ClipTests",
+          "test": "testDayCompositionAndImportedBGMAreExported",
+          "status": "passed",
+          "durationMs": 1324
+        },
+        {
+          "suite": "ClipTests",
+          "test": "testEmptyRecordingDoesNotFabricateClip",
+          "status": "passed",
+          "durationMs": 5
+        },
+        {
+          "suite": "ClipTests",
+          "test": "testTimelapseOmitsAudioAndLongPause",
+          "status": "passed",
+          "durationMs": 116
+        },
+        {
+          "suite": "ClipUITests",
+          "test": "testDailyVideoMusicEntryAndShareSheet",
+          "status": "passed",
+          "durationMs": 18230
+        },
+        {
+          "suite": "ClipUITests",
+          "test": "testLargestTextKeepsStartVisibleAndCanFinishWithoutCamera",
+          "status": "passed",
+          "durationMs": 16448
+        },
+        {
+          "suite": "ClipUITests",
+          "test": "testVideoDoubleTapLikesOnceAndAllowsUndoAndSubjectCorrection",
+          "status": "passed",
+          "durationMs": 17802
+        }
+      ]
+    }
+  ],
+  "latestScope": "4 media/persistence unit tests and 3 clip UI tests; does not represent a final full-suite rerun",
+  "localDatabase": {
+    "engine": "@electric-sql/pglite@0.3.14",
+    "test": "supabase/tests/clip_likes.cjs",
+    "result": "passed",
+    "checks": [
+      "repeated like",
+      "undo",
+      "independent users",
+      "peer deletion denied",
+      "own social card denied",
+      "stranger denied",
+      "block applied including upsert",
+      "anonymous denied"
+    ],
+    "remoteAccess": false
+  },
+  "backend": {
+    "projectName": "FoLog",
+    "projectId": "ddqlwppzooxegasphucm",
+    "observedStatus": "INACTIVE",
+    "migration": "supabase/migrations/20261027090908_clip_likes.sql",
+    "remoteApplied": false
+  },
+  "release": {
+    "target": "generic/platform=iOS",
+    "sdk": "iphoneos27.1",
+    "codeSigning": false,
+    "status": "SUCCEEDED",
+    "log": "/private/tmp/folog-clip-release-build.log"
+  },
+  "boundaries": [
+    "Generated still-image clips in screenshots are DEBUG preview fixtures, not camera or AI evidence.",
+    "No physical-device install or long recording.",
+    "No in-app hosted video feed.",
+    "No Apple Music or Spotify streaming integration.",
+    "Real-account likes require backend restore and migration."
+  ],
+  "git": {
+    "committed": false,
+    "pushed": false
+  }
+}
