@@ -23,7 +23,7 @@ private struct DeskJSONProcessor: LogitProcessor {
     }
     mutating func didSample(token: MLXArray) { constraint.accept(token.item(Int.self)) }
 }
-actor LFMService {
+actor MLXService {
     private var container: MLXLMCommon.ModelContainer?
     private let choice: AIModelChoice
     init(choice: AIModelChoice = .current) { self.choice = choice }
@@ -33,7 +33,7 @@ actor LFMService {
         throw NSError(domain: "FoLog", code: 2, userInfo: [NSLocalizedDescriptionKey: "画像AIは実機のiPhoneで使えます。シミュレーターではタイマーを利用してね。"])
         #else
         guard container == nil else { return }
-        guard choice.installed else { throw NSError(domain: "FoLog", code: 1, userInfo: [NSLocalizedDescriptionKey: "設定の「端末内AI」からAIをインストールしてね。タイマーは使えます。"] ) }
+        guard choice.downloaded else { throw NSError(domain: "FoLog", code: 1, userInfo: [NSLocalizedDescriptionKey: "設定の「AI自動分類」からインストールしてください。"] ) }
         Memory.cacheLimit = 32 * 1024 * 1024
         container = try await Self.loadLocalModel(choice.directory)
         #endif
@@ -123,4 +123,57 @@ actor LFMService {
         let processor = LFM2VLProcessor(try decoder.decode(LFM2VLProcessorConfiguration.self, from: processorData), tokenizer: tokenizer)
         return MLXLMCommon.ModelContainer(context: .init(configuration: configuration, model: model, processor: processor, tokenizer: tokenizer))
     }
+}
+
+// The native engine serializes inference through the actor; cancel is thread-safe.
+private final class NativeEngineBox: @unchecked Sendable {
+    let engine = LFMNativeEngine()
+}
+actor GGUFService {
+    private let choice: AIModelChoice
+    nonisolated private let box = NativeEngineBox()
+    private var ready = false
+    init(choice: AIModelChoice = .current) { self.choice = choice }
+
+    func prepare() async throws {
+        #if targetEnvironment(simulator)
+        throw NSError(domain: "FoLog", code: 2, userInfo: [NSLocalizedDescriptionKey: "画像AIは実機のiPhoneで使えます。シミュレーターではタイマーを利用してね。"])
+        #else
+        guard !ready else { return }
+        guard choice.downloaded else { throw NSError(domain: "FoLog", code: 1, userInfo: [NSLocalizedDescriptionKey: "AI自動分類の準備が必要です。"]) }
+        try box.engine.loadModel(choice.directory.appending(path: choice.modelFile).path, projector: choice.directory.appending(path: choice.projectorFile).path)
+        ready = true
+        #endif
+    }
+    func classify(_ rgb: Data) async throws -> DeskResult {
+        try await prepare()
+        let dimension = CameraService.dimension
+        let text = try box.engine.classifyRGB(rgb, width: UInt(dimension), height: UInt(dimension))
+        return try DeskResult.parse(text)
+    }
+    nonisolated func cancel() { box.engine.cancel() }
+}
+
+actor LFMService {
+    private let choice: AIModelChoice
+    private let gguf: GGUFService
+    private let mlx: MLXService
+    init(choice: AIModelChoice = .current) {
+        self.choice = choice
+        self.gguf = GGUFService(choice: choice)
+        self.mlx = MLXService(choice: choice)
+    }
+    func prepare() async throws {
+        switch choice.runtime {
+        case .gguf: try await gguf.prepare()
+        case .mlx: try await mlx.prepare()
+        }
+    }
+    func classify(_ rgb: Data) async throws -> DeskResult {
+        switch choice.runtime {
+        case .gguf: return try await gguf.classify(rgb)
+        case .mlx: return try await mlx.classify(rgb)
+        }
+    }
+    nonisolated func cancel() { gguf.cancel(); mlx.cancel() }
 }

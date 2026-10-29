@@ -4,6 +4,35 @@ import CoreImage
 @testable import FoLog
 
 final class FoLogTests: XCTestCase {
+    func testDurationDragHasWideMiddleAndStableBoundaries() {
+        for width: CGFloat in [240, 350, 600] {
+            for current in 0...2 {
+                for fraction: CGFloat in [0.3, 0.4, 0.5, 0.6, 0.7] {
+                    XCTAssertEqual(FocusDurationSelection.index(position: width * fraction, width: width, current: current), 1)
+                }
+                XCTAssertEqual(FocusDurationSelection.index(position: -20, width: width, current: current), 0)
+                XCTAssertEqual(FocusDurationSelection.index(position: width + 20, width: width, current: current), 2)
+            }
+            // Small reversals near a boundary keep whichever choice was already selected.
+            XCTAssertEqual(FocusDurationSelection.index(position: width * 0.23, width: width, current: 0), 0)
+            XCTAssertEqual(FocusDurationSelection.index(position: width * 0.23, width: width, current: 1), 1)
+            XCTAssertEqual(FocusDurationSelection.index(position: width * 0.77, width: width, current: 2), 2)
+            XCTAssertEqual(FocusDurationSelection.index(position: width * 0.77, width: width, current: 1), 1)
+        }
+    }
+
+    @MainActor func testMissingAIBlocksSessionBeforeCreatingRecord() async throws {
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let focus = FocusCoordinator(modelIsReady: { false })
+        await focus.attach(container.mainContext)
+        await focus.start(minutes: 25, cameraEnabled: false)
+        XCTAssertNil(focus.active)
+        XCTAssertNotNil(focus.errorMessage)
+        XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<FocusSession>()), 0)
+        XCTAssertEqual(focus.elapsed, 0)
+    }
+
     @MainActor func testPrepareIntentTransfersParametersAndRejectsInvalidDuration() async throws {
         let router = FoLogSystemRouter.shared
         router.pending = nil
@@ -64,18 +93,18 @@ final class FoLogTests: XCTestCase {
         guard ProcessInfo.processInfo.environment["FOLOG_MODEL_INTEGRATION"] == "1" else {
             throw XCTSkip("Opt-in model download and GPU inference integration test")
         }
-        let installer = AIModelInstaller(choice: .small)
+        let installer = AIModelInstaller(choice: .current)
         installer.install()
         while installer.downloading { try await Task.sleep(for: .milliseconds(200)) }
         XCTAssertNil(installer.errorMessage)
         XCTAssertTrue(installer.installed)
     }
-    @MainActor func testMLXSyntheticInferenceOnDevice() async throws {
+    @MainActor func testSyntheticInferenceOnDevice() async throws {
         #if targetEnvironment(simulator)
         throw XCTSkip("MLX GPU inference requires a physical Apple device")
         #else
         guard ProcessInfo.processInfo.environment["FOLOG_MODEL_INTEGRATION"] == "1" else { throw XCTSkip("Opt-in GPU test") }
-        let service = LFMService(choice: .small)
+        let service = LFMService(choice: .current)
         try await service.prepare()
         let result = try await service.classify(Data(repeating: 128, count: CameraService.dimension * CameraService.dimension * 3))
         XCTAssertTrue(Activity.allCases.contains(result.activity))
@@ -84,11 +113,23 @@ final class FoLogTests: XCTestCase {
     }
     func testRAMModelSelectionIncludesMarketedMemoryTolerance() {
         let gb: UInt64 = 1_073_741_824
-        XCTAssertEqual(AIModelChoice.select(ramBytes: 2 * gb), .small)
         XCTAssertEqual(AIModelChoice.select(ramBytes: 4 * gb), .small)
         XCTAssertEqual(AIModelChoice.select(ramBytes: 6 * gb - 100_000_000), .medium)
-        XCTAssertEqual(AIModelChoice.select(ramBytes: 8 * gb - 100_000_000), .large)
-        XCTAssertEqual(AIModelChoice.select(ramBytes: 12 * gb), .large)
+        XCTAssertEqual(AIModelChoice.select(ramBytes: 8 * gb - 100_000_000), .medium)
+        XCTAssertEqual(AIModelChoice.select(ramBytes: 12 * gb), .medium)
+    }
+    func testObsoleteModelCleanupKeeps450MAndUnrelatedData() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let models = root.appending(path: "FoLog/MLX")
+        for name in ["450M", "1.6B", "3B", "other"] {
+            try FileManager.default.createDirectory(at: models.appending(path: name), withIntermediateDirectories: true)
+        }
+        try AIModelChoice.removeObsoleteModels(in: root)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: models.appending(path: "450M").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: models.appending(path: "other").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: models.appending(path: "1.6B").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: models.appending(path: "3B").path))
     }
     @MainActor func testGeneratedQRCodeCanBeDecodedAsInvite() throws {
         for kind in [SocialInvite.Kind.friend, .group] {
@@ -117,7 +158,7 @@ final class FoLogTests: XCTestCase {
         XCTAssertEqual(SharedActivity(.unknown), .focusing)
     }
     @MainActor func testPresenceTracksPauseBreakAndFinish() async throws {
-        let focus = FocusCoordinator()
+        let focus = FocusCoordinator(modelIsReady: { true })
         XCTAssertNil(focus.sharedActivity)
         await focus.start(minutes: 25, cameraEnabled: false)
         XCTAssertEqual(focus.sharedActivity, .focusing)

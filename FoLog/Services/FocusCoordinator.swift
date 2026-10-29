@@ -22,8 +22,13 @@ import SwiftData
     private var isInBackground = false
     private var attached = false
     private var resuming = false
+    private let modelIsReady: () -> Bool
 
-    init(reminders: FocusReminderService? = nil) { self.reminders = reminders ?? FocusReminderService() }
+    init(reminders: FocusReminderService? = nil,
+         modelIsReady: @escaping () -> Bool = { AIModelChoice.current.installed || AIModelInstaller.allowsTestSession }) {
+        self.reminders = reminders ?? FocusReminderService()
+        self.modelIsReady = modelIsReady
+    }
 
     var remainingSeconds: Int { max(0, Int(ceil(Double((active?.targetMinutes ?? 25) * 60) - elapsed))) }
     private var activityState: FoLogFocusAttributes.ContentState {
@@ -59,6 +64,8 @@ import SwiftData
     var lastInferenceSeconds: Double?
     static let sampleInterval: Double = 10
     private var context: ModelContext?
+    private var finalizingClip: Task<Void, Never>?
+    private var backgroundClipFinalization: Task<Void, Never>?
     private func resetEvidence() {
         previousSignature?.clear(); previousSignature = nil; previousSampleAt = nil; evidence.reset()
     }
@@ -67,17 +74,33 @@ import SwiftData
         attached = true
         self.context = context
         let sessions = (try? context.fetch(FetchDescriptor<FocusSession>())) ?? []
-        for session in sessions where session.endedAt == nil { session.state = "interrupted"; session.endedAt = .now }
+        for session in sessions where session.endedAt == nil {
+            session.state = "interrupted"; session.endedAt = .now
+            if session.clipState == "recording" { session.clipState = "failed" }
+        }
+        for session in sessions where session.clipState == "creating" { session.clipState = "failed" }
         save()
         await reminders.clearStale()
         await liveActivity.clearStale()
     }
+    func updateReminderPreference(_ mode: FocusReminderMode) async {
+        reminderMode = mode
+        reminders.cancel()
+        if !AIModelInstaller.allowsTestSession { await reminders.prepare(mode: mode) }
+    }
     func start(minutes: Int, rest: Int = 5, subject: Subject = .unknown, cameraEnabled: Bool = true,
                reminderMode: FocusReminderMode = .off, liveActivityEnabled: Bool = true) async {
+        await finalizingClip?.value
+        await backgroundClipFinalization?.value
         guard active == nil, !isInBackground else { return }
+        guard modelIsReady() else {
+            errorMessage = "開始するにはAI自動分類のインストールが必要です。"
+            return
+        }
         self.reminderMode = reminderMode
         awaySince = nil; reminders.cancel()
         let session = FocusSession(targetMinutes: minutes, breakMinutes: rest, subject: subject)
+        session.clipState = cameraEnabled ? "recording" : nil
         recordWithCamera = cameraEnabled
         thermalPaused = false
         context?.insert(session); active = session; completed = nil
@@ -103,15 +126,22 @@ import SwiftData
                 try? await Task.sleep(for: .seconds(1))
             }
         }
-        let ready = cameraEnabled && AIModelChoice.current.installed ? await camera.start() : false
+        if cameraEnabled {
+            do { try await camera.beginRecording(id: session.id) }
+            catch { session.clipState = "failed"; errorMessage = error.localizedDescription }
+        }
+        guard generation == token, active?.id == session.id, !isPaused, !isResting else { camera.stop(); return }
+        let ready = cameraEnabled ? await camera.start() : false
         guard generation == token, active?.id == session.id, !isPaused, !isResting else { camera.stop(); return }
         cameraReady = ready
+        if cameraEnabled && !ready && session.clipState != "failed" { session.clipState = "unavailable" }
         aiStatus = cameraReady ? "画像AIを準備しています…" : cameraEnabled && !AIModelChoice.current.installed ? "AI未インストール · 時間のみ記録" : "時間のみ記録"
     }
     private func tick() {
         guard let active else { return }
         let now = ProcessInfo.processInfo.systemUptime
         elapsed = clock.elapsed(at: now); active.activeSeconds = elapsed
+        if camera.recordingFailed { active.clipState = "failed" }
         let tooHot = ProcessInfo.processInfo.thermalState == .serious || ProcessInfo.processInfo.thermalState == .critical
         if cameraReady && tooHot {
             camera.stop(); cameraReady = false; thermalPaused = true; generation = UUID(); lfm.cancel(); resetEvidence()
@@ -134,7 +164,7 @@ import SwiftData
         if !isPaused && !isResting && !targetAnnounced && elapsed >= Double(active.targetMinutes * 60) {
             targetAnnounced = true; pause(); aiStatus = "目標時間に到達"
         }
-        guard cameraReady, !isPaused, !isResting, elapsed >= nextSample, inference == nil else { return }
+        guard cameraReady, AIModelChoice.current.installed, !isPaused, !isResting, elapsed >= nextSample, inference == nil else { return }
         nextSample = elapsed + Self.sampleInterval
         guard ProcessInfo.processInfo.thermalState != .serious && ProcessInfo.processInfo.thermalState != .critical else { aiStatus = "発熱のためAI休止中 · 時間は記録中"; return }
         let token = generation
@@ -197,13 +227,15 @@ import SwiftData
         guard active != nil, !isInBackground, !resuming, isPaused || isResting else { return }
         resuming = true
         defer { resuming = false }
+        let token = generation
+        await backgroundClipFinalization?.value
+        guard active != nil, generation == token, !isInBackground else { return }
         reminders.cancel()
         awaySince = nil
-        let token = generation
         isResting = false; restEnds = nil
         let tooHot = ProcessInfo.processInfo.thermalState == .serious || ProcessInfo.processInfo.thermalState == .critical
         thermalPaused = recordWithCamera && tooHot
-        let ready = recordWithCamera && AIModelChoice.current.installed && !tooHot ? await camera.start() : false
+        let ready = recordWithCamera && !tooHot ? await camera.start() : false
         guard active != nil, generation == token, !isInBackground else { camera.stop(); return }
         cameraReady = ready
         aiStatus = cameraReady ? "画像AIを準備しています…" : thermalPaused ? "発熱のためAI休止中 · 時間は記録中" : "時間のみ記録"
@@ -225,11 +257,37 @@ import SwiftData
         liveActivity.finish(finalState)
         completed = session; active = nil; timer?.cancel(); timer = nil; isResting = false
         UIApplication.shared.isIdleTimerDisabled = false; save()
+        if recordWithCamera {
+            session.clipState = session.clipState == "failed" ? "failed" : "creating"
+            save()
+            let backgroundClipFinalization = self.backgroundClipFinalization
+            finalizingClip = Task {
+                await backgroundClipFinalization?.value
+                do {
+                    if let clip = try await camera.finishRecording() {
+                        session.videoFile = clip.video; session.thumbnailFile = clip.thumbnail
+                        session.videoSeconds = clip.duration; session.clipState = "ready"
+                        if save() {
+                            // These are only intermediate files from this session;
+                            // the completed video and retained thumbnail are never removed.
+                            for name in clip.discardAfterSave where name != clip.video && name != clip.thumbnail {
+                                if let url = ClipFiles.url(name) { try? FileManager.default.removeItem(at: url) }
+                            }
+                        }
+                    } else {
+                        if session.clipState != "failed" { session.clipState = "unavailable" }
+                        save()
+                    }
+                } catch { session.clipState = "failed"; save() }
+            }
+        }
     }
     func backgrounded() {
         let alreadyInBackground = isInBackground
         isInBackground = true
         guard !alreadyInBackground, let session = active else { return }
+        // Keep the writer alive long enough to close the current segment.
+        let taskID = UIApplication.shared.beginBackgroundTask(withName: "FocusReturn")
         // An intentional break or pause is not an escape. Keep break timing intact.
         if !isResting && (!isPaused || awaySince != nil) {
             pause()
@@ -244,9 +302,16 @@ import SwiftData
             generation = UUID(); camera.stop(); cameraReady = false
         }
         UIApplication.shared.isIdleTimerDisabled = false
-        // Complete the small OS scheduling/update operations before suspension.
-        let taskID = UIApplication.shared.beginBackgroundTask(withName: "FocusReturn")
+        let previousFinalization = backgroundClipFinalization
+        let shouldSeal = recordWithCamera
+        let sealing = Task {
+            await previousFinalization?.value
+            if shouldSeal { await camera.sealRecordingSegment() }
+        }
+        backgroundClipFinalization = sealing
+        // Complete the writer and small OS scheduling/update operations before suspension.
         Task {
+            await sealing.value
             await reminders.waitForPendingWork()
             await liveActivity.waitForPendingWork()
             if taskID != .invalid { UIApplication.shared.endBackgroundTask(taskID) }
@@ -263,5 +328,9 @@ import SwiftData
         foregrounded()
     }
     func rate(_ value: Int?) { completed?.selfRating = value; save(); completed = nil }
-    func save() { do { try context?.save() } catch { errorMessage = "記録を保存できませんでした。空き容量を確認してください。" } }
+    @discardableResult func save() -> Bool {
+        guard let context else { return false }
+        do { try context.save(); return true }
+        catch { errorMessage = "記録を保存できませんでした。空き容量を確認してください。"; return false }
+    }
 }

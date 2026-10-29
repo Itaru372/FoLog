@@ -59,6 +59,18 @@ struct TokenChoiceConstraint {
     var state: String
     var selfRating: Int?
     var shared: Bool
+    var videoFile: String?
+    var thumbnailFile: String?
+    var videoSeconds: Double?
+    var clipState: String?
+    var clipCaption: String?
+    var clipLiked: Bool?
+    var dayClipLiked: Bool?
+    var musicFile: String?
+    var dayMusicFile: String?
+    var dayCaption: String?
+    var appleMusicData: Data?
+    var dayAppleMusicData: Data?
     @Relationship(deleteRule: .cascade) var observations: [DeskObservation]
     init(targetMinutes: Int, breakMinutes: Int = 5, subject: Subject = .unknown) {
         id = UUID(); startedAt = .now; activeSeconds = 0
@@ -70,6 +82,17 @@ struct TokenChoiceConstraint {
         if subject != .unknown { return subject.label }
         return observations.last.flatMap { Subject(rawValue: $0.subject) }.flatMap { $0 == .unknown ? nil : $0.label } ?? "集中の記録"
     }
+    var videoURL: URL? { ClipFiles.existing(videoFile) }
+    var thumbnailURL: URL? { ClipFiles.existing(thumbnailFile) }
+    var clipSubject: Subject {
+        let planned = Subject(rawValue: plannedSubject) ?? .unknown
+        if planned != .unknown { return planned }
+        let subjects = observations.compactMap { Subject(rawValue: $0.subject) }.filter { $0 != .unknown && $0 != .other }
+        return subjects.reduce(into: [Subject: Int]()) { $0[$1, default: 0] += 1 }
+            .sorted { $0.value == $1.value ? $0.key.rawValue < $1.key.rawValue : $0.value > $1.value }.first?.key ?? .unknown
+    }
+    var suggestedCaption: String { ClipCaption.session(subject: clipSubject) }
+    var displayCaption: String { clipCaption ?? suggestedCaption }
     var durationLabel: String { activeSeconds < 60 ? "\(Int(activeSeconds))秒" : "\(Int(activeSeconds) / 60)分" }
     var estimatedSeconds: Double {
         ObservationCoverage.total(observations.map { ($0.offset, $0.coveredUntil, Activity(rawValue: $0.activity) ?? .unknown) }, elapsed: activeSeconds)

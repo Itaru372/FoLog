@@ -51,7 +51,7 @@ struct ScheduleEditor: View {
     @State private var errorMessage: String?
     var body: some View {
         NavigationStack { Form {
-            Section { TextField("予定の名前", text: $title); DatePicker("始める時間", selection: $time, displayedComponents: .hourAndMinute); Stepper("集中 \(minutes)分", value: $minutes, in: 5...180, step: 5); Picker("教科・作業", selection: $subject) { ForEach(Subject.allCases, id: \.self) { Text($0.label).tag($0) } } }
+            Section { TextField("予定の名前", text: $title); DatePicker("始める時間", selection: $time, displayedComponents: .hourAndMinute); MinuteSlider(title: "集中する時間", minutes: $minutes); Picker("教科・作業", selection: $subject) { ForEach(Subject.allCases, id: \.self) { Text($0.label).tag($0) } } }
             Section("繰り返す曜日") { HStack(spacing: 4) { ForEach(1...7, id: \.self) { day in Button { if days.contains(day) { days.remove(day) } else { days.insert(day) } } label: { Text(["", "日", "月", "火", "水", "木", "金", "土"][day]).font(.system(size: 16, weight: .semibold)).frame(maxWidth: .infinity).padding(.vertical, 14).background(days.contains(day) ? Palette.peach : Color.gray.opacity(0.08), in: Capsule()) }.buttonStyle(.plain).accessibilityAddTraits(days.contains(day) ? .isSelected : []) } } }
             Section { Text("通知から集中の設定を開きます").font(.footnote).foregroundStyle(Palette.secondary) }
         }.scrollContentBackground(.hidden).navigationTitle(existing == nil ? "予定を作る" : "予定を編集").navigationBarTitleDisplayMode(.inline).toolbar {

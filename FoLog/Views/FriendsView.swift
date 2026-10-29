@@ -55,7 +55,7 @@ struct FriendsView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
                     Text("グループ").font(.title2.bold()); Spacer()
-                    Button { showCreateGroup = true } label: { Label("作る", systemImage: "plus").font(.subheadline.bold()).padding(12).controlSurface() }.disabled(previewing)
+                    Button { showCreateGroup = true } label: { Label("作る", systemImage: "plus").font(.subheadline.bold()).padding(12).controlSurface() }.accessibilityIdentifier("createGroup")
                 }
                 if social.groups.isEmpty { Text("グループはありません").font(.subheadline).foregroundStyle(Palette.secondary) }
                 ForEach(social.groups) { group in
@@ -115,12 +115,15 @@ struct FriendsView: View {
                                 VStack(alignment: .leading) { HStack { reactions(card) }; Text("\(card.reactions)件のリアクション").font(.caption) }
                             }
                         }.padding(.top, 12)
-                    }
+                    }.modifier(DoubleTapLike { guard !previewing else { return false }; return await social.like(card) })
                 }
             }
         }
     }
-    private func reactions(_ card: FriendCard) -> some View {
+    @ViewBuilder private func reactions(_ card: FriendCard) -> some View {
+        Button { Task { _ = await social.like(card, enabled: !social.likedCardIDs.contains(card.id)) } } label: {
+            Image(systemName: social.likedCardIDs.contains(card.id) ? "heart.fill" : "heart").font(.title2).frame(width: 44, height: 44)
+        }.buttonStyle(.plain).accessibilityLabel("いいね").disabled(previewing)
         ForEach(["👏", "🌱", "✨"], id: \.self) { emoji in
             Button { Task { await social.react(card, emoji: emoji) } } label: { Text(emoji).font(.title2).frame(width: 48, height: 44).controlSurface() }
                 .buttonStyle(.plain).accessibilityLabel(emoji == "👏" ? "拍手を送る" : emoji == "🌱" ? "芽のリアクションを送る" : "きらきらを送る").disabled(previewing)

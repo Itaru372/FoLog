@@ -7,7 +7,7 @@ import UserNotifications
         let client = ReminderClientSpy()
         let reminders = FocusReminderService(client: client)
         await reminders.prepare(mode: .frequent)
-        let focus = FocusCoordinator(reminders: reminders)
+        let focus = FocusCoordinator(reminders: reminders, modelIsReady: { true })
         await focus.start(minutes: 25, cameraEnabled: false, reminderMode: .frequent, liveActivityEnabled: false)
         defer { focus.finish() }
         focus.backgrounded()
@@ -41,7 +41,7 @@ import UserNotifications
         let client = ReminderClientSpy()
         let reminders = FocusReminderService(client: client)
         await reminders.prepare(mode: .frequent)
-        let focus = FocusCoordinator(reminders: reminders)
+        let focus = FocusCoordinator(reminders: reminders, modelIsReady: { true })
         await focus.start(minutes: 25, cameraEnabled: false, reminderMode: .frequent, liveActivityEnabled: false)
         defer { focus.finish() }
         focus.pause(); focus.backgrounded()
@@ -99,7 +99,7 @@ import UserNotifications
         let client = ReminderClientSpy()
         let reminders = FocusReminderService(client: client)
         await reminders.prepare(mode: .gentle)
-        let focus = FocusCoordinator(reminders: reminders)
+        let focus = FocusCoordinator(reminders: reminders, modelIsReady: { true })
         await focus.start(minutes: 25, cameraEnabled: false, reminderMode: .gentle, liveActivityEnabled: false)
         focus.backgrounded(); await reminders.waitForPendingWork()
         XCTAssertEqual(client.pending.count, 3)

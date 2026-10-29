@@ -7,26 +7,30 @@ private enum WelcomeFeature: Int, CaseIterable {
         switch self { case .timer: "記録"; case .records: "振り返り"; case .friends: "友だち" }
     }
     var title: String {
-        switch self { case .timer: "時間を記録"; case .records: "記録を振り返る"; case .friends: "友だちと続ける" }
+        switch self { case .timer: "動画を残す"; case .records: "まとめて見る"; case .friends: "共有する" }
     }
     var detail: String {
         switch self {
-        case .timer: "時間と教科を選んでスタート。\nカメラなしでも使えます。"
-        case .records: "取り組んだ時間と、自分の集中の実感を\nあとから見返せます。"
-        case .friends: "取り組み中の友だちが見えます。\n記録の共有は自分で選べます。"
+        case .timer: "時間を選んで、手元を撮影。"
+        case .records: "1回の動画も、1日分も。"
+        case .friends: "好きな動画を、送りたい相手へ。"
         }
     }
     var accessibleDetail: String {
         switch self {
-        case .timer: "時間と教科を選んで記録。\nカメラは任意です。"
-        case .records: "時間と集中の実感を\nあとから見返せます。"
-        case .friends: "友だちの活動がわかります。\n記録の共有は任意です。"
+        case .timer: "時間を選んで撮影。"
+        case .records: "1回の動画も、1日分も。"
+        case .friends: "好きな動画を共有。"
         }
     }
 }
 
 struct WelcomeView: View {
+    var includesSetup = false
     let done: () -> Void
+    @Environment(AIModelInstaller.self) private var installer
+    @State private var setupStep = 0
+    @State private var editingProfile = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.scenePhase) private var scenePhase
@@ -40,6 +44,14 @@ struct WelcomeView: View {
     private var animating: Bool { !reduceMotion && !paused && scenePhase == .active }
 
     var body: some View {
+        Group {
+            if setupStep == 0 { introduction }
+            else { setupPage }
+        }
+        .sheet(isPresented: $editingProfile) { ProfileEditorView().fologSheet() }
+    }
+
+    private var introduction: some View {
         GeometryReader { geometry in
             let minimumWidth: CGFloat = horizontalSizeClass == .regular ? 600 : 700
             ViewThatFits(in: .vertical) {
@@ -61,6 +73,67 @@ struct WelcomeView: View {
         .fontDesign(.rounded)
         .foregroundStyle(Palette.ink)
         .tint(Palette.interactive)
+    }
+
+    private func advanceFromIntroduction() {
+        if includesSetup { setupStep = 1 } else { done() }
+    }
+
+    private var setupPage: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            HStack {
+                Button("戻る", systemImage: "chevron.left") { setupStep -= 1 }
+                Spacer()
+                Text("\(setupStep + 1) / 3").monospacedDigit().foregroundStyle(Palette.secondary)
+            }.frame(minHeight: 44)
+            StepContent {
+                VStack(alignment: .leading, spacing: 20) {
+                    Text(setupStep == 1 ? "AI自動分類" : "プロフィール")
+                        .font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                    if setupStep == 1 {
+                        Text("撮影中の教科や活動を、自動で記録します。")
+                            .foregroundStyle(Palette.secondary)
+                        Card {
+                            Label(installer.installed ? "準備完了" : "AI自動分類", systemImage: installer.installed ? "checkmark.circle.fill" : "sparkles")
+                                .font(.title2.bold())
+                            Text("約" + ByteCountFormatter.string(fromByteCount: installer.choice.bytes, countStyle: .file))
+                                .font(.subheadline).foregroundStyle(Palette.secondary)
+                            if installer.downloading {
+                                ProgressView(value: installer.progress).padding(.top, 12)
+                                Text(installer.status).font(.caption)
+                                Button("中断する") { installer.cancel() }.frame(minHeight: 44)
+                            } else if !installer.installed {
+                                Button(installer.errorMessage == nil ? "ダウンロード" : "もう一度試す") { installer.install() }
+                                    .buttonStyle(PrimaryButton()).padding(.top, 12)
+                                    .accessibilityIdentifier("onboardingDownload")
+                            }
+                            if let error = installer.errorMessage {
+                                Text(error).font(.caption).foregroundStyle(Palette.secondary)
+                            }
+                        }
+                        Text("開始する前にインストールが必要です。")
+                            .font(.footnote).foregroundStyle(Palette.secondary)
+                    } else {
+                        Text("名前と色を選べます。あとから変更できます。")
+                            .foregroundStyle(Palette.secondary)
+                        Button { editingProfile = true } label: {
+                            Label("プロフィールを設定", systemImage: "person.crop.circle")
+                        }.buttonStyle(SecondaryButton()).accessibilityIdentifier("onboardingProfile")
+                    }
+                }
+            }
+            VStack(spacing: 8) {
+                Button(setupStep == 1 ? "次へ" : "はじめる") {
+                    if setupStep == 1 { setupStep = 2 } else { done() }
+                }.buttonStyle(PrimaryButton()).accessibilityIdentifier("onboardingNext")
+                Button("あとで") {
+                    if setupStep == 1 {
+                        setupStep = 2
+                    } else { done() }
+                }.frame(maxWidth: .infinity, minHeight: 44).accessibilityIdentifier("onboardingSkip")
+            }
+        }.padding(24).readableContent().background(Palette.background)
+            .tint(Palette.interactive)
     }
 
     private var compactLayout: some View {
@@ -126,13 +199,13 @@ struct WelcomeView: View {
 
     @ViewBuilder private var startButton: some View {
         if #available(iOS 26, *), !reduceTransparency {
-            Button(action: done) { startLabel }
+            Button(action: advanceFromIntroduction) { startLabel }
                 .buttonStyle(.glassProminent)
                 .buttonBorderShape(.capsule)
                 .tint(Palette.coral)
                 .accessibilityIdentifier("finishOnboarding")
         } else {
-            Button(action: done) { startLabel }
+            Button(action: advanceFromIntroduction) { startLabel }
                 .buttonStyle(PrimaryButton())
                 .accessibilityIdentifier("finishOnboarding")
         }
@@ -140,7 +213,7 @@ struct WelcomeView: View {
 
     private var startLabel: some View {
         HStack(spacing: 8) {
-            Text("はじめる")
+            Text(includesSetup ? "次へ" : "はじめる")
             Image(systemName: "arrow.right").font(.body.bold())
         }
         .font(.title3.bold())
@@ -251,8 +324,8 @@ struct WelcomeView: View {
                 .modifier(WelcomeFloat(active: animating, distance: 7))
             Group {
                 switch feature {
-                case .timer: WelcomeTimerDemo(animating: animating)
-                case .records: WelcomeRecordDemo(animating: animating)
+                case .timer: WelcomeClipDemo(day: false, animating: animating)
+                case .records: WelcomeClipDemo(day: true, animating: animating)
                 case .friends: WelcomeFriendsDemo(animating: animating)
                 }
             }

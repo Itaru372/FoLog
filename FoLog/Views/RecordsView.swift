@@ -8,35 +8,72 @@ struct ReflectionView: View {
     let session: FocusSession
     @State private var rating: Int?
     @State private var saveError: String?
+    @State private var step = 0
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                HStack {
-                    Label("今回のふりかえり", systemImage: "checkmark.circle.fill").font(.subheadline.bold()).foregroundStyle(Palette.interactive)
-                    Spacer()
-                    Text(session.durationLabel).font(.subheadline).foregroundStyle(Palette.secondary)
+        NavigationStack {
+            Group {
+                if step == 2 {
+                    ClipDetailView(sessions: [session])
+                } else {
+                    VStack(alignment: .leading, spacing: 20) {
+                        Text(step == 0 ? "集中を振り返る" : "集中スコア")
+                            .font(.title.bold()).accessibilityAddTraits(.isHeader)
+                        Text("\(step + 1) / 3").font(.caption.bold()).foregroundStyle(Palette.secondary)
+                        StepContent {
+                            VStack(alignment: .leading, spacing: 20) {
+                                if step == 0 {
+                                    Text("\(session.title) · \(session.durationLabel)").font(.headline)
+                                    Text("どれくらい集中できた？").font(.title2.bold())
+                                    RatingPicker(rating: $rating)
+                                } else {
+                                    FocusReportView(session: session, rating: rating, showDetails: false, compact: true)
+                                    NavigationLink("詳しい記録を見る") { SessionDetailView(session: session, showsClip: false) }
+                                        .frame(minHeight: 44)
+                                }
+                            }
+                        }
+                    }.padding(24).readableContent()
                 }
-                Text("今回のログ").font(.system(.largeTitle, design: .rounded, weight: .bold)).tracking(-1)
-                FocusReportView(session: session, rating: rating, showDetails: false)
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("自己評価").font(.title3.bold())
-                    RatingPicker(rating: $rating)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 8) {
+                    if step == 0 {
+                        Button("スコアを見る") { advance(to: 1) }.buttonStyle(PrimaryButton())
+                            .disabled(rating == nil).accessibilityIdentifier("showFocusScore")
+                        Button("評価せずに進む") { advance(to: 1) }.frame(minHeight: 44)
+                    } else if step == 1 {
+                        Button("動画を編集") { advance(to: 2) }.buttonStyle(PrimaryButton())
+                            .accessibilityIdentifier("editReflectionClip")
+                        Button("評価に戻る") { step = 0 }.frame(minHeight: 44)
+                    } else {
+                        Button("完了") { finishReflection(session.selfRating) }.buttonStyle(PrimaryButton())
+                    }
+                }.padding(.horizontal, 24).padding(.vertical, 10).readableContent().background(Palette.background)
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    if step == 2 { Button("スコアに戻る") { step = 1 } }
                 }
-                FocusReportView(session: session, rating: rating, showScore: false)
-                Button("完了") { finishReflection(rating) }.buttonStyle(PrimaryButton())
-                if rating == nil { Button("自己評価はあとで") { finishReflection(nil) }.font(.subheadline).frame(maxWidth: .infinity, minHeight: 44) }
-            }.padding(24).padding(.vertical, 12).readableContent()
+                ToolbarItem(placement: .topBarTrailing) {
+                    if step < 2 { Button("完了") { finishReflection(rating) } }
+                }
+            }
         }.background(Palette.background).fologSheet().onAppear { rating = session.selfRating }
             .sensoryFeedback(.selection, trigger: rating)
             .alert("保存について", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) { Button("OK") {} } message: { Text(saveError ?? "") }
+    }
+    private func advance(to next: Int) {
+        session.selfRating = rating
+        do { try context.save(); step = next }
+        catch { saveError = "評価を保存できませんでした。もう一度お試しください。" }
     }
     private func finishReflection(_ value: Int?) {
         session.selfRating = value
         do { try context.save(); focus.completed = nil; dismiss() }
         catch { saveError = "記録を保存できませんでした。空き容量を確認してください。" }
     }
-
 }
+
 struct RatingPicker: View {
     @Binding var rating: Int?
     private let symbols = ["cloud.rain", "cloud", "cloud.sun", "sun.max", "sparkles"]
@@ -67,6 +104,7 @@ struct RecordsView: View {
     @Query(sort: \FocusSession.startedAt, order: .reverse) private var sessions: [FocusSession]
     @AppStorage("weeklyGoal") private var weeklyGoal = 300
     private var finished: [FocusSession] { sessions.filter { $0.endedAt != nil } }
+    private var clipDays: [Date] { Array(Set(finished.filter { $0.videoURL != nil }.map { Calendar.current.startOfDay(for: $0.startedAt) })).sorted(by: >) }
     private var days: [Date] { (0..<7).compactMap { Calendar.current.date(byAdding: .day, value: $0 - 6, to: Calendar.current.startOfDay(for: .now)) } }
     private func minutes(on date: Date) -> Double { finished.filter { Calendar.current.isDate($0.startedAt, inSameDayAs: date) }.reduce(0) { $0 + $1.activeSeconds } / 60 }
     private var weekMinutes: Double { days.reduce(0) { $0 + minutes(on: $1) } }
@@ -79,12 +117,32 @@ struct RecordsView: View {
                     weeklySummary.listRowInsets(EdgeInsets(top: 12, leading: 20, bottom: 20, trailing: 20))
                         .listRowSeparator(.hidden)
                 }
+                if !clipDays.isEmpty {
+                    Section("動画") {
+                        ForEach(clipDays, id: \.self) { date in
+                            let day = finished.filter { Calendar.current.isDate($0.startedAt, inSameDayAs: date) }
+                            NavigationLink { ClipDetailView(sessions: day, isDay: true) } label: {
+                                HStack(spacing: 16) {
+                                    ClipThumbnail(url: day.first(where: { $0.videoURL != nil })?.thumbnailURL)
+                                        .frame(width: 68, height: 84).clipShape(.rect(cornerRadius: 16))
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        Text(date, format: .dateTime.month().day()).font(.headline)
+                                        Text(clipDuration(day.reduce(0) { $0 + $1.activeSeconds })).font(.title3.bold())
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 Section("これまでのログ") {
                     if finished.isEmpty {
                         EmptyCard(title: "まだログはありません").listRowSeparator(.hidden)
                     } else {
                         ForEach(finished) { session in
-                            NavigationLink(value: session.id) { SessionRow(session: session, showsDisclosure: false) }
+                            NavigationLink {
+                                if session.videoURL != nil || session.clipState != nil { ClipDetailView(sessions: [session]) }
+                                else { SessionDetailView(session: session) }
+                            } label: { SessionRow(session: session, showsDisclosure: false) }
                                 .listRowSeparator(.hidden)
                         }
                     }
@@ -134,11 +192,18 @@ struct SessionDetailView: View {
     @Environment(\.modelContext) private var context
     @Environment(SocialService.self) private var social
     @Bindable var session: FocusSession
+    var showsClip = true
     @State private var selected: DeskObservation?
     @State private var errorMessage: String?
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                if showsClip, session.videoURL != nil {
+                    NavigationLink { ClipDetailView(sessions: [session]) } label: {
+                        ClipThumbnail(url: session.thumbnailURL).frame(height: 220).clipShape(.rect(cornerRadius: 26))
+                            .overlay { Image(systemName: "play.circle.fill").font(.system(size: 52)).foregroundStyle(.white) }
+                    }.buttonStyle(.plain)
+                }
                 FocusReportView(session: session, rating: session.selfRating)
                 Text("机に向かった時間 \(session.durationLabel)").font(.subheadline).foregroundStyle(Palette.secondary)
                 Card { Text("自己評価").font(.headline); RatingPicker(rating: $session.selfRating).padding(.top, 12) }
@@ -204,6 +269,7 @@ struct FocusReportView: View {
     let rating: Int?
     var showScore = true
     var showDetails = true
+    var compact = false
     @ScaledMetric(relativeTo: .largeTitle) private var scoreSize: CGFloat = 80
     private var summary: FocusSummary { session.focusSummary }
     var body: some View {
@@ -237,14 +303,11 @@ struct FocusReportView: View {
             }
             Text("停滞は動きの少なさからの推定です。タップして修正できます。")
                 .font(.caption).foregroundStyle(Palette.secondary).lineSpacing(3)
-            DisclosureGroup("スコアのしくみ") {
-                Text("AIが判定できた時間の集中率70% ＋ 自己評価30%。自己評価は1〜5を0〜100点に換算します。30秒以上・記録の半分以上を判定できたときに表示します。未判定はAIの得点計算から除きます。集中％は休憩・一時停止を除く記録全体が分母です。集中力や理解度を測るものではありません。")
-                    .font(.caption).foregroundStyle(Palette.secondary).lineSpacing(4).padding(.top, 8)
-            }.font(.subheadline)
+
         }
     }
     private var scoreCard: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: compact ? 12 : 20) {
             HStack {
                 Text("集中スコア").font(.headline)
                 Spacer()
@@ -252,7 +315,7 @@ struct FocusReportView: View {
             }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(summary.score(rating: rating).map(String.init) ?? "—")
-                    .font(.system(size: scoreSize, weight: .black, design: .rounded)).tracking(-4).monospacedDigit()
+                    .font(.system(size: compact ? 64 : scoreSize, weight: .black, design: .rounded)).tracking(-4).monospacedDigit()
                     .foregroundStyle(Palette.interactive).contentTransition(.numericText()).minimumScaleFactor(0.5).lineLimit(1)
                     .accessibilityIdentifier("focusScore")
                 Text("/ 100").font(.title3.bold()).foregroundStyle(Palette.secondary)
@@ -265,6 +328,7 @@ struct FocusReportView: View {
                     .font(.system(.largeTitle, design: .rounded, weight: .bold)).monospacedDigit().accessibilityIdentifier("focusPercent")
                 Text("集中（推定）").font(.headline)
             }
+            if !compact {
             Text("記録全体に対する推定 · \(session.durationLabel)のうち\(duration(summary.focused))")
                 .font(.caption).foregroundStyle(Palette.secondary)
             if summary.judged == 0 {
@@ -272,6 +336,7 @@ struct FocusReportView: View {
             } else {
                 Text("判定できた時間の集中率 \(summary.assessedPercent ?? 0)% · 自己評価 \(rating.map { "\($0)/5" } ?? "未入力")")
                     .font(.caption).foregroundStyle(Palette.secondary)
+            }
             }
         }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.surface, in: RoundedRectangle(cornerRadius: 32))
