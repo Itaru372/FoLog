@@ -301,6 +301,6 @@
 - ログ・評価・訂正：[RecordsView.swift](../../FoLog/Views/RecordsView.swift)、保存項目：[FocusModels.swift](../../FoLog/Models/FocusModels.swift)
 - 予定：[SchedulesView.swift](../../FoLog/Views/SchedulesView.swift)、通知：[ScheduleService.swift](../../FoLog/Services/ScheduleService.swift)
 - 友だち：[FriendsView.swift](../../FoLog/Views/FriendsView.swift)、グループ：[GroupViews.swift](../../FoLog/Views/GroupViews.swift)、招待：[InviteViews.swift](../../FoLog/Views/InviteViews.swift)
-- 通信・共有：[SocialService.swift](../../FoLog/Services/SocialService.swift)、権限：[初期DB](../../supabase/migrations/202610070001_social.sql)、[グループDB](../../supabase/migrations/20261011110705_groups_activity_invites.sql)
+- 通信・共有：[SocialService.swift](../../FoLog/Services/SocialService.swift)、権限：[初期DB](../../supabase/migrations/20261007123415_initial_social.sql)、[グループDB](../../supabase/migrations/20261011111716_groups_activity_invites.sql)
 - AI準備：[AIModelView.swift](../../FoLog/Views/AIModelView.swift)、選択ルール：[AIModelPolicy.swift](../../FoLog/Models/AIModelPolicy.swift)
 - 背景資料：[設計](../design.md)、[データの扱い](../privacy.md)、[実装・検証記録](../implementation-2026-10-11.md)、[Web認証](../web-auth.md)

@@ -93,3 +93,20 @@ final result: passed
 - 検証：Debug/Releaseのシミュレータビルド成功。回帰9件＋追加のタブ移動・時間選択保持1件、合計10件が合格。最後の色だけの調整は両構成のビルドと画面で確認。
 - 実装画面：[review.html](docs/design-implementation/2026-10-11/review.html)。実行結果：[verification.json](docs/design-implementation/2026-10-11/verification.json)。友だち画面はメモリ上の架空データ。
 - 未確認：実機カメラ、端末内AIの判定、Apple認証、友だちとの実通信、iOS 18–25上の代替表示。既存のLFMRuntimeヘッダー警告は残る。
+
+## 2026-10-26 · CLIP POP
+
+動画を主役にした採用案03の実装へ更新した。以前のClose Circleの画像・検証結果は履歴であり、現在の画面の証拠として使わない。
+
+- 現在の画面：[review.html](docs/design-implementation/2026-10-26-clip-pop/review.html)
+- 比較と調整：[design-qa.md](docs/design-implementation/2026-10-26-clip-pop/design-qa.md)
+- 実装・BGMの対応範囲・本番反映状況：[README.md](docs/design-implementation/2026-10-26-clip-pop/README.md)
+- 検証：[verification.json](docs/design-implementation/2026-10-26-clip-pop/verification.json)
+
+今回の判定は検証したネイティブUIの範囲でpassed。実機の撮影・AI同時負荷、音楽サービスとの連携は未確認。2026-10-26時点で未適用だったSupabaseの変更は、2026-10-27に[本番へ反映](docs/verification-2026-10-27-backend.md)した。
+
+## 2026-10-26 · Apple Musicのアプリ内再生
+
+[画面・実装・検証](docs/design-implementation/2026-10-26-apple-music/README.md)。曲選択、範囲指定、選んだ曲の表示、許可拒否時の回復を追加した。動画の主導線と青の操作色を維持し、制作上の指示やMP4の実装説明をUIへ表示していない。
+
+曲設定の初期スライダーで起きたクラッシュを修正し、単体7件・新規UI2件および既存の動画関連テストを確認した。画像の曲は架空のUIテスト用データ。実際のApple Music接続・音声配信は、App IDのMusicKit App Service設定と実機での確認を要する。UIの合格とサービスの本番接続を混同しない。

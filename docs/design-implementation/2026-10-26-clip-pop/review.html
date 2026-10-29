@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FoLog · CLIP POP 実装画面</title>
+<style>
+:root{color-scheme:light;--blue:#304bf0;--yellow:#ffe64d}
+*{box-sizing:border-box}body{margin:0;background:#f5f5f7;color:#18181b;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;line-height:1.65}main{max-width:1450px;margin:auto;padding:36px 28px 70px}header{display:flex;align-items:center;gap:18px;margin-bottom:24px}header img{width:72px;height:72px;border-radius:18px}h1{margin:0;font-size:28px;letter-spacing:-.04em}p{margin:4px 0;font-size:14px;color:#555}a{color:var(--blue)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px;align-items:start}figure{margin:0;background:white;padding:14px;border-radius:24px}figure img{display:block;width:100%;height:auto;border-radius:14px}figcaption{font-size:14px;font-weight:650;padding:12px 2px 4px}.note{margin:24px 0;padding:16px 20px;background:#fff8d9;border-radius:16px}.reference{margin-top:42px}.reference img{width:100%;height:auto;border-radius:20px}h2{font-size:20px}details{margin-top:32px}summary{cursor:pointer;font-weight:650}
+</style>
+<main>
+<header><img src="../../../FoLog/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png" alt="FoLogの新しいアイコン"><div><h1>FoLog · CLIP POP</h1><p>2026-10-26 実装画面 · iPhone 18 Pro / iOS 27 Simulator</p></div></header>
+<div class="note"><p>画面は実装したアプリのスクリーンショットです。机の写真と確認用動画は生成素材によるプレビューで、実機の撮影・AI推論の証拠ではありません。</p><p><a href="README.md">実装と検証</a> · <a href="design-qa.md">デザイン確認</a> · <a href="verification.json">テスト結果</a></p></div>
+<div class="grid">
+<figure><a href="home.png"><img src="home.png" alt="今日の動画と時間選択、黄色い撮影ボタン"></a><figcaption>ホーム</figcaption></figure>
+<figure><a href="day-top.jpg"><img src="day-top.jpg" alt="一日の動画と合計時間"></a><figcaption>今日の動画</figcaption></figure>
+<figure><a href="player-controls.png"><img src="player-controls.png" alt="単発動画の教科、メモ、ハート、BGMと共有"></a><figcaption>1回の動画・BGM</figcaption></figure>
+<figure><a href="day-controls.png"><img src="day-controls.png" alt="単発動画へのリンク、日別メモ、BGMと共有"></a><figcaption>1日のまとめ・共有</figcaption></figure>
+</div>
+<details><summary>最大文字サイズと共有画面</summary><div class="grid" style="max-width:730px;margin-top:20px"><figure><a href="largest-text.png"><img src="largest-text.png" alt="最大文字サイズでの撮影操作"></a><figcaption>最大文字サイズ</figcaption></figure><figure><a href="system-share.png"><img src="system-share.png" alt="動画を渡すiOSの共有画面"></a><figcaption>iOS共有画面</figcaption></figure></div></details>
+<details class="reference"><summary>採用した案 03</summary><p>コンセプトの説明文と音声バッジは実装へ持ち込んでいません。</p><a href="../../design-exploration/2026-10-15-timelapse/03-clip-pop.png"><img src="../../design-exploration/2026-10-15-timelapse/03-clip-pop.png" alt="採用案CLIP POPの元のコンセプトボード"></a></details>
+</main>
+</html>
