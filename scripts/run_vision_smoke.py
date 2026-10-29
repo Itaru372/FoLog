@@ -10,5 +10,5 @@ for lib in libs: args.extend(['-Xlinker','-force_load','-Xlinker',str(lib)])
 for framework in ['AppKit','Foundation','Metal','MetalKit','Accelerate']: args.extend(['-framework',framework])
 args.extend(['-o',str(binary)])
 subprocess.run(args,check=True)
-modeldir = root/'FoLog/Resources/Models'
-subprocess.run([str(binary),str(modeldir/'LFM2.5-VL-3B-Q4_K_M.gguf'),str(modeldir/'mmproj-LFM2.5-VL-3B-Q8_0.gguf')],check=True)
+modeldir = pathlib.Path(sys.argv[3])
+subprocess.run([str(binary),str(modeldir/'LFM3-VL-2B-QAD-Q4_0.gguf'),str(modeldir/'mmproj-LFM3-VL-2B-F16.gguf')],check=True)

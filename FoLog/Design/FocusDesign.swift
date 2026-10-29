@@ -2,12 +2,12 @@ import SwiftUI
 
 enum Palette {
     static let ink = Color.primary
-    static let coral = Color(red: 0.91, green: 0.35, blue: 0.24)
+    static let coral = Color(red: 0.17, green: 0.30, blue: 1)
     static let secondary = Color.secondary
     static let interactive = Color("InteractiveAccent")
-    static let accent = Color(red: 0.72, green: 0.25, blue: 0.17)
+    static let accent = Color(red: 0.15, green: 0.27, blue: 0.94)
     static let peach = Color(red: 1, green: 0.84, blue: 0.77)
-    static let yellow = Color(red: 1, green: 0.87, blue: 0.48)
+    static let yellow = Color(red: 1, green: 0.9, blue: 0.30)
     static let butter = Color(red: 1, green: 0.94, blue: 0.76)
     static let sky = Color(red: 0.79, green: 0.89, blue: 0.94)
     static let mint = Color(red: 0.83, green: 0.91, blue: 0.83)
@@ -74,11 +74,14 @@ extension View {
 }
 struct PrimaryButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.system(.title3, design: .rounded, weight: .bold))
             .frame(maxWidth: .infinity).padding(.vertical, 20)
             .foregroundStyle(.white).controlSurface(enabled ? Palette.accent : .gray, prominent: true)
             .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.45)
+            .scaleEffect(!reduceMotion && configuration.isPressed ? 0.97 : 1)
+            .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.65), value: configuration.isPressed)
     }
 }
 struct SecondaryButton: ButtonStyle {
@@ -169,9 +172,14 @@ struct SessionRow: View {
             .background(Palette.surface, in: RoundedRectangle(cornerRadius: 28)).contentShape(RoundedRectangle(cornerRadius: 28))
     }
     private var symbol: some View {
-        Image(systemName: "book.closed").font(.system(size: 24, weight: .medium))
-            .foregroundStyle(.black.opacity(0.8)).frame(width: 52, height: 56)
-            .background(Palette.subject(subject), in: RoundedRectangle(cornerRadius: 18))
+        Group {
+            if session.videoURL != nil { ClipThumbnail(url: session.thumbnailURL).frame(width: 58, height: 72).clipShape(.rect(cornerRadius: 16)) }
+            else {
+                Image(systemName: "book.closed").font(.system(size: 24, weight: .medium))
+                    .foregroundStyle(.black.opacity(0.8)).frame(width: 52, height: 56)
+                    .background(Palette.subject(subject), in: RoundedRectangle(cornerRadius: 18))
+            }
+        }
     }
     private var labels: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -184,4 +192,193 @@ struct SessionRow: View {
 }
 func timeLabel(_ seconds: Double) -> String {
     let total = max(0, Int(seconds)); return String(format: "%02d:%02d", total / 60, total % 60)
+}
+
+// Keep everyday steps on one screen; allow overflow only when the content needs it.
+struct StepContent<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            content.fixedSize(horizontal: false, vertical: true)
+            ScrollView { content }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+}
+
+struct MinuteSlider: View {
+    let title: String
+    @Binding var minutes: Int
+    var bounds: ClosedRange<Int> = 5...180
+    var step = 5
+    var identifier = "minuteSlider"
+
+    var body: some View {
+        GoalTimeControl(title: title, minutes: $minutes, bounds: bounds, step: step,
+                        presets: (bounds.upperBound <= 30 ? [5, 10, 15, 30] : [15, 25, 50]).filter { bounds.contains($0) },
+                        identifier: identifier, sliderIdentifier: identifier, isGoal: false)
+    }
+}
+
+// The middle choice has a broad landing zone. Hysteresis prevents chatter at its edges.
+enum FocusDurationSelection {
+    static func index(position: CGFloat, width: CGFloat, current: Int) -> Int {
+        guard width.isFinite, width > 0, position.isFinite else { return current }
+        let location = position / width
+        let left: CGFloat = 0.23, right: CGFloat = 0.77, margin: CGFloat = 0.035
+        let leftEdge = current == 0 ? left + margin : left - margin
+        let rightEdge = current == 2 ? right - margin : right + margin
+        if location < leftEdge { return 0 }
+        if location > rightEdge { return 2 }
+        return 1
+    }
+}
+
+struct FocusDurationPicker: View {
+    @Binding var minutes: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    private let choices = [15, 25, 50]
+
+    var body: some View {
+        GlassControls {
+            GeometryReader { geometry in
+                let segmentWidth = max(1, (geometry.size.width - 8) / CGFloat(choices.count))
+                ZStack(alignment: .leading) {
+                    if let index = choices.firstIndex(of: minutes) {
+                        selectionSurface(width: segmentWidth)
+                            .offset(x: CGFloat(index) * segmentWidth)
+                            .accessibilityHidden(true)
+                    }
+                    HStack(spacing: 0) {
+                        ForEach(choices, id: \.self) { value in
+                            Button { select(value) } label: {
+                                Text("\(value)分").font(.body.bold()).lineLimit(1).minimumScaleFactor(0.5)
+                                    .frame(width: segmentWidth, height: 50)
+                                    .foregroundStyle(minutes == value ? Color.clear : Palette.secondary)
+                                    .contentShape(Capsule())
+                            }.buttonStyle(.plain)
+                                .accessibilityLabel("\(value)分")
+                                .accessibilityIdentifier("focusDuration\(value)")
+                                .accessibilityAddTraits(minutes == value ? .isSelected : [])
+                        }
+                    }
+                }
+                .padding(4)
+                .modifier(HomeGlassSurface())
+                .contentShape(Capsule())
+                .highPriorityGesture(DragGesture(minimumDistance: 6)
+                    .onChanged { gesture in
+                        guard abs(gesture.translation.width) > abs(gesture.translation.height) else { return }
+                        let index = FocusDurationSelection.index(
+                            position: gesture.location.x - 4,
+                            width: segmentWidth * CGFloat(choices.count),
+                            current: choices.firstIndex(of: minutes) ?? 1)
+                        select(choices[index])
+                    })
+            }.frame(height: 58)
+        }
+        .sensoryFeedback(.impact(weight: .medium, intensity: 0.7), trigger: minutes)
+    }
+    private func selectionSurface(width: CGFloat) -> some View {
+        Text("\(minutes)分").font(.body.bold()).lineLimit(1).minimumScaleFactor(0.5)
+            .frame(width: width, height: 50).foregroundStyle(.black)
+            .background(Palette.yellow.opacity(0.65), in: Capsule())
+    }
+    private func select(_ value: Int) {
+        guard minutes != value else { return }
+        withAnimation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.85)) { minutes = value }
+    }
+}
+
+struct GoalTimeControl: View {
+    let title: String
+    @Binding var minutes: Int
+    let bounds: ClosedRange<Int>
+    let step: Int
+    let presets: [Int]
+    let identifier: String
+    var sliderIdentifier: String? = nil
+    var isGoal = true
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(title).font(.headline)
+                    valueLabel
+                }
+            } else {
+                HStack {
+                    Text(title).font(.headline)
+                    Spacer()
+                    valueLabel
+                }
+            }
+            HStack(spacing: 12) {
+                adjustmentButton("減らす", systemImage: "minus", delta: -step)
+                Slider(value: Binding(get: { Double(minutes) }, set: { minutes = Int($0.rounded()) }),
+                       in: Double(bounds.lowerBound)...Double(bounds.upperBound), step: Double(step)) {
+                    Text(isGoal ? title + "の目標" : title)
+                }.tint(Palette.interactive)
+                    .accessibilityValue(durationLabel(minutes))
+                    .accessibilityIdentifier(sliderIdentifier ?? identifier + "Slider")
+                adjustmentButton("増やす", systemImage: "plus", delta: step)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { presetButtons }
+                VStack(alignment: .leading, spacing: 8) { presetButtons }
+            }
+        }.sensoryFeedback(.selection, trigger: minutes)
+    }
+    private var valueLabel: some View {
+        Text(durationLabel(minutes)).font(.system(.title2, design: .rounded, weight: .black))
+            .monospacedDigit().contentTransition(.numericText())
+            .lineLimit(1).minimumScaleFactor(0.5)
+            .accessibilityIdentifier(identifier + "Value")
+    }
+    private var presetButtons: some View {
+        ForEach(presets, id: \.self) { value in
+            Button { minutes = value } label: {
+                Text(durationLabel(value)).font(.subheadline.bold()).lineLimit(1)
+                    .frame(maxWidth: .infinity, minHeight: 44).padding(.horizontal, 8)
+                    .foregroundStyle(minutes == value ? Color.black : Palette.ink)
+                    .background(minutes == value ? Palette.butter : Palette.background, in: Capsule())
+            }.buttonStyle(.plain).accessibilityLabel((isGoal ? title + "の目標 " : title + " ") + durationLabel(value))
+                .accessibilityAddTraits(minutes == value ? .isSelected : [])
+        }
+    }
+    private func adjustmentButton(_ label: String, systemImage: String, delta: Int) -> some View {
+        Button {
+            // Existing goals are preserved until edited; then land on the next tick.
+            let ticks = Double(minutes - bounds.lowerBound) / Double(step)
+            let next = delta > 0 ? Int(floor(ticks)) + 1 : Int(ceil(ticks)) - 1
+            minutes = min(bounds.upperBound, max(bounds.lowerBound, bounds.lowerBound + next * step))
+        } label: {
+            Image(systemName: systemImage).font(.system(size: 18, weight: .bold)).frame(width: 44, height: 44)
+                .background(Palette.background, in: Circle())
+        }.buttonStyle(.plain).accessibilityLabel((isGoal ? title + "の目標を" : title + "を") + String(step) + "分" + label)
+            .accessibilityIdentifier(identifier + (delta > 0 ? "Increase" : "Decrease"))
+            .disabled(delta > 0 ? minutes >= bounds.upperBound : minutes <= bounds.lowerBound)
+    }
+    private func durationLabel(_ value: Int) -> String {
+        let hours = value / 60, remainder = value % 60
+        if hours == 0 { return "\(remainder)分" }
+        return remainder == 0 ? "\(hours)時間" : "\(hours)時間\(remainder)分"
+    }
+}
+
+// One native glass surface per control, keeping reading content above the material.
+struct HomeGlassSurface: ViewModifier {
+    var prominent = false
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *), !reduceTransparency {
+            content.glassEffect(.regular.tint(prominent ? Palette.yellow.opacity(0.45) : .clear)
+                .interactive(prominent), in: .capsule)
+        } else {
+            content.background(prominent ? Palette.yellow : Palette.surface, in: Capsule())
+        }
+    }
 }

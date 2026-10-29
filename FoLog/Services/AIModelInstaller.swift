@@ -6,23 +6,45 @@ import Observation
     let choice: AIModelChoice
     var installed: Bool
     var progress = 0.0
-    var status = "必要なAIを、このiPhoneに。"
+    var status = "AI自動分類を準備します"
     var errorMessage: String?
     var downloading = false
     private var task: Task<Void, Never>?
+    // UI fixtures do not download weights or claim to exercise inference.
+    nonisolated static var allowsTestSession: Bool {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        return arguments.contains("--ui-test") && !arguments.contains("--ai-install-required")
+        #else
+        return false
+        #endif
+    }
+    var readyForFocus: Bool { installed || Self.allowsTestSession }
     init(choice: AIModelChoice = .current) { self.choice = choice; installed = choice.installed }
     func install() {
-        guard !downloading, !installed else { return }
+        let hasObsoleteCache = AIModelChoice.obsoleteDirectories().contains { FileManager.default.fileExists(atPath: $0.path) }
+        guard !downloading, !installed || hasObsoleteCache else { return }
         downloading = true; errorMessage = nil
         task = Task {
             do {
-                try await ModelDownloader.install(choice) { fraction, label in
-                    Task { @MainActor in guard self.downloading else { return }; self.progress = fraction; self.status = label }
+                if !choice.downloaded {
+                    try await ModelDownloader.install(choice) { fraction, label in
+                        Task { @MainActor in guard self.downloading else { return }; self.progress = fraction; self.status = label }
+                    }
                 }
+                #if !targetEnvironment(simulator)
+                status = "AIを準備しています…"
+                try Task.checkCancellation()
+                try await LFMService(choice: choice).prepare()
+                #endif
+                try Data(choice.revision.utf8).write(to: choice.directory.appending(path: ".installed"), options: .atomic)
+                #if !targetEnvironment(simulator)
+                try? AIModelChoice.removeObsoleteModels()
+                #endif
                 installed = true; progress = 1; status = "準備できたよ。オフラインでも使えます。"
             } catch is CancellationError { status = "ダウンロードを中断しました。もう一度続けられます。" }
             catch let error as URLError where error.code == .cancelled { status = "ダウンロードを中断しました。もう一度続けられます。" }
-            catch { errorMessage = error.localizedDescription; status = "接続を確認して、もう一度試してね。" }
+            catch { installed = false; errorMessage = error.localizedDescription; status = "AIを準備できませんでした。もう一度試してね。" }
             downloading = false; task = nil
         }
     }
@@ -51,26 +73,42 @@ private enum ModelDownloader {
         let repo = try JSONDecoder().decode(Repository.self, from: data)
         guard repo.sha == choice.revision else { throw failure("AIのバージョンを確認できませんでした。") }
         let files = repo.siblings.filter {
-            !$0.rfilename.contains("/") && ($0.rfilename.hasSuffix(".json") || $0.rfilename.hasSuffix(".safetensors") || $0.rfilename.hasSuffix(".jinja") || $0.rfilename == "LICENSE")
+            switch choice.runtime {
+            case .gguf: [choice.modelFile, choice.projectorFile].contains($0.rfilename)
+            case .mlx: !$0.rfilename.contains("/") && ($0.rfilename.hasSuffix(".json") || $0.rfilename.hasSuffix(".safetensors") || $0.rfilename.hasSuffix(".jinja") || $0.rfilename == "LICENSE")
+            }
         }
-        guard files.contains(where: { $0.rfilename.hasSuffix(".safetensors") }), files.contains(where: { $0.rfilename == "config.json" }), files.contains(where: { $0.rfilename == "tokenizer.json" }) else { throw failure("AIのファイルが不足しています。") }
-        let required = files.reduce(Int64(0)) { $0 + ($1.size ?? 0) }
+        switch choice.runtime {
+        case .gguf:
+            guard files.count == 2, files.allSatisfy({ $0.lfs != nil }) else { throw failure("AIのファイルが不足しています。") }
+        case .mlx:
+            guard files.contains(where: { $0.rfilename.hasSuffix(".safetensors") }), files.contains(where: { $0.rfilename == "config.json" }), files.contains(where: { $0.rfilename == "tokenizer.json" }) else { throw failure("AIのファイルが不足しています。") }
+        }
+        let required = files.reduce(Int64(0)) { $0 + ($1.size ?? $1.lfs?.size ?? 0) }
+        var verifiedFiles = Set<String>()
+        for file in files {
+            let output = destination.appending(path: file.rfilename)
+            if fm.fileExists(atPath: output.path), try await verified(output, file: file) {
+                verifiedFiles.insert(file.rfilename)
+            }
+        }
+        let remaining = files.filter { !verifiedFiles.contains($0.rfilename) }.reduce(Int64(0)) { $0 + ($1.size ?? $1.lfs?.size ?? 0) }
         let free = try destination.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage ?? 0
-        guard free > required + 300_000_000 else { throw failure("AIの準備には約\(ByteCountFormatter.string(fromByteCount: required + 300_000_000, countStyle: .file))の空き容量が必要です。") }
+        guard free > remaining + 300_000_000 else { throw failure("AIの準備には約\(ByteCountFormatter.string(fromByteCount: remaining + 300_000_000, countStyle: .file))の空き容量が必要です。") }
         var completed: Int64 = 0
         for file in files {
             try Task.checkCancellation()
             let output = destination.appending(path: file.rfilename)
             let expected = file.size ?? file.lfs?.size ?? 0
-            if fm.fileExists(atPath: output.path), try await verified(output, file: file) {
+            if verifiedFiles.contains(file.rfilename) {
                 completed += expected; continue
             }
-            progress(Double(completed) / Double(max(1, required)), "Hugging Faceから\(choice.size)をダウンロード中…")
+            progress(Double(completed) / Double(max(1, required)), "AI自動分類をダウンロード中…")
             let url = URL(string: "https://huggingface.co/\(choice.repository)/resolve/\(choice.revision)/\(file.rfilename)")!
             var request = URLRequest(url: url); request.timeoutInterval = 600
             let base = completed
             let (temporary, response) = try await ModelFileDownload.fetch(request, resumeFile: destination.appending(path: file.rfilename + ".resume")) { fraction in
-                progress(Double(base + Int64(Double(expected) * fraction)) / Double(max(1, required)), "Hugging Faceから\(choice.size)をダウンロード中…")
+                progress(Double(base + Int64(Double(expected) * fraction)) / Double(max(1, required)), "AI自動分類をダウンロード中…")
             }
             defer { try? fm.removeItem(at: temporary) }
             try validate(response); try Task.checkCancellation()
@@ -81,7 +119,7 @@ private enum ModelDownloader {
             progress(Double(completed) / Double(max(1, required)), "AIのファイルを確認しています…")
         }
         try Task.checkCancellation()
-        try Data(choice.revision.utf8).write(to: destination.appending(path: ".installed"), options: .atomic)
+        try Data(choice.revision.utf8).write(to: destination.appending(path: ".downloaded"), options: .atomic)
     }
     static func verified(_ url: URL, file: Repository.File) async throws -> Bool {
         let length = (try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.int64Value

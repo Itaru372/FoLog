@@ -8,6 +8,15 @@ import SwiftData
         let testing = ProcessInfo.processInfo.arguments.contains("--ui-test")
         let previewing = ProcessInfo.processInfo.arguments.contains("--design-preview")
         if testing { UserDefaults.standard.set(false, forKey: "onboarded") }
+        if testing && ProcessInfo.processInfo.arguments.contains("--reset-controls") {
+            // Seed the persistent domain so controls can be edited during UI tests.
+            // Launch-argument defaults override subsequent AppStorage writes.
+            for (key, value) in ["preferredFocusMinutes": 25, "preferredBreakMinutes": 5,
+                                 "dailyGoal": 60, "weeklyGoal": 300] {
+                UserDefaults.standard.set(value, forKey: key)
+            }
+            UserDefaults.standard.set(true, forKey: "preferredCameraEnabled")
+        }
         if previewing { UserDefaults.standard.set(true, forKey: "onboarded") }
         let container = try ModelContainer(for: FocusSession.self, DeskObservation.self, FocusSchedule.self, ShareJob.self, configurations: ModelConfiguration(isStoredInMemoryOnly: testing || previewing))
         if previewing {

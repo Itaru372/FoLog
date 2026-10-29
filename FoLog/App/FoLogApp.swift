@@ -32,7 +32,7 @@ struct RootView: View {
     var body: some View {
         @Bindable var focus = focus
         TabView(selection: $tab) {
-            Tab("集中", systemImage: "timer", value: 0) {
+            Tab("ホーム", systemImage: "house.fill", value: 0) {
                 NavigationStack { TodayView(selectedTab: $tab, scheduleService: scheduleService) }
             }
             Tab("ログ", systemImage: "square.stack", value: 1) {
@@ -44,7 +44,7 @@ struct RootView: View {
         }
         .tint(Palette.interactive)
         .foregroundStyle(Palette.ink)
-        .fullScreenCover(isPresented: Binding(get: { !onboarded }, set: { if !$0 { onboarded = true } })) { WelcomeView { tab = 0; onboarded = true }.interactiveDismissDisabled() }
+        .fullScreenCover(isPresented: Binding(get: { !onboarded }, set: { if !$0 { onboarded = true } })) { WelcomeView(includesSetup: true) { tab = 0; onboarded = true }.interactiveDismissDisabled() }
         .sheet(isPresented: $focus.showSetup) { SessionSetupView(scheduledMinutes: focus.setupMinutes, scheduledSubject: focus.setupSubject) }
         .fullScreenCover(isPresented: Binding(get: { focus.active != nil }, set: { _ in })) { FocusRoomView() }
         .sheet(item: $focus.completed) { session in ReflectionView(session: session) }
@@ -67,6 +67,9 @@ struct RootView: View {
             #endif
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--design-preview") {
+                let reviewSessions = (try? context.fetch(FetchDescriptor<FocusSession>())) ?? []
+                await ClipPreviewFixture.prepare(reviewSessions)
+                try? context.save()
                 social.friends = [
                     FriendProfile(id: UUID(), display_name: "あお", avatar: 0, focusing: true, activity: .study),
                     FriendProfile(id: UUID(), display_name: "はる", avatar: 3, focusing: true, activity: .reading),

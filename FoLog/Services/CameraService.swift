@@ -8,13 +8,73 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     private let lock = NSLock()
     private var pending: CheckedContinuation<Data?, Never>?
     private var configured = false
+    private var recording: TimelapseWriter?
+    private var recordingSessionID: UUID?
+    private var recordedSegments: [RecordedClip] = []
+    private var recordingError: Error?
+    private var failedRecording = false
+    var recordingFailed: Bool { lock.lock(); defer { lock.unlock() }; return failedRecording }
     static let dimension = 768
+    func beginRecording(id: UUID) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            queue.async {
+                do {
+                    guard self.recording == nil, self.recordingSessionID == nil else { throw ClipError.write }
+                    self.recording = try TimelapseWriter(id: id)
+                    self.recordingSessionID = id
+                    self.recordedSegments = []
+                    self.recordingError = nil
+                    self.lock.lock(); self.failedRecording = false; self.lock.unlock()
+                    continuation.resume()
+                } catch {
+                    ClipDiagnostics.record("camera begin recording failed error=\(ClipDiagnostics.errorCode(error))")
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+    // A video encoder may be interrupted while the app is suspended. Finish the
+    // current segment before suspension and start a fresh writer on resumption.
+    func sealRecordingSegment() async {
+        await withCheckedContinuation { continuation in
+            queue.async {
+                let recording = self.recording; self.recording = nil
+                guard let recording else {
+                    continuation.resume(); return
+                }
+                recording.finish { result in
+                    self.queue.async {
+                        switch result {
+                        case .success(let clip):
+                            if let clip { self.recordedSegments.append(clip) }
+                        case .failure(let error):
+                            self.recordingError = self.recordingError ?? error
+                            self.lock.lock(); self.failedRecording = true; self.lock.unlock()
+                        }
+                        continuation.resume()
+                    }
+                }
+            }
+        }
+    }
+    func finishRecording() async throws -> RecordedClip? {
+        await sealRecordingSegment()
+        let result: ([RecordedClip], Error?) = await withCheckedContinuation { continuation in
+            queue.async {
+                let result = (self.recordedSegments, self.recordingError)
+                self.recordedSegments = []; self.recordingError = nil; self.recordingSessionID = nil
+                continuation.resume(returning: result)
+            }
+        }
+        if let error = result.1 { throw error }
+        return try await ClipSegmentJoiner.join(result.0)
+    }
     func start() async -> Bool {
         #if targetEnvironment(simulator)
         return false
         #else
         let granted = await AVCaptureDevice.requestAccess(for: .video)
-        guard granted else { return false }
+        guard granted else { ClipDiagnostics.record("camera access denied"); return false }
         return await withCheckedContinuation { continuation in
             queue.async {
                 do {
@@ -34,8 +94,22 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
                         if let connection = output.connection(with: .video), connection.isVideoRotationAngleSupported(90) { connection.videoRotationAngle = 90 }
                         self.session.commitConfiguration(); self.configured = true
                     }
-                    self.session.startRunning(); continuation.resume(returning: self.session.isRunning)
-                } catch { continuation.resume(returning: false) }
+                    self.session.startRunning()
+                    if self.session.isRunning, self.recording == nil, self.recordingSessionID != nil {
+                        do { self.recording = try TimelapseWriter(id: UUID()) }
+                        catch {
+                            self.recordingError = self.recordingError ?? error
+                            self.lock.lock(); self.failedRecording = true; self.lock.unlock()
+                            ClipDiagnostics.record("camera new segment failed error=\(ClipDiagnostics.errorCode(error))")
+                        }
+                    }
+                    ClipDiagnostics.record("camera start running=\(self.session.isRunning) writerPresent=\(self.recording != nil)")
+                    if self.session.isRunning { self.recording?.resume() }
+                    continuation.resume(returning: self.session.isRunning)
+                } catch {
+                    ClipDiagnostics.record("camera start failed error=\(ClipDiagnostics.errorCode(error))")
+                    continuation.resume(returning: false)
+                }
             }
         }
         #endif
@@ -43,7 +117,11 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     func stop() {
         lock.lock(); let request = pending; pending = nil; lock.unlock()
         request?.resume(returning: nil)
-        queue.async { if self.session.isRunning { self.session.stopRunning() } }
+        queue.async {
+            ClipDiagnostics.record("camera stopping running=\(self.session.isRunning) writerPresent=\(self.recording != nil)")
+            self.recording?.pause()
+            if self.session.isRunning { self.session.stopRunning() }
+        }
     }
     func frame() async -> Data? {
         await withCheckedContinuation { request in
@@ -56,10 +134,12 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         }
     }
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        guard let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        recording?.append(buffer)
+        if recording?.failure != nil { lock.lock(); failedRecording = true; lock.unlock() }
         lock.lock(); let request = pending; pending = nil; lock.unlock()
         guard let request else { return }
-        guard let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { request.resume(returning: nil); return }
-        // No JPEG, Photos, caches, temporary files, or network requests.
+        // AI input stays in memory; the separate writer owns the user-requested clip.
         autoreleasepool {
             let image = CIImage(cvPixelBuffer: buffer)
             let extent = image.extent

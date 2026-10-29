@@ -1,0 +1,268 @@
+import XCTest
+import AVFoundation
+import CoreImage
+import SwiftData
+import UIKit
+@testable import FoLog
+
+final class ClipTests: XCTestCase {
+    private func pixel() throws -> CVPixelBuffer {
+        var buffer: CVPixelBuffer?
+        let result = CVPixelBufferCreate(nil, 720, 1280, kCVPixelFormatType_32BGRA,
+            [kCVPixelBufferIOSurfacePropertiesKey as String: [:]] as CFDictionary, &buffer)
+        XCTAssertEqual(result, kCVReturnSuccess)
+        let pixel = try XCTUnwrap(buffer)
+        CIContext().render(CIImage(color: .init(red: 0.2, green: 0.3, blue: 0.9)).cropped(to: .init(x: 0, y: 0, width: 720, height: 1280)), to: pixel)
+        return pixel
+    }
+    private func clip(_ id: UUID) async throws -> RecordedClip {
+        let writer = try TimelapseWriter(id: id)
+        let buffer = try pixel()
+        writer.resume(at: 100)
+        for index in 0..<4 {
+            writer.append(buffer, at: 100 + Double(index * 5))
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        let clip: RecordedClip? = try await withCheckedThrowingContinuation { continuation in
+            writer.finish(at: 120) { continuation.resume(with: $0) }
+        }
+        return try XCTUnwrap(clip)
+    }
+    private func remove(_ id: UUID) {
+        try? FileManager.default.removeItem(at: ClipFiles.video(id))
+        try? FileManager.default.removeItem(at: ClipFiles.thumbnail(id))
+    }
+    private func brightnessRange(_ buffer: CVPixelBuffer) -> (Int, Int)? {
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        guard CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA,
+              let base = CVPixelBufferGetBaseAddress(buffer) else { return nil }
+        let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer)
+        let row = CVPixelBufferGetBytesPerRow(buffer)
+        let bytes = base.assumingMemoryBound(to: UInt8.self)
+        var low = 255, high = 0
+        for y in stride(from: 0, to: height, by: max(1, height / 16)) {
+            for x in stride(from: 0, to: width, by: max(1, width / 16)) {
+                let index = y * row + x * 4
+                let value = (Int(bytes[index]) + Int(bytes[index + 1]) + Int(bytes[index + 2])) / 3
+                low = min(low, value); high = max(high, value)
+            }
+        }
+        return (low, high)
+    }
+    func testTimelapseOmitsAudioAndLongPause() async throws {
+        let id = UUID(); defer { remove(id) }
+        let writer = try TimelapseWriter(id: id)
+        let buffer = try pixel()
+        writer.resume(at: 100)
+        writer.append(buffer, at: 100)
+        try await Task.sleep(for: .milliseconds(30))
+        writer.append(buffer, at: 105)
+        writer.pause(at: 110)
+        writer.append(buffer, at: 300) // Must not encode a frame while paused.
+        writer.resume(at: 1000)
+        try await Task.sleep(for: .milliseconds(30))
+        writer.append(buffer, at: 1000)
+        let result: RecordedClip? = try await withCheckedThrowingContinuation { continuation in
+            writer.finish(at: 1005) { continuation.resume(with: $0) }
+        }
+        let output = try XCTUnwrap(result)
+        let url = try XCTUnwrap(ClipFiles.existing(output.video))
+        let asset = AVURLAsset(url: url)
+        let duration = try await asset.load(.duration).seconds
+        let audio = try await asset.loadTracks(withMediaType: .audio)
+        XCTAssertTrue(audio.isEmpty)
+        XCTAssertEqual(duration, 15 / 150, accuracy: 0.04)
+        XCTAssertNotNil(ClipFiles.existing(output.thumbnail))
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        let track = try XCTUnwrap(tracks.first)
+        let reader = try AVAssetReader(asset: asset)
+        let frames = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+        reader.add(frames); XCTAssertTrue(reader.startReading())
+        var count = 0
+        while let sample = frames.copyNextSampleBuffer() {
+            let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+            // H.264 also emits codec/configuration buffers without a presentation time.
+            guard pts.isNumeric else { continue }
+            count += 1
+            XCTAssertLessThanOrEqual(pts.seconds, duration + 0.001)
+        }
+        // Coded buffers are not a one-to-one frame count; require playable, bounded media.
+        XCTAssertGreaterThan(count, 0)
+    }
+    func testEmptyRecordingDoesNotFabricateClip() async throws {
+        let id = UUID(); defer { remove(id) }
+        let writer = try TimelapseWriter(id: id)
+        let result: RecordedClip? = try await withCheckedThrowingContinuation { continuation in
+            writer.finish { continuation.resume(with: $0) }
+        }
+        XCTAssertNil(result)
+        XCTAssertNil(ClipFiles.existing(ClipFiles.video(id).lastPathComponent))
+    }
+
+    func testInterruptedWriterReportsFailureInsteadOfEmptyRecording() async throws {
+        let id = UUID(); defer { remove(id) }
+        let assetWriter = try AVAssetWriter(outputURL: ClipFiles.video(id), fileType: .mp4)
+        let writer = try TimelapseWriter(id: id, assetWriter: assetWriter)
+        assetWriter.cancelWriting()
+        do {
+            let _: RecordedClip? = try await withCheckedThrowingContinuation { continuation in
+                writer.finish { continuation.resume(with: $0) }
+            }
+            XCTFail("An interrupted writer must be reported as a failure")
+        } catch {
+            XCTAssertEqual(assetWriter.status, .cancelled)
+        }
+    }
+
+    func testSegmentJoinPreservesSourcesUntilTheResultIsSaved() async throws {
+        let firstID = UUID(), secondID = UUID()
+        var joinedURL: URL?
+        defer {
+            remove(firstID); remove(secondID)
+            if let joinedURL { try? FileManager.default.removeItem(at: joinedURL) }
+        }
+        let first = try await clip(firstID), second = try await clip(secondID)
+        let result = try await ClipSegmentJoiner.join([first, second])
+        let joined = try XCTUnwrap(result)
+        joinedURL = try XCTUnwrap(ClipFiles.existing(joined.video))
+        XCTAssertNotEqual(joined.video, first.video)
+        XCTAssertNotEqual(joined.video, second.video)
+        XCTAssertNotNil(ClipFiles.existing(first.video))
+        XCTAssertNotNil(ClipFiles.existing(second.video))
+        XCTAssertEqual(joined.thumbnail, first.thumbnail)
+        XCTAssertEqual(Set(joined.discardAfterSave), Set([first.video, second.video, second.thumbnail].compactMap { $0 }))
+        XCTAssertEqual(joined.duration, first.duration + second.duration, accuracy: 0.15)
+        let tracks = try await AVURLAsset(url: try XCTUnwrap(joinedURL)).loadTracks(withMediaType: .video)
+        XCTAssertFalse(tracks.isEmpty)
+
+        let missing = RecordedClip(video: "\(UUID().uuidString).mp4", thumbnail: nil, duration: 1)
+        do {
+            _ = try await ClipSegmentJoiner.join([first, missing])
+            XCTFail("A missing segment must fail without deleting completed segments")
+        } catch ClipError.missing {
+            XCTAssertNotNil(ClipFiles.existing(first.video))
+        }
+    }
+
+    @MainActor private func verifyPhysicalCameraRecording(pauseAndResume: Bool) async throws {
+        #if targetEnvironment(simulator)
+        throw XCTSkip("A physical camera is required")
+        #else
+        let previousIdleTimerSetting = UIApplication.shared.isIdleTimerDisabled
+        UIApplication.shared.isIdleTimerDisabled = true
+        defer { UIApplication.shared.isIdleTimerDisabled = previousIdleTimerSetting }
+        let id = UUID(); defer { remove(id) }
+        let camera = CameraService()
+        try await camera.beginRecording(id: id)
+        let started = await camera.start()
+        XCTAssertTrue(started, "The physical camera could not start")
+        guard started else { _ = try? await camera.finishRecording(); return }
+        try await Task.sleep(for: .seconds(8))
+        if pauseAndResume {
+            camera.stop()
+            try await Task.sleep(for: .seconds(2))
+            let resumed = await camera.start()
+            XCTAssertTrue(resumed, "The physical camera could not resume")
+            try await Task.sleep(for: .seconds(8))
+        }
+        camera.stop()
+        let result = try await camera.finishRecording()
+        let clip = try XCTUnwrap(result, "The physical camera did not produce a clip")
+        let url = try XCTUnwrap(ClipFiles.existing(clip.video))
+        let asset = AVURLAsset(url: url)
+        let duration = try await asset.load(.duration).seconds
+        let videoTracks = try await asset.loadTracks(withMediaType: .video)
+        XCTAssertGreaterThan(duration, 0)
+        XCTAssertFalse(videoTracks.isEmpty)
+        if let track = videoTracks.first {
+            let reader = try AVAssetReader(asset: asset)
+            let frames = AVAssetReaderTrackOutput(track: track, outputSettings: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+            ])
+            reader.add(frames)
+            XCTAssertTrue(reader.startReading())
+            var lastRange: (Int, Int)?
+            while let sample = frames.copyNextSampleBuffer() {
+                if let pixel = CMSampleBufferGetImageBuffer(sample) { lastRange = brightnessRange(pixel) }
+            }
+            XCTAssertNotNil(lastRange, "The recording should contain a decodable video frame")
+            if let lastRange { NSLog("[FoLogCameraTest] decoded brightness range=%d..%d", lastRange.0, lastRange.1) }
+        }
+        #endif
+    }
+    func testPhysicalCameraRecordsWithoutBackground() async throws {
+        try await verifyPhysicalCameraRecording(pauseAndResume: false)
+    }
+    func testPhysicalCameraRecordsAfterPauseAndResume() async throws {
+        try await verifyPhysicalCameraRecording(pauseAndResume: true)
+    }
+    func testDayCompositionAndImportedBGMAreExported() async throws {
+        let first = UUID(), second = UUID()
+        defer { remove(first); remove(second) }
+        let a = try await clip(first), b = try await clip(second)
+        let videos = try [XCTUnwrap(ClipFiles.existing(a.video)), XCTUnwrap(ClipFiles.existing(b.video))]
+        let silent = try await ClipExporter.export(videos: videos)
+        defer { try? FileManager.default.removeItem(at: silent) }
+        let silentAsset = AVURLAsset(url: silent)
+        let silentAudio = try await silentAsset.loadTracks(withMediaType: .audio)
+        XCTAssertTrue(silentAudio.isEmpty)
+        let duration = try await silentAsset.load(.duration).seconds
+        XCTAssertEqual(duration, a.duration + b.duration, accuracy: 0.07)
+        // A local PCM fixture: no network or subscription service is involved.
+        let wav = URL.temporaryDirectory.appending(path: "\(UUID()).wav")
+        let sampleCount = 8_000
+        var bytes = Data()
+        func ascii(_ text: String) { bytes.append(contentsOf: text.utf8) }
+        func u32(_ x: UInt32) { var v = x.littleEndian; withUnsafeBytes(of: &v) { bytes.append(contentsOf: $0) } }
+        func u16(_ x: UInt16) { var v = x.littleEndian; withUnsafeBytes(of: &v) { bytes.append(contentsOf: $0) } }
+        ascii("RIFF"); u32(UInt32(36 + sampleCount * 2)); ascii("WAVEfmt "); u32(16)
+        u16(1); u16(1); u32(8_000); u32(16_000); u16(2); u16(16)
+        ascii("data"); u32(UInt32(sampleCount * 2))
+        for sample in 0..<sampleCount { u16(UInt16(bitPattern: Int16(sin(Double(sample) * 2 * .pi * 220 / 8_000) * 5_000))) }
+        try bytes.write(to: wav)
+        defer { try? FileManager.default.removeItem(at: wav) }
+        let imported = try await ClipExporter.importAudio(wav)
+        let audioURL = try XCTUnwrap(ClipFiles.existing(imported))
+        defer { try? FileManager.default.removeItem(at: audioURL) }
+        let mixed = try await ClipExporter.export(videos: videos, music: audioURL)
+        defer { try? FileManager.default.removeItem(at: mixed) }
+        let mixedAsset = AVURLAsset(url: mixed)
+        let mixedAudio = try await mixedAsset.loadTracks(withMediaType: .audio)
+        XCTAssertEqual(mixedAudio.count, 1)
+        let mixedDuration = try await mixedAsset.load(.duration).seconds
+        XCTAssertEqual(mixedDuration, duration, accuracy: 0.07)
+        do {
+            _ = try await ClipExporter.export(videos: videos, music: videos[0])
+            XCTFail("A video-only asset must not be accepted as BGM")
+        } catch ClipError.noAudio {
+            // A failed music edit must leave the original recording playable.
+            let sourceDuration = try await AVURLAsset(url: videos[0]).load(.duration).seconds
+            XCTAssertEqual(sourceDuration, a.duration, accuracy: 0.04)
+        }
+    }
+    @MainActor func testCaptionCorrectionsAndLikesPersistWithoutSharing() throws {
+        let store = try ModelContainer(for: FocusSession.self, DeskObservation.self,
+            configurations: .init(isStoredInMemoryOnly: true))
+        let context = store.mainContext
+        let session = FocusSession(targetMinutes: 25)
+        session.observations = [DeskObservation(offset: 0, result: .init(activity: .study, subject: .math))]
+        context.insert(session)
+        XCTAssertEqual(session.displayCaption, "数学タイム ✏️")
+        session.plannedSubject = Subject.english.rawValue
+        XCTAssertEqual(session.displayCaption, "英語タイム 📖")
+        session.clipCaption = "英語の続き 📖"; session.clipLiked = true
+        session.dayCaption = "今日の2本 📚"; session.dayMusicFile = "music-fixture.wav"
+        try context.save()
+        let fetched = try XCTUnwrap(context.fetch(FetchDescriptor<FocusSession>()).first)
+        XCTAssertEqual(fetched.clipCaption, "英語の続き 📖")
+        XCTAssertEqual(fetched.clipLiked, true)
+        XCTAssertEqual(fetched.dayCaption, "今日の2本 📚")
+        XCTAssertEqual(fetched.dayMusicFile, "music-fixture.wav")
+        XCTAssertFalse(fetched.shared)
+        XCTAssertNil(fetched.videoFile)
+        XCTAssertEqual(ClipCaption.day(subjects: [.math, .math, .unknown, .english]), "今日は数学と英語 📚")
+        XCTAssertNil(ClipFiles.url("../private.mp4"))
+        XCTAssertEqual(clipDuration(4500), "1時間15分")
+    }
+}

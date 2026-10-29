@@ -198,6 +198,10 @@ enum SocialError: LocalizedError {
             let cardData = try await request("/rest/v1/rpc/friend_cards", method: "POST", object: [:])
             guard userID == account else { return }
             cards = try decoder.decode([FriendCard].self, from: cardData)
+            struct OwnReaction: Decodable { let card_id: UUID }
+            let likeData = try await request("/rest/v1/reactions?select=card_id&user_id=eq.\(account.uuidString)&emoji=eq.%E2%9D%A4%EF%B8%8F")
+            guard userID == account else { return }
+            likedCardIDs = Set(try decoder.decode([OwnReaction].self, from: likeData).map(\.card_id))
             let groupData = try await request("/rest/v1/rpc/group_list", method: "POST", object: [:])
             guard userID == account else { return }
             groups = try decoder.decode([FriendGroup].self, from: groupData)
@@ -312,6 +316,21 @@ enum SocialError: LocalizedError {
         do { _ = try await request("/rest/v1/reactions", method: "POST", object: ["card_id": card.id.uuidString, "user_id": userID.uuidString, "emoji": emoji]); await refresh() }
         catch { errorMessage = error.localizedDescription }
     }
+    var likedCardIDs = Set<UUID>()
+    private var likingCardIDs = Set<UUID>()
+    func like(_ card: FriendCard, enabled: Bool = true) async -> Bool {
+        guard let account = userID, account != card.user_id, !likingCardIDs.contains(card.id) else { return false }
+        if enabled, likedCardIDs.contains(card.id) { return true }
+        likingCardIDs.insert(card.id)
+        defer { likingCardIDs.remove(card.id) }
+        do {
+            _ = try await request("/rest/v1/rpc/set_card_like", method: "POST", object: ["target_card": card.id.uuidString, "enabled": enabled])
+            guard userID == account else { return false }
+            if enabled { likedCardIDs.insert(card.id) } else { likedCardIDs.remove(card.id) }
+            await refresh()
+            return true
+        } catch { errorMessage = "いいねを送れませんでした。もう一度試してね。"; return false }
+    }
     func block(_ friend: FriendProfile) async {
         do { _ = try await request("/rest/v1/rpc/block_friend", method: "POST", object: ["target_id": friend.id.uuidString]); await refresh() }
         catch { errorMessage = error.localizedDescription }
@@ -324,7 +343,7 @@ enum SocialError: LocalizedError {
     func signOut(context: ModelContext) async {
         await presence(focusing: false)
         _ = try? await request("/auth/v1/logout?scope=local", method: "POST", object: [:])
-        SecureStore.delete(); session = nil; userID = nil; friends = []; cards = []; groups = []; inviteCode = nil; incomingInvite = nil; sharePresence = false
+        SecureStore.delete(); session = nil; userID = nil; friends = []; cards = []; groups = []; likedCardIDs = []; inviteCode = nil; incomingInvite = nil; sharePresence = false
         (try? context.fetch(FetchDescriptor<ShareJob>()))?.forEach { context.delete($0) }; try? context.save()
     }
     func deleteAccount(context: ModelContext) async -> Bool {

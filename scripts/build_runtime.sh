@@ -2,7 +2,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SOURCE="${LFM_LLAMA_SOURCE:?Set LFM_LLAMA_SOURCE to a checkout of llama.cpp}"
-EXPECTED_REVISION="b9acf138a1e28ce1fc23b5a4fc4b12444b50f7ea"
+EXPECTED_REVISION="8642541b255bfb5dc39cd351a178be09013a55d6"
 if [ "$(git -C "$SOURCE" rev-parse HEAD)" != "$EXPECTED_REVISION" ]; then
   echo "Use the verified llama.cpp revision: $EXPECTED_REVISION" >&2
   exit 1

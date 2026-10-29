@@ -74,9 +74,9 @@ static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv
     _cancelled = false;
     _deadline = std::chrono::steady_clock::now() + std::chrono::seconds(45);
     llama_memory_clear(llama_get_memory(_context), true);
-    std::string prompt = "<|im_start|>system\nYou classify ONLY visibly supported desk activity. Do not infer mental focus. Return one JSON object with activity and subject. activity is study, work, reading, away, other, or unknown. subject is math, english, japanese, science, social, programming, creative, other, or unknown. A desk without a visible person does not prove away. Unreadable material means unknown subject.\n<|im_end|>\n<|im_start|>user\n";
+    std::string prompt = "<|im_start|>system\nInspect only visible desk activity. Do not infer concentration or understanding. Return JSON with activity, subject, and cue. Activity: study, work, reading, away, other, unknown. Subject: math, english, japanese, science, social, programming, creative, other, unknown. Cue: engaged, distracted, absent, unclear. Engaged means visible hands working or a person reading. Distracted requires clear unrelated activity; a phone may be a study tool. Absent requires a clearly empty workstation. Books alone do not prove engagement. When uncertain choose unknown and unclear.<|im_end|>\n<|im_start|>user\n";
     prompt += mtmd_default_marker();
-    prompt += "\nClassify the visible desk image. JSON only.\n<|im_end|>\n<|im_start|>assistant\n";
+    prompt += "\nClassify this image. JSON only.<|im_end|>\n<|im_start|>assistant\n<think>\n</think>\n";
     auto bitmap = mtmd_bitmap_init((uint32_t)width, (uint32_t)height, (const unsigned char *)rgb.bytes);
     auto chunks = mtmd_input_chunks_init();
     mtmd_input_text input = {prompt.c_str(), prompt.size(), true, true};
@@ -89,7 +89,12 @@ static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv
     std::string result;
     auto vocab = llama_model_get_vocab(_model);
     auto sampler = llama_sampler_chain_init(llama_sampler_chain_default_params());
-    const char *grammar = "root ::= \"{\" ws \"\\\"activity\\\"\" ws \":\" ws activity ws \",\" ws \"\\\"subject\\\"\" ws \":\" ws subject ws \"}\"\nactivity ::= \"\\\"study\\\"\" | \"\\\"work\\\"\" | \"\\\"reading\\\"\" | \"\\\"away\\\"\" | \"\\\"other\\\"\" | \"\\\"unknown\\\"\"\nsubject ::= \"\\\"math\\\"\" | \"\\\"english\\\"\" | \"\\\"japanese\\\"\" | \"\\\"science\\\"\" | \"\\\"social\\\"\" | \"\\\"programming\\\"\" | \"\\\"creative\\\"\" | \"\\\"other\\\"\" | \"\\\"unknown\\\"\"\nws ::= [ \\t\\n\\r]*\n";
+    const char *grammar = R"GBNF(root ::= "{" ws "\"activity\"" ws ":" ws activity ws "," ws "\"subject\"" ws ":" ws subject ws "," ws "\"cue\"" ws ":" ws cue ws "}"
+activity ::= "\"study\"" | "\"work\"" | "\"reading\"" | "\"away\"" | "\"other\"" | "\"unknown\""
+subject ::= "\"math\"" | "\"english\"" | "\"japanese\"" | "\"science\"" | "\"social\"" | "\"programming\"" | "\"creative\"" | "\"other\"" | "\"unknown\""
+cue ::= "\"engaged\"" | "\"distracted\"" | "\"absent\"" | "\"unclear\""
+ws ::= [ \t\n\r]*
+)GBNF";
     llama_sampler_chain_add(sampler, llama_sampler_init_grammar(vocab, grammar, "root"));
     llama_sampler_chain_add(sampler, llama_sampler_init_greedy());
     for (int i = 0; status == 0 && i < 96 && !_cancelled && std::chrono::steady_clock::now() < _deadline; ++i) {
