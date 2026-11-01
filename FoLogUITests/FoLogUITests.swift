@@ -393,27 +393,54 @@ final class FoLogUITests: XCTestCase {
         capture("shared-time-controls", app)
     }
 
-    func testDurationDragCanLandComfortablyOn25FromEitherSide() {
+    func testNativeDurationPickerSelectsAndKeepsSelection() {
+        checkNativeDurationPicker(large: false)
+    }
+    func testNativeDurationPickerWithLargestText() {
+        checkNativeDurationPicker(large: true)
+    }
+    private func checkNativeDurationPicker(large: Bool) {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]
+        if large { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
+        app.launch()
+        let picker = app
+        XCTAssertTrue(app.buttons["focusDuration25"].waitForExistence(timeout: 15))
+        for minutes in [15, 50, 25] {
+            let choice = picker.buttons["\(minutes)分"]
+            XCTAssertTrue(choice.isHittable); choice.tap()
+            XCTAssertTrue(choice.isSelected)
+            XCTAssertTrue(app.buttons["startFocus"].label.contains("\(minutes)分"))
+        }
+        app.tabBars.buttons["ログ"].tap()
+        app.tabBars.buttons["ホーム"].tap()
+        XCTAssertTrue(picker.buttons["25分"].isSelected)
+        capture(large ? "native-duration-largest-text" : "native-duration", app)
+    }
+
+    func testDurationDragSnapsOnlyOnRelease() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]
         app.launch()
         let middle = app.buttons["focusDuration25"]
         XCTAssertTrue(middle.waitForExistence(timeout: 15))
-        for origin in ["focusDuration15", "focusDuration50"] {
-            for landing in [0.1, 0.5, 0.9] {
-                app.buttons[origin].tap()
-                let from = app.buttons[origin].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                let to = middle.coordinate(withNormalizedOffset: CGVector(dx: landing, dy: 0.5))
-                from.press(forDuration: 0.1, thenDragTo: to)
-                XCTAssertTrue(middle.isSelected)
-            }
-        }
-        let center = middle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        center.press(forDuration: 0.1, thenDragTo: center.withOffset(CGVector(dx: 30, dy: 8)))
+        let start = middle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 25, dy: 0)))
         XCTAssertTrue(middle.isSelected)
-        app.buttons["focusDuration50"].tap()
+        let end = app.buttons["focusDuration50"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: end)
         XCTAssertTrue(app.buttons["focusDuration50"].isSelected)
-        capture("duration-wide-middle", app)
+        XCTAssertTrue(app.buttons["startFocus"].label.contains("50分"))
+        // Exercise both directions into the middle, including repeated releases.
+        for source in [50, 15, 50, 15] {
+            let sourceButton = app.buttons["focusDuration\(source)"]
+            sourceButton.tap()
+            let sourceCenter = sourceButton.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            sourceCenter.press(forDuration: 0.1, thenDragTo: start)
+            XCTAssertTrue(middle.isSelected)
+            XCTAssertTrue(app.buttons["startFocus"].label.contains("25分"))
+        }
+        capture("continuous-duration-released", app)
     }
 
     func testDurationSelectionSnapsAndGoalButtonsUsePracticalSteps() {

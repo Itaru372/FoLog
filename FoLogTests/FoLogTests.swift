@@ -4,21 +4,14 @@ import CoreImage
 @testable import FoLog
 
 final class FoLogTests: XCTestCase {
-    func testDurationDragHasWideMiddleAndStableBoundaries() {
-        for width: CGFloat in [240, 350, 600] {
-            for current in 0...2 {
-                for fraction: CGFloat in [0.3, 0.4, 0.5, 0.6, 0.7] {
-                    XCTAssertEqual(FocusDurationSelection.index(position: width * fraction, width: width, current: current), 1)
-                }
-                XCTAssertEqual(FocusDurationSelection.index(position: -20, width: width, current: current), 0)
-                XCTAssertEqual(FocusDurationSelection.index(position: width + 20, width: width, current: current), 2)
-            }
-            // Small reversals near a boundary keep whichever choice was already selected.
-            XCTAssertEqual(FocusDurationSelection.index(position: width * 0.23, width: width, current: 0), 0)
-            XCTAssertEqual(FocusDurationSelection.index(position: width * 0.23, width: width, current: 1), 1)
-            XCTAssertEqual(FocusDurationSelection.index(position: width * 0.77, width: width, current: 2), 2)
-            XCTAssertEqual(FocusDurationSelection.index(position: width * 0.77, width: width, current: 1), 1)
-        }
+    func testDurationGlassMovesBetweenStopsAndClampsAtEnds() {
+        let width: CGFloat = 100
+        XCTAssertEqual(DurationDragPosition.offset(start: 1, translation: 25, segmentWidth: width), 125)
+        XCTAssertEqual(DurationDragPosition.offset(start: 1, translation: -25, segmentWidth: width), 75)
+        XCTAssertEqual(DurationDragPosition.index(offset: 125, segmentWidth: width), 1)
+        XCTAssertEqual(DurationDragPosition.index(offset: 175, segmentWidth: width), 2)
+        XCTAssertEqual(DurationDragPosition.offset(start: 0, translation: -50, segmentWidth: width), 0)
+        XCTAssertEqual(DurationDragPosition.offset(start: 2, translation: 50, segmentWidth: width), 200)
     }
 
     @MainActor func testMissingAIBlocksSessionBeforeCreatingRecord() async throws {

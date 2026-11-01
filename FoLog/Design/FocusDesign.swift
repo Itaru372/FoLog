@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum Palette {
     static let ink = Color.primary
@@ -220,17 +221,12 @@ struct MinuteSlider: View {
     }
 }
 
-// The middle choice has a broad landing zone. Hysteresis prevents chatter at its edges.
-enum FocusDurationSelection {
-    static func index(position: CGFloat, width: CGFloat, current: Int) -> Int {
-        guard width.isFinite, width > 0, position.isFinite else { return current }
-        let location = position / width
-        let left: CGFloat = 0.23, right: CGFloat = 0.77, margin: CGFloat = 0.035
-        let leftEdge = current == 0 ? left + margin : left - margin
-        let rightEdge = current == 2 ? right - margin : right + margin
-        if location < leftEdge { return 0 }
-        if location > rightEdge { return 2 }
-        return 1
+enum DurationDragPosition {
+    static func offset(start: Int, translation: CGFloat, segmentWidth: CGFloat) -> CGFloat {
+        min(segmentWidth * 2, max(0, CGFloat(start) * segmentWidth + translation))
+    }
+    static func index(offset: CGFloat, segmentWidth: CGFloat) -> Int {
+        min(2, max(0, Int((offset / max(1, segmentWidth)).rounded())))
     }
 }
 
@@ -238,56 +234,73 @@ struct FocusDurationPicker: View {
     @Binding var minutes: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @GestureState private var dragOffset: CGFloat? = nil
     private let choices = [15, 25, 50]
 
     var body: some View {
-        GlassControls {
-            GeometryReader { geometry in
-                let segmentWidth = max(1, (geometry.size.width - 8) / CGFloat(choices.count))
-                ZStack(alignment: .leading) {
-                    if let index = choices.firstIndex(of: minutes) {
-                        selectionSurface(width: segmentWidth)
-                            .offset(x: CGFloat(index) * segmentWidth)
-                            .accessibilityHidden(true)
-                    }
-                    HStack(spacing: 0) {
-                        ForEach(choices, id: \.self) { value in
-                            Button { select(value) } label: {
-                                Text("\(value)分").font(.body.bold()).lineLimit(1).minimumScaleFactor(0.5)
-                                    .frame(width: segmentWidth, height: 50)
-                                    .foregroundStyle(minutes == value ? Color.clear : Palette.secondary)
-                                    .contentShape(Capsule())
-                            }.buttonStyle(.plain)
-                                .accessibilityLabel("\(value)分")
-                                .accessibilityIdentifier("focusDuration\(value)")
-                                .accessibilityAddTraits(minutes == value ? .isSelected : [])
-                        }
+        GeometryReader { geometry in
+            let width = max(1, (geometry.size.width - 8) / 3)
+            let selected = choices.firstIndex(of: minutes) ?? 1
+            // Keep an absolute position until GestureState resets. Committing minutes
+            // must not apply the final translation again from the newly selected stop.
+            let offset = dragOffset ?? CGFloat(selected) * width
+            let preview = DurationDragPosition.index(offset: offset, segmentWidth: width)
+            ZStack(alignment: .leading) {
+                selection(width: width)
+                    .offset(x: offset).accessibilityHidden(true)
+                HStack(spacing: 0) {
+                    ForEach(choices, id: \.self) { value in
+                        Button {
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85)) { minutes = value }
+                        } label: {
+                            durationLabel(value, width: width)
+                                .foregroundStyle(Palette.secondary)
+                                .contentShape(Capsule())
+                        }.buttonStyle(.plain)
+                            .accessibilityLabel("\(value)分").accessibilityIdentifier("focusDuration\(value)")
+                            .accessibilityAddTraits(minutes == value ? .isSelected : [])
                     }
                 }
-                .padding(4)
-                .modifier(HomeGlassSurface())
+                // Labels stay in their own segments, like a tab bar. The moving lens
+                // only changes the portion highlighted underneath, never the text itself.
+                HStack(spacing: 0) {
+                    ForEach(choices, id: \.self) { value in
+                        durationLabel(value, width: width).foregroundStyle(.black)
+                    }
+                }
+                .mask(alignment: .leading) {
+                    Capsule().frame(width: width, height: 50).offset(x: offset)
+                }
+                .allowsHitTesting(false).accessibilityHidden(true)
+            }.padding(4).modifier(HomeGlassSurface())
                 .contentShape(Capsule())
-                .highPriorityGesture(DragGesture(minimumDistance: 6)
-                    .onChanged { gesture in
+                .highPriorityGesture(DragGesture(minimumDistance: 8)
+                    .updating($dragOffset) { gesture, state, transaction in
                         guard abs(gesture.translation.width) > abs(gesture.translation.height) else { return }
-                        let index = FocusDurationSelection.index(
-                            position: gesture.location.x - 4,
-                            width: segmentWidth * CGFloat(choices.count),
-                            current: choices.firstIndex(of: minutes) ?? 1)
-                        select(choices[index])
+                        transaction.animation = nil
+                        state = DurationDragPosition.offset(start: selected,
+                            translation: gesture.translation.width, segmentWidth: width)
+                    }
+                    .onEnded { gesture in
+                        guard abs(gesture.translation.width) > abs(gesture.translation.height) else { return }
+                        let finalOffset = DurationDragPosition.offset(start: selected,
+                            translation: gesture.translation.width, segmentWidth: width)
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85)) {
+                            minutes = choices[DurationDragPosition.index(offset: finalOffset, segmentWidth: width)]
+                        }
                     })
-            }.frame(height: 58)
-        }
-        .sensoryFeedback(.impact(weight: .medium, intensity: 0.7), trigger: minutes)
+                .animation(dragOffset == nil && !reduceMotion ? .spring(response: 0.28, dampingFraction: 0.85) : nil, value: offset)
+                .sensoryFeedback(.selection, trigger: preview)
+        }.frame(height: 58)
     }
-    private func selectionSurface(width: CGFloat) -> some View {
-        Text("\(minutes)分").font(.body.bold()).lineLimit(1).minimumScaleFactor(0.5)
-            .frame(width: width, height: 50).foregroundStyle(.black)
-            .background(Palette.yellow.opacity(0.65), in: Capsule())
+    private func durationLabel(_ value: Int, width: CGFloat) -> some View {
+        Text("\(value)分").font(.system(.body, design: .rounded, weight: .bold))
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge).lineLimit(1).minimumScaleFactor(0.7)
+            .frame(width: width, height: 50)
     }
-    private func select(_ value: Int) {
-        guard minutes != value else { return }
-        withAnimation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.85)) { minutes = value }
+    private func selection(width: CGFloat) -> some View {
+        Capsule().fill(Palette.yellow.opacity(reduceTransparency ? 1 : 0.65))
+            .frame(width: width, height: 50)
     }
 }
 
@@ -375,7 +388,8 @@ struct HomeGlassSurface: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     func body(content: Content) -> some View {
         if #available(iOS 26, *), !reduceTransparency {
-            content.glassEffect(.regular.tint(prominent ? Palette.yellow.opacity(0.45) : .clear)
+            content.background(prominent ? Palette.yellow : Palette.surface, in: Capsule())
+                .glassEffect(.regular.tint(prominent ? Palette.yellow : .clear)
                 .interactive(prominent), in: .capsule)
         } else {
             content.background(prominent ? Palette.yellow : Palette.surface, in: Capsule())
