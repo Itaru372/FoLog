@@ -90,3 +90,4 @@
 - `testRecordingSettingsPersistAndHomeStartsDirectly`：設定を保持し直接開始する既存フロー。合格。
 - 結果：`/private/tmp/folog-glass-shared-controls.xcresult`、3件合格・失敗なし。
 - 実画面の画像：`screenshots/home-glass-controls.png`、`screenshots/shared-time-controls.png`。ガラス越しの背景、ラベルの読みやすさ、設定バーの配置を目視確認。
+- 実機向けビルドとi-iPhone17への更新インストール成功（スクリプト終了コード0）。起動要求は端末ロックにより拒否された（CoreDeviceError 10002、Locked）。ログ：`/private/tmp/folog-glass-shared-device.log`。今回の版の実機起動・操作感は未確認。
