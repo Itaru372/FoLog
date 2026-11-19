@@ -4,6 +4,92 @@ import VisionKit
 import AuthenticationServices
 import AVFoundation
 
+// Keep presentation at the center; suppress the system's full-screen slide.
+@MainActor func setSocialDialog(_ binding: Binding<Bool>, _ value: Bool) {
+    var transaction = Transaction(animation: nil)
+    transaction.disablesAnimations = true
+    withTransaction(transaction) { binding.wrappedValue = value }
+}
+
+struct SocialDialogFrame<Content: View>: View {
+    let title: String
+    var back: (() -> Void)? = nil
+    @ViewBuilder let content: Content
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var visible = false
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(visible ? 0.22 : 0).ignoresSafeArea()
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 8) {
+                    if let back {
+                        Button(action: back) { Image(systemName: "chevron.left").font(.body.bold()).frame(width: 44, height: 44).contentShape(.rect) }
+                            .accessibilityLabel("戻る")
+                    }
+                    Text(title).font(.title2.bold()).frame(maxWidth: .infinity, alignment: .leading)
+                    Button {
+                        var transaction = Transaction(animation: nil)
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) { dismiss() }
+                    } label: { Image(systemName: "xmark").font(.body.bold()).frame(width: 44, height: 44).contentShape(.rect) }
+                        .accessibilityLabel("閉じる")
+                }
+                content
+            }
+            .buttonStyle(.plain)
+            .padding(22)
+            .frame(maxWidth: 390)
+            .glass(in: RoundedRectangle(cornerRadius: Radius.xl))
+            .padding(20)
+            .opacity(visible ? 1 : 0)
+            .scaleEffect(visible || reduceMotion ? 1 : 0.94)
+        }
+        .foregroundStyle(Palette.ink).tint(Palette.interactive)
+        .presentationBackground(.clear)
+        .interactiveDismissDisabled()
+        .onAppear { withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.8)) { visible = true } }
+    }
+}
+
+struct SocialDialogRow: View {
+    let title: String
+    let symbol: String
+    var value: String? = nil
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).frame(width: 24).foregroundStyle(Palette.interactive)
+            Text(title).font(.body.weight(.semibold))
+            Spacer(minLength: 4)
+            if let value { Text(value).foregroundStyle(Palette.secondary) }
+            Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Palette.secondary)
+        }.padding(16).frame(minHeight: 54).background(Palette.surface.opacity(0.7), in: .rect(cornerRadius: Radius.md))
+            .contentShape(.rect(cornerRadius: Radius.md))
+    }
+}
+
+// A solid action stays legible inside the single glass dialog surface.
+typealias SocialDialogAction = SolidButton
+
+struct SocialPageControls: View {
+    @Binding var page: Int
+    let count: Int
+    var body: some View {
+        if count > 1 {
+            HStack {
+                Button { page = max(0, page - 1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+                    .buttonStyle(TactileSelection()).disabled(page == 0).accessibilityLabel("前のページ")
+                Spacer()
+                Text("\(min(page + 1, count)) / \(count)").font(.caption.monospacedDigit()).foregroundStyle(Palette.secondary)
+                Spacer()
+                Button { page = min(count - 1, page + 1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
+                    .buttonStyle(TactileSelection()).disabled(page >= count - 1).accessibilityLabel("次のページ")
+            }
+        }
+    }
+}
+
 struct InviteQRCode: View {
     let invite: SocialInvite
     static func makeImage(_ invite: SocialInvite) -> UIImage? {
@@ -29,23 +115,25 @@ struct InviteAcceptView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 24) {
-                    Text(invite.kind == .friend ? "🤝" : "🌱").font(.system(size: 72))
+                VStack(spacing: Space.xl) {
+                    Image(systemName: invite.kind == .friend ? "person.2.fill" : "person.3.fill").font(.largeTitle.bold())
+                        .foregroundStyle(Palette.onYellow).frame(width: 96, height: 96).background(Palette.yellow, in: Circle())
+                        .accessibilityHidden(true)
                     Text(invite.kind == .friend ? "友だちを追加" : "グループに参加").font(.title.bold()).multilineTextAlignment(.center)
                     Text(invite.kind == .friend ? "追加すると、お互いに共有したログと活動が見られます。" : "参加すると、グループのみんなと共有したログ・活動を見られます。友だちには自動で追加されません。")
                         .foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
                     if social.userID == nil {
                         Text("ログインして続ける").font(.headline)
-                        SignInWithAppleButton(.signIn, onRequest: social.prepareApple, onCompletion: { result in
-                            Task { await social.finishApple(result) }
-                        }).signInWithAppleButtonStyle(.black).frame(height: 56).clipShape(Capsule()).disabled(social.busy)
+                        Button { Task { await social.signInWithPasskey() } } label: {
+                            Label(social.busy ? "ログイン中…" : "パスキーでログイン", systemImage: "person.badge.key.fill")
+                        }.buttonStyle(PrimaryButton()).disabled(social.busy)
                     } else {
                         Button(working ? "確認しています…" : invite.kind == .friend ? "友だちを追加" : "グループに参加") {
                             working = true
                             Task { let accepted = await social.accept(invite); working = false; if accepted { dismiss() } }
                         }.buttonStyle(PrimaryButton()).disabled(working)
                     }
-                }.padding(28).readableContent()
+                }.padding(Space.xl).padding(.top, Space.md).readableContent()
             }.background(Palette.background)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
         }.alert("招待を確認してください", isPresented: Binding(get: { social.errorMessage != nil }, set: { if !$0 { social.errorMessage = nil } })) {
@@ -61,7 +149,6 @@ struct QRScannerSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 20) {
-                Text("QRを読み取る").font(.title2.bold())
                 if DataScannerViewController.isSupported && permission == .notDetermined {
                     ProgressView("カメラを準備しています…").frame(maxHeight: .infinity)
                 } else if permission == .authorized && DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
@@ -69,12 +156,13 @@ struct QRScannerSheet: View {
                         if let invite = SocialInvite.parse(text) { dismiss(); onInvite(invite) }
                         else { error = "FoLogの招待QRを読み取ってください。" }
                     } onError: { error = $0 }
-                    .clipShape(RoundedRectangle(cornerRadius: 30)).padding(.horizontal, 24)
+                    .clipShape(.rect(cornerRadius: Radius.xl)).padding(.horizontal, Space.lg)
                 } else {
                     ContentUnavailableView("カメラを使えません", systemImage: "camera", description: Text("設定でカメラへのアクセスを許可してください。"))
                 }
                 if let error { Text(error).font(.subheadline).foregroundStyle(Palette.secondary).padding() }
             }.padding(.vertical, 24).background(Palette.background).navigationTitle("QRを読み取る")
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
         }.task {
             if DataScannerViewController.isSupported && permission == .notDetermined {

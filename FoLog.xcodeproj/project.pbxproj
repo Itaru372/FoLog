@@ -659,8 +659,6 @@
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "曲を選んで再生するためにApple Musicを使います。";
 				INFOPLIST_KEY_NSCameraUsageDescription = "勉強の動画を残すとき、教科の判定、招待QRの読み取りに使います。動画は自分で共有するまで公開されません。";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "動画を写真に保存するために使います。";
-				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -696,8 +694,6 @@
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "曲を選んで再生するためにApple Musicを使います。";
 				INFOPLIST_KEY_NSCameraUsageDescription = "勉強の動画を残すとき、教科の判定、招待QRの読み取りに使います。動画は自分で共有するまで公開されません。";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "動画を写真に保存するために使います。";
-				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -796,7 +792,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -882,7 +878,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

@@ -41,10 +41,29 @@ final class FoLogUITests: XCTestCase {
         XCTAssertTrue(record.waitForExistence(timeout: 5))
         scrollTo(record, in: app)
         record.tap()
-        XCTAssertTrue(app.staticTexts["机に向かった時間 25分"].waitForExistence(timeout: 5))
+        // A log with a video opens its video; the written record sits below it.
+        XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 8))
         rotate(.landscapeLeft, app: app)
-        XCTAssertTrue(app.staticTexts["机に向かった時間 25分"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 5))
         capture("adaptive-log-detail-landscape", app)
+    }
+
+    func testFocusRoomStaysOpenWhenSwipedDown() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]
+        app.launch()
+        XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 15))
+        app.buttons["startFocus"].tap()
+        XCTAssertTrue(app.staticTexts["focusTimer"].waitForExistence(timeout: 10))
+        // The room opens out of the shutter, but only ending the session may close it.
+        app.swipeDown(velocity: .fast)
+        app.swipeDown()
+        XCTAssertTrue(app.staticTexts["focusTimer"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["一時停止"].isHittable)
+        XCTAssertFalse(app.buttons["startFocus"].isHittable)
+        app.buttons["finishFocus"].tap()
+        app.buttons["記録して終える"].tap()
+        XCTAssertTrue(app.buttons["完了"].waitForExistence(timeout: 8))
     }
 
     func testLandscapeWelcomeCanStartWithoutScrolling() {
@@ -418,6 +437,32 @@ final class FoLogUITests: XCTestCase {
         capture(large ? "native-duration-largest-text" : "native-duration", app)
     }
 
+    func testHomeProgressCreditsFinishedSessionAgainstDailyGoal() {
+        let app = XCUIApplication()
+        // The preview has 45 recorded minutes and starts a camera-free session at 12:48.
+        app.launchArguments = ["--ui-test", "--design-preview", "--design-focus", "-dailyGoal", "50"]
+        app.launch()
+        let pause = app.buttons["一時停止"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 15))
+        pause.tap()
+        app.buttons["finishFocus"].tap()
+        app.buttons["記録して終える"].tap()
+        let done = app.buttons["完了"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+
+        let progress = app.descendants(matching: .any)["todayFocusProgress"]
+        XCTAssertTrue(progress.waitForExistence(timeout: 5))
+        let credited = NSPredicate { element, _ in
+            guard let value = (element as? XCUIElement)?.value as? String,
+                  let minutes = Int(value.prefix(while: \.isNumber)) else { return false }
+            return minutes >= 57 && value.hasSuffix("目標達成")
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: credited, object: progress)], timeout: 5),
+                       .completed)
+        capture("home-progress-goal", app)
+    }
+
     func testDurationDragSnapsOnlyOnRelease() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]
@@ -443,7 +488,7 @@ final class FoLogUITests: XCTestCase {
         capture("continuous-duration-released", app)
     }
 
-    func testDurationSelectionSnapsAndGoalButtonsUsePracticalSteps() {
+    func testDurationSelectionAndGoalWheelsPersistIndependentDrafts() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]
         app.launch()
@@ -458,21 +503,32 @@ final class FoLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["50分"].isSelected)
         capture("home-glass-duration", app)
         app.buttons["設定"].tap()
-        XCTAssertTrue(app.buttons["dailyGoalIncrease"].waitForExistence(timeout: 5))
-        app.buttons["dailyGoalIncrease"].tap()
-        XCTAssertEqual(app.staticTexts["dailyGoalValue"].label, "1時間10分")
-        app.buttons["dailyGoalDecrease"].tap()
-        XCTAssertEqual(app.staticTexts["dailyGoalValue"].label, "1時間")
-        let weekly = app.buttons["weeklyGoalIncrease"]
-        scrollTo(weekly, in: app); weekly.tap()
-        XCTAssertEqual(app.staticTexts["weeklyGoalValue"].label, "5時間30分")
-        app.buttons["1週間の目標 10時間"].tap()
-        XCTAssertEqual(app.staticTexts["weeklyGoalValue"].label, "10時間")
-        capture("practical-goal-controls", app)
+        capture("settings-goal-wheel-initial", app)
+        XCTAssertTrue(app.pickers["goalHours"].pickerWheels.firstMatch.waitForExistence(timeout: 5))
+        app.pickers["goalMinutes"].pickerWheels.firstMatch.adjust(toPickerWheelValue: "10")
+        XCTAssertTrue(app.buttons["saveGoals"].isEnabled)
+        app.segmentedControls["goalPeriod"].buttons["1週間"].tap()
+        app.pickers["goalHours"].pickerWheels.firstMatch.adjust(toPickerWheelValue: "10")
+        app.pickers["goalMinutes"].pickerWheels.firstMatch.adjust(toPickerWheelValue: "30")
+        app.segmentedControls["goalPeriod"].buttons["1日"].tap()
+        XCTAssertEqual(app.pickers["goalMinutes"].pickerWheels.firstMatch.value as? String, "10")
+        app.buttons["saveGoals"].tap()
+        XCTAssertFalse(app.buttons["saveGoals"].isEnabled)
+        capture("settings-goal-wheel", app)
         app.buttons["閉じる"].tap()
         app.buttons["設定"].tap()
-        scrollTo(app.staticTexts["weeklyGoalValue"], in: app)
-        XCTAssertEqual(app.staticTexts["weeklyGoalValue"].label, "10時間")
+        XCTAssertEqual(app.pickers["goalHours"].pickerWheels.firstMatch.value as? String, "1")
+        XCTAssertEqual(app.pickers["goalMinutes"].pickerWheels.firstMatch.value as? String, "10")
+        app.segmentedControls["goalPeriod"].buttons["1週間"].tap()
+        XCTAssertEqual(app.pickers["goalHours"].pickerWheels.firstMatch.value as? String, "10")
+        XCTAssertEqual(app.pickers["goalMinutes"].pickerWheels.firstMatch.value as? String, "30")
+        // Closing without confirmation discards a draft, without overwriting either saved goal.
+        app.pickers["goalHours"].pickerWheels.firstMatch.adjust(toPickerWheelValue: "12")
+        app.buttons["閉じる"].tap()
+        app.buttons["設定"].tap()
+        app.segmentedControls["goalPeriod"].buttons["1週間"].tap()
+        XCTAssertEqual(app.pickers["goalHours"].pickerWheels.firstMatch.value as? String, "10")
+
     }
 
     func testGroupEmojiPresetsAndCustomEmoji() {
@@ -481,18 +537,128 @@ final class FoLogUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["createGroup"].waitForExistence(timeout: 15))
         app.buttons["createGroup"].tap()
-        XCTAssertTrue(app.buttons["🫶"].waitForExistence(timeout: 5))
-        app.buttons["🥹"].tap()
-        XCTAssertTrue(app.buttons["🥹"].isSelected)
-        capture("group-emoji-picker", app)
+        let icon = app.buttons["chooseGroupEmoji"]
+        XCTAssertTrue(icon.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["🔤"].exists)
+        XCTAssertGreaterThan(icon.frame.minY, 80)
+        capture("group-centered-dialog", app)
+        app.buttons["editGroupName"].tap()
+        let name = app.textFields["groupNameField"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5)); name.tap(); name.typeText("放課後")
+        app.buttons["finishGroupName"].tap()
+        XCTAssertTrue(app.buttons["editGroupName"].label.contains("放課後"))
+        app.buttons["chooseGroupEmoji"].tap()
+        XCTAssertTrue(app.buttons["🔤"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["📐"].exists)
+        app.buttons["📐"].tap()
+        XCTAssertEqual(app.buttons["chooseGroupEmoji"].value as? String, "📐")
+        app.buttons["chooseGroupEmoji"].tap()
+        app.buttons["enterCustomGroupEmoji"].tap()
         let custom = app.textFields["customGroupEmoji"]
         custom.tap(); custom.typeText("🦦")
-        XCTAssertEqual(app.staticTexts["selectedGroupEmoji"].label, "選択中の絵文字 🦦")
         custom.typeText("🐳")
-        XCTAssertEqual(app.staticTexts["selectedGroupEmoji"].label, "選択中の絵文字 🐳")
+        XCTAssertEqual(custom.value as? String, "🐳")
         app.buttons["finishGroupEmoji"].tap()
+        app.buttons["chooseGroupFriends"].tap()
+        app.buttons["あお"].tap()
+        XCTAssertTrue(app.buttons["あお"].isSelected)
+        app.buttons["finishGroupFriends"].tap()
+        XCTAssertTrue(app.buttons["chooseGroupFriends"].label.contains("1人"))
+        XCTAssertEqual(app.buttons["chooseGroupEmoji"].value as? String, "🐳")
+        XCTAssertFalse(app.buttons["submitCreateGroup"].isEnabled) // Preview never writes to the service.
         capture("group-custom-emoji", app)
-        XCTAssertFalse(app.buttons["グループを作る"].isEnabled) // Preview never writes to the service.
+    }
+
+    func testFriendCodeUsesSeparateCenteredPage() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "--design-preview", "--design-friends"]
+        app.launch()
+        XCTAssertTrue(app.buttons["addFriend"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.switches["活動を共有"].exists)
+        app.buttons["addFriend"].tap()
+        XCTAssertTrue(app.buttons["enterInviteCode"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textFields["inviteCodeField"].exists)
+        capture("friend-centered-dialog", app)
+        app.buttons["enterInviteCode"].tap()
+        let field = app.textFields["inviteCodeField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5)); field.tap(); field.typeText("A123456789BC")
+        XCTAssertTrue(app.buttons["acceptInviteCode"].isHittable)
+        capture("friend-code-keyboard", app)
+        app.buttons["戻る"].tap()
+        app.buttons["showFriendQR"].tap()
+        XCTAssertTrue(app.staticTexts["A123456789BC"].waitForExistence(timeout: 5))
+        capture("friend-qr-dialog", app)
+        app.buttons["戻る"].tap()
+        app.buttons["enterInviteCode"].tap()
+        XCTAssertEqual(app.textFields["inviteCodeField"].value as? String, "A123456789BC")
+        app.buttons["閉じる"].tap()
+        XCTAssertTrue(app.buttons["createGroup"].waitForExistence(timeout: 5))
+    }
+
+    func testSocialDialogsInLandscape() {
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "--design-preview", "--design-friends"]
+        app.launch()
+        XCTAssertTrue(app.buttons["createGroup"].waitForExistence(timeout: 15))
+        app.buttons["createGroup"].tap()
+        XCTAssertTrue(app.buttons["chooseGroupEmoji"].waitForExistence(timeout: 5))
+        rotate(.landscapeLeft, app: app)
+        XCTAssertTrue(app.buttons["submitCreateGroup"].isHittable)
+        app.buttons["chooseGroupEmoji"].tap()
+        XCTAssertTrue(app.buttons["enterCustomGroupEmoji"].isHittable)
+        app.buttons["戻る"].tap()
+        app.buttons["閉じる"].tap()
+        rotate(.portrait, app: app)
+        app.buttons["addFriend"].tap()
+        app.buttons["showFriendQR"].tap()
+        rotate(.landscapeLeft, app: app)
+        XCTAssertTrue(app.staticTexts["A123456789BC"].isHittable)
+        XCTAssertTrue(app.buttons["新しいコード"].isHittable)
+        XCTAssertTrue(app.buttons["閉じる"].isHittable)
+        XCTAssertTrue(app.frame.contains(app.buttons["閉じる"].frame))
+        // App-region captures are cropped incorrectly after rotation on this runtime.
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "friend-qr-landscape-screen"; shot.lifetime = .keepAlways; add(shot)
+    }
+
+    func testGroupMemberPagesWithLargeText() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "--design-preview", "--design-friends", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        XCTAssertTrue(app.buttons["createGroup"].waitForExistence(timeout: 15))
+        app.buttons["createGroup"].tap()
+        XCTAssertTrue(app.buttons["chooseGroupFriends"].waitForExistence(timeout: 5))
+        app.buttons["chooseGroupFriends"].tap()
+        XCTAssertTrue(app.buttons["あお"].waitForExistence(timeout: 5))
+        app.buttons["あお"].tap()
+        app.buttons["次のページ"].tap()
+        XCTAssertTrue(app.buttons["はる"].waitForExistence(timeout: 5))
+        app.buttons["はる"].tap()
+        app.buttons["前のページ"].tap()
+        XCTAssertTrue(app.buttons["あお"].isSelected)
+        XCTAssertTrue(app.buttons["finishGroupFriends"].isHittable)
+        capture("group-members-largest-text", app)
+    }
+
+    func testGoalWheelInDarkAppearance() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls", "-AppleInterfaceStyle", "Dark"]
+        app.launch()
+        XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 15))
+        app.buttons["設定"].tap()
+        let minutes = app.pickers["goalMinutes"].pickerWheels.firstMatch
+        XCTAssertTrue(minutes.waitForExistence(timeout: 5))
+        minutes.adjust(toPickerWheelValue: "20")
+        app.buttons["saveGoals"].tap()
+        capture("settings-goals-dark", app)
+        let sharing = app.switches["sharePresenceSetting"]
+        scrollTo(sharing, in: app)
+        XCTAssertTrue(sharing.isHittable)
+        let privacy = app.buttons["プライバシー"]
+        scrollTo(privacy, in: app)
+        XCTAssertTrue(privacy.isHittable)
+        capture("settings-lower-dark", app)
     }
 
     func testLargestTextGoalControlsRemainReachable() {
@@ -501,21 +667,33 @@ final class FoLogUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 15))
         app.buttons["設定"].tap()
-        let daily = app.buttons["dailyGoalIncrease"]
-        scrollTo(daily, in: app); daily.tap()
-        XCTAssertEqual(app.staticTexts["dailyGoalValue"].label, "1時間10分")
+        let hours = app.pickers["goalHours"].pickerWheels.firstMatch
+        scrollTo(hours, in: app)
+        XCTAssertTrue(hours.waitForExistence(timeout: 5))
+        app.pickers["goalMinutes"].pickerWheels.firstMatch.adjust(toPickerWheelValue: "10")
+        let save = app.buttons["saveGoals"]
+        scrollTo(save, in: app); save.tap()
         capture("goals-largest-text-daily", app)
-        let weekly = app.buttons["weeklyGoalIncrease"]
-        scrollTo(weekly, in: app); weekly.tap()
-        XCTAssertEqual(app.staticTexts["weeklyGoalValue"].label, "5時間30分")
+        let weekly = app.segmentedControls["goalPeriod"].buttons["1週間"]
+        // The period switch is above the wheel after scrolling to the save button.
+        // Drag in the outer gutter so this scroll does not turn either wheel.
+        for _ in 0..<6 where !weekly.isHittable {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.3))
+                .press(forDuration: 0.01, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.8)))
+        }
+        XCTAssertTrue(weekly.isHittable); weekly.tap()
+        scrollTo(hours, in: app)
+        app.pickers["goalMinutes"].pickerWheels.firstMatch.adjust(toPickerWheelValue: "30")
+        scrollTo(save, in: app); save.tap()
         capture("goals-largest-text-weekly", app)
+
     }
 
     private func capture(_ name: String, _ app: XCUIApplication) {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
     }
     private func openRecordDetails(in app: XCUIApplication) {
-        if app.buttons["showFocusScore"].exists { return }
+        if app.buttons["showFocusScore"].waitForExistence(timeout: 5) { return }
         let details = app.buttons["記録の詳細"]
         scrollTo(details, in: app)
         details.tap()
@@ -524,7 +702,7 @@ final class FoLogUITests: XCTestCase {
     private func skipOptionalSetup(in app: XCUIApplication) {
         if app.buttons["onboardingSkip"].waitForExistence(timeout: 1) {
             app.buttons["onboardingSkip"].tap()
-            app.buttons["onboardingSkip"].tap()
+            app.buttons["onboardingNext"].tap()
         }
     }
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {

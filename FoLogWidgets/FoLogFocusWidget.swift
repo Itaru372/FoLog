@@ -11,18 +11,19 @@ struct FoLogFocusWidget: Widget {
         ActivityConfiguration(for: FoLogFocusAttributes.self) { context in
             FocusLockScreenView(state: context.state, expired: context.isStale,
                 url: FocusReturnLink.url(sessionID: context.attributes.sessionID))
-                .activityBackgroundTint(Color(red: 0.10, green: 0.10, blue: 0.10))
+                .activityBackgroundTint(islandStage)
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Image(systemName: context.state.symbol).font(.title2.bold()).foregroundStyle(islandAccent)
-                        .padding(.leading, 6).padding(.top, 4)
+                    Image(systemName: context.state.symbol).font(.headline.bold()).foregroundStyle(.black)
+                        .frame(width: 36, height: 36).background(islandAccent, in: Circle())
+                        .padding(.leading, 4).padding(.top, 2)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     FocusActivityTime(state: context.state, expired: context.isStale)
-                        .font(.system(.title2, design: .rounded, weight: .bold)).foregroundStyle(.white)
-                        .frame(maxWidth: 100, alignment: .trailing).padding(.trailing, 6)
+                        .font(.system(.title, design: .rounded, weight: .black)).foregroundStyle(.white)
+                        .frame(maxWidth: 110, alignment: .trailing).padding(.trailing, 6)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack(spacing: 12) {
@@ -36,7 +37,7 @@ struct FoLogFocusWidget: Widget {
                             Label("開く", systemImage: "arrow.up.right").font(.subheadline.bold())
                                 .padding(.horizontal, 16).padding(.vertical, 12)
                                 .background(islandAccent, in: Capsule()).foregroundStyle(.black)
-                        }.accessibilityLabel(context.state.phase == .away ? "勉強に戻る" : "FoLogを開く")
+                        }.accessibilityLabel(context.state.phase == .away ? "記録に戻る" : "FoLogを開く")
                     }.padding(.horizontal, 6).padding(.top, 8).padding(.bottom, 4).foregroundStyle(.white)
                 }
             } compactLeading: {
@@ -62,7 +63,9 @@ struct FoLogFocusWidget: Widget {
     }
 }
 
-private let islandAccent = Color(red: 1, green: 0.65, blue: 0.42)
+// The same yellow and cobalt as the app: yellow marks the recording, cobalt is the stage.
+private let islandAccent = Color(red: 1, green: 0.9, blue: 0.30)
+private let islandStage = Color(red: 0.02, green: 0.05, blue: 0.27)
 
 private func activityLabel(_ state: FoLogFocusAttributes.ContentState, expired: Bool) -> String {
     if expired, state.countdownEnd != nil { return state.phase == .resting ? "休憩終了" : "FoLogで確認" }
@@ -90,22 +93,22 @@ private struct FocusLockScreenView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
-                Image(systemName: state.symbol).font(.title2.bold()).foregroundStyle(islandAccent)
-                    .frame(width: 40, height: 40).background(islandAccent.opacity(0.14), in: Circle())
+                Image(systemName: state.symbol).font(.headline.bold()).foregroundStyle(.black)
+                    .frame(width: 40, height: 40).background(islandAccent, in: Circle())
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("FoLog").font(.caption.bold()).foregroundStyle(islandAccent)
+                    Text("FoLog").font(.caption.weight(.black)).foregroundStyle(islandAccent)
                     Text(activityLabel(state, expired: expired)).font(.headline)
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 2) {
                     FocusActivityTime(state: state, expired: expired)
-                        .font(.system(.title, design: .rounded, weight: .bold)).frame(maxWidth: 130, alignment: .trailing)
-                    Text(state.phase == .resting ? "休憩" : "残り").font(.caption).foregroundStyle(.secondary)
+                        .font(.system(.largeTitle, design: .rounded, weight: .black)).frame(maxWidth: 140, alignment: .trailing)
+                    Text(state.phase == .resting ? "休憩" : "残り").font(.caption).foregroundStyle(.white.opacity(0.7))
                 }
             }
             if state.phase == .away || expired {
                 Link(destination: url) {
-                    HStack { Text("勉強に戻る"); Spacer(); Image(systemName: "arrow.up.right") }
+                    HStack { Text("記録に戻る"); Spacer(); Image(systemName: "arrow.up.right") }
                         .font(.subheadline.bold()).padding(.horizontal, 16).padding(.vertical, 12)
                         .foregroundStyle(.black).background(islandAccent, in: Capsule())
                 }
@@ -121,7 +124,7 @@ private struct FocusLockScreenView: View {
     FoLogFocusAttributes.ContentState(phase: .focusing, remainingSeconds: 1450, targetSeconds: 1500, countdownEnd: .now.addingTimeInterval(1450))
 }
 
-#Preview("勉強に戻る", as: .dynamicIsland(.expanded), using: FoLogFocusAttributes(sessionID: UUID(), targetMinutes: 25)) {
+#Preview("記録に戻る", as: .dynamicIsland(.expanded), using: FoLogFocusAttributes(sessionID: UUID(), targetMinutes: 25)) {
     FoLogFocusWidget()
 } contentStates: {
     FoLogFocusAttributes.ContentState(phase: .away, remainingSeconds: 745, targetSeconds: 1500, awaySince: .now)

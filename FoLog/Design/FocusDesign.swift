@@ -1,44 +1,150 @@
 import SwiftUI
 import UIKit
 
+// MARK: - Tokens
+
 enum Palette {
     static let ink = Color.primary
-    static let coral = Color(red: 0.17, green: 0.30, blue: 1)
     static let secondary = Color.secondary
     static let interactive = Color("InteractiveAccent")
-    static let accent = Color(red: 0.15, green: 0.27, blue: 0.94)
-    static let peach = Color(red: 1, green: 0.84, blue: 0.77)
+    static let background = Color(.systemBackground)
+    static let surface = Color(.secondarySystemBackground)
+    static let line = Color.primary.opacity(0.08)
+
+    // The stage is cobalt in both appearances and always carries white ink.
+    static let cobalt = Color(red: 0.15, green: 0.27, blue: 0.94)
+    static let azure = Color(red: 0.24, green: 0.43, blue: 1)
+    static let deepCobalt = Color(red: 0.04, green: 0.11, blue: 0.53)
+    static let night = Color(red: 0.02, green: 0.05, blue: 0.27)
+    // Yellow marks recording: the shutter, resume, and what was captured.
     static let yellow = Color(red: 1, green: 0.9, blue: 0.30)
+    static let onYellow = Color.black.opacity(0.9)
+
+    // Fixed light tints always carry dark ink.
+    static let peach = Color(red: 1, green: 0.84, blue: 0.77)
     static let butter = Color(red: 1, green: 0.94, blue: 0.76)
     static let sky = Color(red: 0.79, green: 0.89, blue: 0.94)
     static let mint = Color(red: 0.83, green: 0.91, blue: 0.83)
-    static let background = Color(.systemBackground)
-    static let surface = Color(.secondarySystemBackground)
-    static let line = Color.primary.opacity(0.07)
+    static let onTint = Color.black.opacity(0.85)
+    static let amber = Color(UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 1, green: 0.54, blue: 0.36, alpha: 1)
+            : UIColor(red: 0.80, green: 0.29, blue: 0.08, alpha: 1)
+    })
+
     static func subject(_ subject: Subject) -> Color {
         switch subject { case .english: peach; case .math: sky; case .science: mint; default: butter }
     }
     static func avatar(_ index: Int) -> Color { [peach, mint, butter, sky][Int(index.magnitude % 4)] }
 }
 
-// Native glass floats over content; reading surfaces use quiet, solid fills.
-struct ControlSurface: ViewModifier {
-    var color: Color = .clear
-    var prominent = false
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    func body(content: Content) -> some View {
-        if #available(iOS 26, *), !reduceTransparency {
-            content.glassEffect(.regular.tint(color.opacity(prominent ? 0.95 : 0.22)).interactive(), in: .capsule)
-        } else {
-            content.background(prominent ? color : Palette.surface, in: Capsule())
+enum Space {
+    static let xs: CGFloat = 8
+    static let sm: CGFloat = 12
+    static let md: CGFloat = 16
+    static let lg: CGFloat = 20
+    static let xl: CGFloat = 24
+}
+
+enum Radius {
+    static let sm: CGFloat = 12
+    static let md: CGFloat = 18
+    static let lg: CGFloat = 24
+    static let xl: CGFloat = 32
+    static let stage: CGFloat = 40
+}
+
+extension Font {
+    static func display(_ size: CGFloat) -> Font { .system(size: size, weight: .black, design: .rounded) }
+}
+
+// One colour and one symbol per state, shared by the timeline, legend and rows.
+extension FocusState {
+    var color: Color {
+        switch self {
+        case .focused: Palette.interactive
+        case .still: Palette.secondary
+        case .distracted, .away: Palette.amber
+        case .unknown: Palette.secondary.opacity(0.35)
         }
     }
 }
-struct GlassControls<Content: View>: View {
+
+extension Subject {
+    var symbol: String {
+        switch self {
+        case .math: "x.squareroot"
+        case .english: "textformat.abc"
+        case .japanese: "character.book.closed.ja"
+        case .science: "flask"
+        case .social: "globe.asia.australia"
+        case .programming: "chevron.left.forwardslash.chevron.right"
+        case .creative: "paintbrush.pointed"
+        case .other, .unknown: "book.closed"
+        }
+    }
+}
+
+// MARK: - Stage
+
+// The cobalt wall behind hero numbers. Light drifts slowly across it.
+struct StageField: View {
+    var animated = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 20, paused: !animated || reduceMotion || phase != .active)) { timeline in
+            let time = animated && !reduceMotion ? timeline.date.timeIntervalSinceReferenceDate : 0
+            MeshGradient(width: 3, height: 3, points: [
+                [0, 0], [0.5, 0], [1, 0],
+                [0, 0.5], [Float(0.5 + 0.2 * sin(time / 5)), Float(0.42 + 0.12 * cos(time / 7))], [1, 0.5],
+                [0, 1], [0.5, 1], [1, 1]
+            ], colors: [
+                Palette.cobalt, Palette.cobalt, Palette.azure,
+                Palette.cobalt, Palette.azure, Palette.deepCobalt,
+                Palette.deepCobalt, Palette.night, Palette.night
+            ])
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+struct StageCard<Content: View>: View {
+    var radius = Radius.xl
+    var padding = Space.xl
     @ViewBuilder let content: Content
     var body: some View {
-        if #available(iOS 26, *) { GlassEffectContainer(spacing: 6) { content } }
-        else { content }
+        VStack(alignment: .leading, spacing: Space.sm) { content }
+            .padding(padding).frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(.white)
+            .background { StageField(animated: false) }
+            .clipShape(.rect(cornerRadius: radius))
+            .environment(\.colorScheme, .dark)
+    }
+}
+
+// MARK: - Glass
+
+// Glass floats over content as the control layer; reading surfaces stay solid.
+extension View {
+    func glass<S: Shape>(tint: Color? = nil, interactive: Bool = false, in shape: S = Capsule()) -> some View {
+        var glass = Glass.regular
+        if let tint { glass = glass.tint(tint) }
+        return glassEffect(glass.interactive(interactive), in: shape)
+    }
+
+    func readableContent(maxWidth: CGFloat = 640) -> some View {
+        frame(maxWidth: maxWidth)
+            .frame(maxWidth: .infinity, alignment: .top)
+    }
+
+    func fologSheet() -> some View {
+        presentationDetents([.large]).presentationDragIndicator(.visible)
+    }
+
+    func tapTarget() -> some View {
+        frame(minWidth: 44, minHeight: 44).contentShape(.rect)
     }
 }
 
@@ -60,130 +166,214 @@ struct AdaptiveColumns<Content: View>: View {
     }
 }
 
-extension View {
-    func readableContent(maxWidth: CGFloat = 640) -> some View {
-        frame(maxWidth: maxWidth)
-            .frame(maxWidth: .infinity, alignment: .top)
-    }
+// MARK: - Buttons
 
-    func controlSurface(_ color: Color = .clear, prominent: Bool = false) -> some View {
-        modifier(ControlSurface(color: color, prominent: prominent))
-    }
-    func fologSheet() -> some View {
-        presentationDetents([.large]).presentationDragIndicator(.visible).presentationCornerRadius(36)
+// The one yellow action: start recording, or come back to it.
+struct ShutterButton: ButtonStyle {
+    var compact = false
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(compact ? .headline : .title3, design: .rounded, weight: .black))
+            .foregroundStyle(Palette.onYellow)
+            .frame(maxWidth: compact ? nil : .infinity, minHeight: compact ? 44 : 60)
+            .padding(.horizontal, compact ? 18 : 20)
+            .contentShape(.capsule)
+            .glass(tint: Palette.yellow, interactive: true)
+            .opacity(enabled ? 1 : 0.5)
+            .sensoryFeedback(.impact(weight: .medium, intensity: 0.8), trigger: configuration.isPressed) { _, pressed in pressed }
     }
 }
+
 struct PrimaryButton: ButtonStyle {
+    var compact = false
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(compact ? .headline : .title3, design: .rounded, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(maxWidth: compact ? nil : .infinity, minHeight: compact ? 44 : 56)
+            .padding(.horizontal, compact ? 18 : 20)
+            .contentShape(.capsule)
+            .glass(tint: enabled ? Palette.cobalt : .gray, interactive: true)
+            .opacity(enabled ? 1 : 0.45)
+            .sensoryFeedback(.impact(weight: .light), trigger: configuration.isPressed) { _, pressed in pressed }
+    }
+}
+
+struct SecondaryButton: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(.body, design: .rounded, weight: .semibold))
+            .foregroundStyle(Palette.ink)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .padding(.horizontal, 20)
+            .contentShape(.capsule)
+            .glass(interactive: true)
+            .opacity(enabled ? 1 : 0.45)
+    }
+}
+
+// Solid fill for actions that already sit on a glass surface.
+struct SolidButton: ButtonStyle {
+    var tint = Palette.cobalt
+    var ink = Color.white
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.system(.title3, design: .rounded, weight: .bold))
-            .frame(maxWidth: .infinity).padding(.vertical, 20)
-            .foregroundStyle(.white).controlSurface(enabled ? Palette.accent : .gray, prominent: true)
-            .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.45)
-            .scaleEffect(!reduceMotion && configuration.isPressed ? 0.97 : 1)
-            .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.65), value: configuration.isPressed)
+        let pressed = enabled && configuration.isPressed
+        configuration.label.font(.body.bold())
+            .frame(maxWidth: .infinity, minHeight: 24).padding(.vertical, 14).padding(.horizontal, 12)
+            .foregroundStyle(enabled ? ink : Palette.secondary)
+            .background(enabled ? tint : Palette.surface, in: Capsule())
+            .contentShape(.capsule)
+            .scaleEffect(pressed && !reduceMotion ? 0.97 : 1)
+            .opacity(pressed ? 0.85 : 1)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: pressed)
+            .sensoryFeedback(.impact(weight: .light), trigger: pressed) { _, isPressed in isPressed }
     }
 }
-struct SecondaryButton: ButtonStyle {
-    var color: Color = .clear
+
+struct TactileSelection: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.system(.body, design: .rounded, weight: .semibold))
-            .frame(maxWidth: .infinity).padding(.vertical, 19)
-            .foregroundStyle(Palette.ink).controlSurface(color)
-            .opacity(configuration.isPressed ? 0.7 : 1)
+        let pressed = enabled && configuration.isPressed
+        configuration.label
+            .opacity(enabled ? (pressed ? 0.8 : 1) : 0.45)
+            .scaleEffect(pressed && !reduceMotion ? 0.95 : 1)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: pressed)
+            .sensoryFeedback(.selection, trigger: pressed) { _, isPressed in isPressed }
     }
 }
+
 struct SheetCloseButton: View {
+    var floating = false
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         Button { dismiss() } label: {
-            Image(systemName: "xmark").font(.system(size: 18, weight: .semibold))
-                .frame(width: 44, height: 44).foregroundStyle(Palette.ink)
+            if floating {
+                Image(systemName: "xmark").font(.body.weight(.semibold))
+                    .frame(width: 44, height: 44).foregroundStyle(Palette.ink)
+                    .glass(interactive: true, in: Circle())
+            } else {
+                Image(systemName: "xmark")
+            }
         }.accessibilityLabel("閉じる")
     }
 }
-struct FocusEmblem: View {
-    var color = Palette.yellow
-    var resting = false
+
+// MARK: - Display parts
+
+// A ruler of ticks, like an exposure scale. Filled ticks are recorded time.
+struct FocusMeter: View {
+    let progress: Double
+    var count = 30
+    var track = Color.white.opacity(0.26)
+    var fill = Palette.yellow
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        Group {
-            if resting { Image(systemName: "cup.and.saucer.fill").resizable().scaledToFit().foregroundStyle(color) }
-            else { Image("SunMark").resizable().scaledToFit() }
-        }.accessibilityHidden(true)
+        let clamped = min(1, max(0, progress.isFinite ? progress : 0))
+        let filled = clamped > 0 ? max(1, Int((clamped * Double(count)).rounded())) : 0
+        HStack(spacing: 3) {
+            ForEach(0..<count, id: \.self) { index in
+                Capsule().fill(index < filled ? fill : track)
+            }
+        }
+        .frame(height: 20)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: filled)
+        .accessibilityHidden(true)
     }
 }
+
 struct ProfileAvatar: View {
     let name: String
     var style = 0
     var focusing = false
     var activity: SharedActivity? = nil
+    var size: CGFloat = 48
     var body: some View {
-        Text(String(name.prefix(1))).font(.system(size: 20, weight: .bold, design: .rounded)).foregroundStyle(.black.opacity(0.85))
-            .frame(width: 48, height: 48).background(Palette.avatar(style), in: Circle())
+        Text(String(name.prefix(1))).font(.system(size: size * 0.42, weight: .bold, design: .rounded)).foregroundStyle(Palette.onTint)
+            .frame(width: size, height: size).background(Palette.avatar(style), in: Circle())
             .overlay(alignment: .bottomTrailing) {
                 if let activity {
-                    Text(activity.emoji).font(.system(size: 17)).frame(width: 28, height: 28)
-                        .background(Palette.background, in: Circle()).offset(x: 7, y: 5)
+                    Text(activity.emoji).font(.system(size: size * 0.36)).frame(width: size * 0.58, height: size * 0.58)
+                        .background(Palette.background, in: Circle()).offset(x: size * 0.14, y: size * 0.1)
                 } else if focusing { Circle().fill(Color.green).frame(width: 13, height: 13).overlay(Circle().stroke(Palette.background, lineWidth: 2)) }
             }.accessibilityElement(children: .ignore)
             .accessibilityLabel(name + (activity.map { "、" + $0.label } ?? (focusing ? "、集中中" : "")))
     }
 }
+
 struct Card<Content: View>: View {
     var color: Color = Palette.surface
     @ViewBuilder let content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) { content }.padding(24)
+        VStack(alignment: .leading, spacing: Space.sm) { content }.padding(Space.lg)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(color, in: RoundedRectangle(cornerRadius: 30))
+            .background(color, in: .rect(cornerRadius: Radius.lg))
     }
 }
+
 struct EmptyCard: View {
     let title: String
     var message: String = ""
+    var symbol = "video"
     var body: some View {
         Card {
-            FocusEmblem().frame(width: 48, height: 48).padding(.bottom, 8)
-            Text(title).font(.title3.bold())
+            Image(systemName: symbol).font(.title2).foregroundStyle(Palette.secondary).accessibilityHidden(true)
+            Text(title).font(.headline)
             if !message.isEmpty { Text(message).font(.subheadline).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true).lineSpacing(3) }
         }
     }
 }
+
+struct SubjectTile: View {
+    let subject: Subject
+    var width: CGFloat = 56
+    var height: CGFloat = 72
+    var body: some View {
+        Image(systemName: subject.symbol).font(.system(size: min(width, height) * 0.4, weight: .semibold))
+            .foregroundStyle(Palette.onTint).frame(width: width, height: height)
+            .background(Palette.subject(subject), in: .rect(cornerRadius: Radius.sm))
+            .accessibilityHidden(true)
+    }
+}
+
 struct SessionRow: View {
     let session: FocusSession
-    var showsDisclosure = true
     private var subject: Subject { Subject(rawValue: session.plannedSubject) ?? .unknown }
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 16) {
+            HStack(spacing: 14) {
                 symbol
                 labels
                 Spacer(minLength: 4)
-                Text(session.durationLabel).font(.title3.bold()).fixedSize()
-                if showsDisclosure {
-                    Image(systemName: "chevron.right").font(.body.weight(.medium)).accessibilityHidden(true)
-                }
+                duration
             }
             VStack(alignment: .leading, spacing: 12) {
-                HStack { symbol; Spacer(); Text(session.durationLabel).font(.title2.bold()) }
+                HStack { symbol; Spacer(); duration }
                 labels
             }
-        }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 28)).contentShape(RoundedRectangle(cornerRadius: 28))
+        }.padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+    }
+    private var duration: some View {
+        Text(session.durationLabel).font(.system(.title3, design: .rounded, weight: .black)).monospacedDigit().fixedSize()
     }
     private var symbol: some View {
         Group {
-            if session.videoURL != nil { ClipThumbnail(url: session.thumbnailURL).frame(width: 58, height: 72).clipShape(.rect(cornerRadius: 16)) }
-            else {
-                Image(systemName: "book.closed").font(.system(size: 24, weight: .medium))
-                    .foregroundStyle(.black.opacity(0.8)).frame(width: 52, height: 56)
-                    .background(Palette.subject(subject), in: RoundedRectangle(cornerRadius: 18))
-            }
+            if session.videoURL != nil {
+                ClipThumbnail(url: session.thumbnailURL).frame(width: 56, height: 72).clipShape(.rect(cornerRadius: Radius.sm))
+                    .accessibilityHidden(true)
+            } else { SubjectTile(subject: subject) }
         }
     }
     private var labels: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             Text(session.title).font(.headline).fixedSize(horizontal: false, vertical: true)
             Text(session.startedAt, format: .dateTime.month().day().hour().minute()).font(.caption).foregroundStyle(Palette.secondary)
             if let score = session.focusSummary.score(rating: session.selfRating) { Text("集中スコア \(score) · \(session.focusSummary.focusPercent ?? 0)%").font(.caption.bold()).foregroundStyle(Palette.interactive) }
@@ -191,6 +381,7 @@ struct SessionRow: View {
         }
     }
 }
+
 func timeLabel(_ seconds: Double) -> String {
     let total = max(0, Int(seconds)); return String(format: "%02d:%02d", total / 60, total % 60)
 }
@@ -206,6 +397,8 @@ struct StepContent<Content: View>: View {
         .frame(maxHeight: .infinity, alignment: .top)
     }
 }
+
+// MARK: - Time controls
 
 struct MinuteSlider: View {
     let title: String
@@ -230,10 +423,10 @@ enum DurationDragPosition {
     }
 }
 
+// A glass track on the stage with a yellow lens that follows the finger.
 struct FocusDurationPicker: View {
     @Binding var minutes: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @GestureState private var dragOffset: CGFloat? = nil
     private let choices = [15, 25, 50]
 
@@ -246,7 +439,7 @@ struct FocusDurationPicker: View {
             let offset = dragOffset ?? CGFloat(selected) * width
             let preview = DurationDragPosition.index(offset: offset, segmentWidth: width)
             ZStack(alignment: .leading) {
-                selection(width: width)
+                Capsule().fill(Palette.yellow).frame(width: width, height: 48)
                     .offset(x: offset).accessibilityHidden(true)
                 HStack(spacing: 0) {
                     ForEach(choices, id: \.self) { value in
@@ -254,7 +447,7 @@ struct FocusDurationPicker: View {
                             withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85)) { minutes = value }
                         } label: {
                             durationLabel(value, width: width)
-                                .foregroundStyle(Palette.secondary)
+                                .foregroundStyle(.white.opacity(0.82))
                                 .contentShape(Capsule())
                         }.buttonStyle(.plain)
                             .accessibilityLabel("\(value)分").accessibilityIdentifier("focusDuration\(value)")
@@ -265,14 +458,14 @@ struct FocusDurationPicker: View {
                 // only changes the portion highlighted underneath, never the text itself.
                 HStack(spacing: 0) {
                     ForEach(choices, id: \.self) { value in
-                        durationLabel(value, width: width).foregroundStyle(.black)
+                        durationLabel(value, width: width).foregroundStyle(Palette.onYellow)
                     }
                 }
                 .mask(alignment: .leading) {
-                    Capsule().frame(width: width, height: 50).offset(x: offset)
+                    Capsule().frame(width: width, height: 48).offset(x: offset)
                 }
                 .allowsHitTesting(false).accessibilityHidden(true)
-            }.padding(4).modifier(HomeGlassSurface())
+            }.padding(4).glass()
                 .contentShape(Capsule())
                 .highPriorityGesture(DragGesture(minimumDistance: 8)
                     .updating($dragOffset) { gesture, state, transaction in
@@ -291,16 +484,12 @@ struct FocusDurationPicker: View {
                     })
                 .animation(dragOffset == nil && !reduceMotion ? .spring(response: 0.28, dampingFraction: 0.85) : nil, value: offset)
                 .sensoryFeedback(.selection, trigger: preview)
-        }.frame(height: 58)
+        }.frame(height: 56)
     }
     private func durationLabel(_ value: Int, width: CGFloat) -> some View {
         Text("\(value)分").font(.system(.body, design: .rounded, weight: .bold))
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge).lineLimit(1).minimumScaleFactor(0.7)
-            .frame(width: width, height: 50)
-    }
-    private func selection(width: CGFloat) -> some View {
-        Capsule().fill(Palette.yellow.opacity(reduceTransparency ? 1 : 0.65))
-            .frame(width: width, height: 50)
+            .frame(width: width, height: 48)
     }
 }
 
@@ -356,8 +545,8 @@ struct GoalTimeControl: View {
             Button { minutes = value } label: {
                 Text(durationLabel(value)).font(.subheadline.bold()).lineLimit(1)
                     .frame(maxWidth: .infinity, minHeight: 44).padding(.horizontal, 8)
-                    .foregroundStyle(minutes == value ? Color.black : Palette.ink)
-                    .background(minutes == value ? Palette.butter : Palette.background, in: Capsule())
+                    .foregroundStyle(minutes == value ? Palette.onYellow : Palette.ink)
+                    .background(minutes == value ? Palette.yellow : Palette.background, in: Capsule())
             }.buttonStyle(.plain).accessibilityLabel((isGoal ? title + "の目標 " : title + " ") + durationLabel(value))
                 .accessibilityAddTraits(minutes == value ? .isSelected : [])
         }
@@ -369,7 +558,7 @@ struct GoalTimeControl: View {
             let next = delta > 0 ? Int(floor(ticks)) + 1 : Int(ceil(ticks)) - 1
             minutes = min(bounds.upperBound, max(bounds.lowerBound, bounds.lowerBound + next * step))
         } label: {
-            Image(systemName: systemImage).font(.system(size: 18, weight: .bold)).frame(width: 44, height: 44)
+            Image(systemName: systemImage).font(.body.bold()).frame(width: 44, height: 44)
                 .background(Palette.background, in: Circle())
         }.buttonStyle(.plain).accessibilityLabel((isGoal ? title + "の目標を" : title + "を") + String(step) + "分" + label)
             .accessibilityIdentifier(identifier + (delta > 0 ? "Increase" : "Decrease"))
@@ -379,20 +568,5 @@ struct GoalTimeControl: View {
         let hours = value / 60, remainder = value % 60
         if hours == 0 { return "\(remainder)分" }
         return remainder == 0 ? "\(hours)時間" : "\(hours)時間\(remainder)分"
-    }
-}
-
-// One native glass surface per control, keeping reading content above the material.
-struct HomeGlassSurface: ViewModifier {
-    var prominent = false
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    func body(content: Content) -> some View {
-        if #available(iOS 26, *), !reduceTransparency {
-            content.background(prominent ? Palette.yellow : Palette.surface, in: Capsule())
-                .glassEffect(.regular.tint(prominent ? Palette.yellow : .clear)
-                .interactive(prominent), in: .capsule)
-        } else {
-            content.background(prominent ? Palette.yellow : Palette.surface, in: Capsule())
-        }
     }
 }

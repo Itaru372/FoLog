@@ -23,7 +23,9 @@ final class ClipUITests: XCTestCase {
     }
     func testVideoDoubleTapLikesOnceAndAllowsUndoAndSubjectCorrection() {
         let app = launch()
-        app.buttons.matching(NSPredicate(format: "label == %@", "英語、25分")).firstMatch.tap()
+        app.buttons["dailyClip"].tap()
+        let english = app.buttons["英語、25分"]
+        show(english, in: app); english.tap()
         let player = app.buttons["clipPlayer"]
         XCTAssertTrue(player.waitForExistence(timeout: 8))
         player.doubleTap()
@@ -35,10 +37,13 @@ final class ClipUITests: XCTestCase {
         XCTAssertEqual(like.value as? String, "オフ")
         app.buttons["editClipSubject"].tap()
         app.buttons["数学"].tap()
-        XCTAssertTrue(app.buttons["数学タイム ✏️"].waitForExistence(timeout: 5))
+        let subject = app.buttons["editClipSubject"]
+        XCTAssertTrue(subject.waitForExistence(timeout: 5))
+        XCTAssertTrue(subject.label.contains("数学"))
         capture("clip-player-liked-and-caption", app)
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "数学、25分")).firstMatch.tap()
+        let math = app.buttons["数学、25分"]
+        show(math, in: app); math.tap()
         XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 5))
         show(app.buttons["clipLike"], in: app)
         XCTAssertEqual(app.buttons["clipLike"].value as? String, "オフ")
@@ -119,7 +124,7 @@ final class SetupFlowUITests: XCTestCase {
         save.tap()
         XCTAssertTrue(app.buttons["onboardingNext"].waitForExistence(timeout: 5))
         capture("setup-optional-profile", app)
-        app.buttons["onboardingSkip"].tap()
+        app.buttons["onboardingNext"].tap()
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 5))
         app.buttons["設定"].tap()
         app.buttons["プロフィールを編集"].tap()
@@ -189,8 +194,8 @@ final class SetupFlowUITests: XCTestCase {
         app.buttons["finishOnboarding"].tap()
         XCTAssertTrue(app.buttons["onboardingSkip"].isHittable)
         app.buttons["onboardingSkip"].tap()
-        XCTAssertTrue(app.buttons["onboardingSkip"].isHittable)
-        app.buttons["onboardingSkip"].tap()
+        XCTAssertTrue(app.buttons["onboardingNext"].isHittable)
+        app.buttons["onboardingNext"].tap()
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 5))
         app.buttons["startFocus"].tap()
         XCTAssertTrue(app.staticTexts["focusTimer"].waitForExistence(timeout: 10))
