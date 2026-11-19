@@ -7,7 +7,9 @@ final class AppleMusicUITests: XCTestCase {
         app.launchArguments = ["--ui-test", "--design-preview", denied ? "--music-denied-fixture" : "--music-catalog-fixture"]
         app.launch()
         XCTAssertTrue(app.buttons["dailyClip"].waitForExistence(timeout: 15))
-        app.buttons.matching(NSPredicate(format: "label == %@", "英語、25分")).firstMatch.tap()
+        app.buttons["dailyClip"].tap()
+        let english = app.buttons["英語、25分"]
+        show(english, in: app); english.tap()
         XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 8))
         return app
     }
@@ -45,7 +47,8 @@ final class AppleMusicUITests: XCTestCase {
         XCTAssertFalse(app.buttons["shareClip"].exists)
         capture("apple-music-attached-fixture", app)
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        app.buttons.matching(NSPredicate(format: "label == %@", "英語、25分")).firstMatch.tap()
+        let english = app.buttons["英語、25分"]
+        show(english, in: app); english.tap()
         let player = app.buttons["clipPlayer"]
         XCTAssertTrue(player.waitForExistence(timeout: 5))
         player.tap()

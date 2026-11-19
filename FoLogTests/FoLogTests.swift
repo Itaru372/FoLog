@@ -4,6 +4,21 @@ import CoreImage
 @testable import FoLog
 
 final class FoLogTests: XCTestCase {
+    func testGoalWheelBoundsAndLegacyMinutes() {
+        XCTAssertEqual(GoalPeriod.daily.minuteChoices(hour: 0, preserving: 0), [10, 20, 30, 40, 50])
+        XCTAssertEqual(GoalPeriod.daily.minuteChoices(hour: 10, preserving: 10), [0])
+        XCTAssertEqual(GoalPeriod.weekly.minuteChoices(hour: 0, preserving: 0), [30])
+        XCTAssertEqual(GoalPeriod.weekly.minuteChoices(hour: 70, preserving: 30), [0])
+        XCTAssertEqual(GoalPeriod.weekly.minuteChoices(hour: 5, preserving: 15), [0, 15, 30])
+    }
+
+    func testGroupEmojiChoicesFollowRecentSubjectsWithoutRepeats() {
+        let values = GroupEmojiChoices.values(subjects: [.english, .math, .english, .unknown, .science])
+        XCTAssertEqual(Array(values.prefix(3)), ["🔤", "📐", "🔬"])
+        XCTAssertEqual(Set(values).count, values.count)
+        XCTAssertEqual(Array(GroupEmojiChoices.values(subjects: [.unknown, .other]).prefix(4)), ["📚", "✏️", "🫶", "🎧"])
+    }
+
     func testDurationGlassMovesBetweenStopsAndClampsAtEnds() {
         let width: CGFloat = 100
         XCTAssertEqual(DurationDragPosition.offset(start: 1, translation: 25, segmentWidth: width), 125)

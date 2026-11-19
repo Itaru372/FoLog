@@ -103,46 +103,53 @@ struct MusicExcerptEditor: View {
     private var selection: ClipMusicSelection { .init(track: track, start: start, end: end) }
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                HStack(spacing: 18) {
+            VStack(alignment: .leading, spacing: Space.xl) {
+                HStack(spacing: Space.md) {
                     MusicArtwork(track: track, size: 88)
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(track.title).font(.title3.bold())
                         Text(track.artist).font(.subheadline).foregroundStyle(Palette.secondary)
-                        if let url = track.musicURL { Link("Apple Music", destination: url).font(.caption.bold()) }
+                        if let url = track.musicURL { Link("Apple Music", destination: url).font(.caption.bold()).tapTarget() }
                     }
                 }
-                VStack(alignment: .leading, spacing: 24) {
-                    Text("使う範囲").font(.headline)
+                VStack(alignment: .leading, spacing: Space.xl) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("使う範囲").font(.headline)
+                        Spacer()
+                        Text(selection.rangeLabel).font(.system(.title2, design: .rounded, weight: .black)).monospacedDigit()
+                            .accessibilityIdentifier("musicRange")
+                    }
                     timeControl("開始", id: "musicStart", value: Binding(get: { start }, set: {
                         start = min(max(0, $0.rounded()), end - 1); stop()
                     }), bounds: 0...max(0, end - 1))
                     timeControl("終了", id: "musicEnd", value: Binding(get: { end }, set: {
                         end = max(min(limit, $0.rounded()), start + 1); stop()
                     }), bounds: min(limit, start + 1)...limit)
-                    Text(selection.rangeLabel).font(.system(.title2, design: .rounded, weight: .black)).monospacedDigit()
-                        .accessibilityIdentifier("musicRange")
-                }.padding(20).background(Palette.surface, in: .rect(cornerRadius: 24))
-                HStack(spacing: 16) {
-                    Button {
-                        if playback.isPlaying || playback.preparing { stop() }
-                        else { play(whole: false) }
-                    } label: {
-                        Label(playback.preparing ? "準備中…" : playback.isPlaying ? "一時停止" : "再生",
-                            systemImage: playback.isPlaying ? "pause.fill" : "play.fill")
-                    }.buttonStyle(SecondaryButton()).accessibilityIdentifier("previewMusic")
-                    Button { stop() } label: { Image(systemName: "forward.end.fill").frame(width: 48, height: 48) }
-                        .accessibilityLabel("スキップ").accessibilityIdentifier("skipMusic")
+                }.padding(Space.lg).background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
+                GlassEffectContainer {
+                    HStack(spacing: Space.sm) {
+                        Button {
+                            if playback.isPlaying || playback.preparing { stop() }
+                            else { play(whole: false) }
+                        } label: {
+                            Label(playback.preparing ? "準備中…" : playback.isPlaying ? "一時停止" : "再生",
+                                systemImage: playback.isPlaying ? "pause.fill" : "play.fill")
+                        }.buttonStyle(SecondaryButton()).accessibilityIdentifier("previewMusic")
+                        Button { stop() } label: {
+                            Image(systemName: "stop.fill").font(.body.bold())
+                                .frame(width: 52, height: 52).glass(interactive: true, in: Circle())
+                        }.buttonStyle(.plain).accessibilityLabel("スキップ").accessibilityIdentifier("skipMusic")
+                    }
                 }
-                Button("曲を聴く", systemImage: "music.note") { play(whole: true) }.font(.subheadline.bold())
+                Button("曲を聴く", systemImage: "music.note") { play(whole: true) }.font(.subheadline.bold()).tapTarget()
                     .accessibilityIdentifier("playWholeSong")
                 if let error = playback.error { Text(error).font(.footnote).foregroundStyle(Palette.secondary) }
-            }.padding(24).readableContent()
+            }.padding(Space.xl).readableContent()
         }.background(Palette.background)
         .navigationTitle("曲の設定").navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .safeAreaBar(edge: .bottom, spacing: 0) {
             Button("使う") { stop(); onSave(selection) }.buttonStyle(PrimaryButton()).disabled(!selection.isValid)
-                .accessibilityIdentifier("saveMusic").padding(20).readableContent().background(Palette.background)
+                .accessibilityIdentifier("saveMusic").padding(.horizontal, Space.xl).padding(.vertical, Space.sm).readableContent()
         }
         .task {
             start = initial?.start ?? 0

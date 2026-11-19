@@ -29,27 +29,53 @@ struct RootView: View {
     @State private var systemRouter = FoLogSystemRouter.shared
     @State private var tab = 0
     @State private var incomingSchedule: FocusSchedule?
+    @State private var homeProgressSessionID: UUID?
+    @State private var homeProgressReady = false
+    @State private var roomPresented = false
+    @Namespace private var shutter
     var body: some View {
         @Bindable var focus = focus
         TabView(selection: $tab) {
             Tab("ホーム", systemImage: "house.fill", value: 0) {
-                NavigationStack { TodayView(selectedTab: $tab, scheduleService: scheduleService) }
+                NavigationStack {
+                    TodayView(scheduleService: scheduleService,
+                              pendingSessionID: focus.completed?.id ?? homeProgressSessionID,
+                              revealProgress: tab == 0 && homeProgressReady,
+                              shutter: shutter) { id in
+                        if homeProgressSessionID == id { homeProgressSessionID = nil }
+                    }
+                }
             }
-            Tab("ログ", systemImage: "square.stack", value: 1) {
+            Tab("ログ", systemImage: "film.stack", value: 1) {
                 RecordsView()
             }
-            Tab("友だち", systemImage: "person.2", value: 2) {
+            Tab("友だち", systemImage: "person.2.fill", value: 2) {
                 NavigationStack { FriendsView() }
             }
         }
+        .tabBarMinimizeBehavior(.onScrollDown)
         .tint(Palette.interactive)
         .foregroundStyle(Palette.ink)
         .fullScreenCover(isPresented: Binding(get: { !onboarded }, set: { if !$0 { onboarded = true } })) { WelcomeView(includesSetup: true) { tab = 0; onboarded = true }.interactiveDismissDisabled() }
         .sheet(isPresented: $focus.showSetup) { SessionSetupView(scheduledMinutes: focus.setupMinutes, scheduledSubject: focus.setupSubject) }
-        .fullScreenCover(isPresented: Binding(get: { focus.active != nil }, set: { _ in })) { FocusRoomView() }
-        .sheet(item: $focus.completed) { session in ReflectionView(session: session) }
+        // The room opens out of the shutter. It closes only when the session ends.
+        .fullScreenCover(isPresented: $roomPresented, onDismiss: { if focus.active != nil { roomPresented = true } }) {
+            FocusRoomView().navigationTransition(.zoom(sourceID: "shutter", in: shutter)).interactiveDismissDisabled()
+        }
+        .onChange(of: focus.active != nil, initial: true) { _, active in roomPresented = active }
+        .sheet(item: $focus.completed, onDismiss: { homeProgressReady = true }) { session in
+            ReflectionView(session: session)
+        }
+        .onChange(of: focus.completed?.id) { _, id in
+            // Keep the previous total underneath the sheet until it has fully closed.
+            if let id {
+                homeProgressSessionID = id
+                homeProgressReady = false
+            }
+        }
         .sheet(item: $incomingSchedule) { schedule in SessionSetupView(scheduledMinutes: schedule.durationMinutes, scheduledSubject: Subject(rawValue: schedule.subject) ?? .unknown) }
-        .alert("お知らせ", isPresented: Binding(get: { focus.errorMessage != nil }, set: { if !$0 { focus.errorMessage = nil } })) { Button("OK") { focus.errorMessage = nil } } message: { Text(focus.errorMessage ?? "") }
+        // While the room covers this view, the room presents the same message itself.
+        .alert("お知らせ", isPresented: Binding(get: { focus.errorMessage != nil && !roomPresented }, set: { if !$0 { focus.errorMessage = nil } })) { Button("OK") { focus.errorMessage = nil } } message: { Text(focus.errorMessage ?? "") }
         .task {
             await focus.attach(context)
             #if DEBUG

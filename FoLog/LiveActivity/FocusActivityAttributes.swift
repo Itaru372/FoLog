@@ -15,7 +15,7 @@ struct FoLogFocusAttributes: ActivityAttributes {
             switch phase {
             case .focusing: "集中中"
             case .paused: "一時停止中"
-            case .away: "勉強に戻る"
+            case .away: "記録に戻る"
             case .resting: "休憩中"
             case .finished: "記録しました"
             }

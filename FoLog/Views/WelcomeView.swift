@@ -32,11 +32,9 @@ struct WelcomeView: View {
     @State private var setupStep = 0
     @State private var editingProfile = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.colorScheme) private var colorScheme
     @State private var feature = WelcomeFeature.timer
     @State private var paused = false
     @Namespace private var selection
@@ -58,14 +56,14 @@ struct WelcomeView: View {
                 if geometry.size.width >= minimumWidth && !typeSize.isAccessibilitySize {
                     wideLayout
                 }
-                layout(showcaseHeight: typeSize.isAccessibilitySize ? 180 : 300)
+                layout(showcaseHeight: typeSize.isAccessibilitySize ? 180 : 320)
                 layout(showcaseHeight: 220)
                 layout(showcaseHeight: nil)
                 compactLayout
             }
-            .padding(.horizontal, 28)
-            .padding(.top, 8)
-            .padding(.bottom, 12)
+            .padding(.horizontal, Space.xl)
+            .padding(.top, Space.xs)
+            .padding(.bottom, Space.sm)
             .readableContent(maxWidth: geometry.size.width >= minimumWidth && !typeSize.isAccessibilitySize ? 1080 : 640)
             .frame(maxHeight: .infinity)
         }
@@ -80,14 +78,14 @@ struct WelcomeView: View {
     }
 
     private var setupPage: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: Space.lg) {
             HStack {
                 Button("戻る", systemImage: "chevron.left") { setupStep -= 1 }
                 Spacer()
-                Text("\(setupStep + 1) / 3").monospacedDigit().foregroundStyle(Palette.secondary)
+                Text("\(setupStep + 1) / 3").font(.caption.bold()).monospacedDigit().foregroundStyle(Palette.secondary)
             }.frame(minHeight: 44)
             StepContent {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: Space.lg) {
                     Text(setupStep == 1 ? "AI自動分類" : "プロフィール")
                         .font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                     if setupStep == 1 {
@@ -99,12 +97,12 @@ struct WelcomeView: View {
                             Text("約" + ByteCountFormatter.string(fromByteCount: installer.choice.bytes, countStyle: .file))
                                 .font(.subheadline).foregroundStyle(Palette.secondary)
                             if installer.downloading {
-                                ProgressView(value: installer.progress).padding(.top, 12)
+                                ProgressView(value: installer.progress).padding(.top, Space.sm)
                                 Text(installer.status).font(.caption)
-                                Button("中断する") { installer.cancel() }.frame(minHeight: 44)
+                                Button("中断する") { installer.cancel() }.tapTarget()
                             } else if !installer.installed {
                                 Button(installer.errorMessage == nil ? "ダウンロード" : "もう一度試す") { installer.install() }
-                                    .buttonStyle(PrimaryButton()).padding(.top, 12)
+                                    .buttonStyle(SolidButton()).padding(.top, Space.sm)
                                     .accessibilityIdentifier("onboardingDownload")
                             }
                             if let error = installer.errorMessage {
@@ -122,23 +120,23 @@ struct WelcomeView: View {
                     }
                 }
             }
-            VStack(spacing: 8) {
+            // One way forward per step: continue once ready, or leave it for later.
+            if setupStep == 1 && !installer.installed {
+                Button("あとで") { setupStep = 2 }
+                    .frame(maxWidth: .infinity, minHeight: 52).contentShape(.rect)
+                    .accessibilityIdentifier("onboardingSkip")
+            } else {
                 Button(setupStep == 1 ? "次へ" : "はじめる") {
                     if setupStep == 1 { setupStep = 2 } else { done() }
                 }.buttonStyle(PrimaryButton()).accessibilityIdentifier("onboardingNext")
-                Button("あとで") {
-                    if setupStep == 1 {
-                        setupStep = 2
-                    } else { done() }
-                }.frame(maxWidth: .infinity, minHeight: 44).accessibilityIdentifier("onboardingSkip")
             }
-        }.padding(24).readableContent().background(Palette.background)
+        }.padding(Space.xl).readableContent().background(Palette.background)
             .tint(Palette.interactive)
     }
 
     private var compactLayout: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.sm) {
+            HStack(spacing: Space.sm) {
                 featurePicker
                 motionButton
             }
@@ -150,11 +148,11 @@ struct WelcomeView: View {
     }
 
     private var wideLayout: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: Space.md) {
             header
             HStack(spacing: 28) {
                 showcase.frame(maxWidth: .infinity, maxHeight: .infinity)
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: Space.lg) {
                     featureDescription
                     featurePicker
                     startButton
@@ -166,23 +164,23 @@ struct WelcomeView: View {
     private func layout(showcaseHeight: CGFloat?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-            Spacer(minLength: 12)
+            Spacer(minLength: Space.sm)
             if let height = showcaseHeight {
                 showcase
                     .frame(height: height)
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, -12)
-                Spacer(minLength: 16)
+                Spacer(minLength: Space.md)
             }
-            featureDescription.padding(.bottom, 24)
+            featureDescription.padding(.bottom, Space.xl)
             featurePicker
-            Spacer(minLength: 20)
+            Spacer(minLength: Space.lg)
             startButton
         }
     }
 
     private var featureDescription: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.sm) {
             Text(feature.title)
                 .font(.largeTitle.bold())
                 .tracking(-1)
@@ -197,35 +195,24 @@ struct WelcomeView: View {
         .transition(.opacity)
     }
 
-    @ViewBuilder private var startButton: some View {
-        if #available(iOS 26, *), !reduceTransparency {
-            Button(action: advanceFromIntroduction) { startLabel }
-                .buttonStyle(.glassProminent)
-                .buttonBorderShape(.capsule)
-                .tint(Palette.coral)
-                .accessibilityIdentifier("finishOnboarding")
-        } else {
-            Button(action: advanceFromIntroduction) { startLabel }
-                .buttonStyle(PrimaryButton())
-                .accessibilityIdentifier("finishOnboarding")
+    private var startButton: some View {
+        Button(action: advanceFromIntroduction) {
+            HStack(spacing: 8) {
+                Text(includesSetup ? "次へ" : "はじめる")
+                Image(systemName: "arrow.right").font(.body.bold())
+            }
         }
-    }
-
-    private var startLabel: some View {
-        HStack(spacing: 8) {
-            Text(includesSetup ? "次へ" : "はじめる")
-            Image(systemName: "arrow.right").font(.body.bold())
-        }
-        .font(.title3.bold())
-        .frame(maxWidth: .infinity, minHeight: 52)
+        .buttonStyle(PrimaryButton())
+        .accessibilityIdentifier("finishOnboarding")
     }
 
     private var header: some View {
         HStack(spacing: 10) {
             Image("BrandIcon").resizable().frame(width: 36, height: 36)
-                .clipShape(RoundedRectangle(cornerRadius: 11))
+                .clipShape(.rect(cornerRadius: 10))
                 .accessibilityHidden(true)
-            Text("FoLog").font(.system(size: 24, weight: .heavy, design: .rounded)).tracking(-0.8)
+            Text("FoLog").font(.system(.title2, design: .rounded, weight: .black)).tracking(-0.8)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             Spacer()
             Text("使い方").font(.caption).foregroundStyle(Palette.secondary).dynamicTypeSize(...DynamicTypeSize.xxLarge)
             motionButton
@@ -235,10 +222,10 @@ struct WelcomeView: View {
     private var motionButton: some View {
         Button { paused.toggle() } label: {
             Image(systemName: paused ? "play.fill" : "pause.fill")
-                .font(.system(size: 13, weight: .bold))
-                .frame(width: 44, height: 44)
-                .modifier(WelcomeGlass(interactive: true))
+                .font(.footnote.bold())
                 .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace))
+                .frame(width: 44, height: 44)
+                .glass(interactive: true, in: Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(paused ? "アニメーションを再生" : "アニメーションを停止")
@@ -257,28 +244,30 @@ struct WelcomeView: View {
                     Spacer()
                     Image(systemName: "chevron.up.chevron.down").font(.body.bold())
                 }
-                .padding(.horizontal, 20).padding(.vertical, 12)
-                .modifier(WelcomeGlass(interactive: true))
+                .padding(.horizontal, Space.lg).padding(.vertical, Space.sm)
+                .glass(interactive: true)
             }
             .foregroundStyle(Palette.ink)
             .accessibilityLabel("紹介する機能")
             .accessibilityValue(feature.label)
-        } else { GlassControls {
-            HStack(spacing: 4) {
-                ForEach(WelcomeFeature.allCases, id: \.self) { item in
-                    Button {
-                        select(item)
-                    } label: {
-                        featureLabel(item)
+        } else {
+            GlassEffectContainer {
+                HStack(spacing: 4) {
+                    ForEach(WelcomeFeature.allCases, id: \.self) { item in
+                        Button {
+                            select(item)
+                        } label: {
+                            featureLabel(item)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("welcomeFeature\(item.rawValue)")
+                        .accessibilityAddTraits(feature == item ? .isSelected : [])
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("welcomeFeature\(item.rawValue)")
-                    .accessibilityAddTraits(feature == item ? .isSelected : [])
                 }
+                .padding(5)
+                .background(Palette.surface, in: Capsule())
             }
-            .padding(5)
-            .background(Palette.surface, in: Capsule())
-        } }
+        }
     }
 
     private func select(_ item: WelcomeFeature) {
@@ -293,15 +282,9 @@ struct WelcomeView: View {
             .frame(maxWidth: .infinity, minHeight: 48)
             .contentShape(Capsule())
         if feature == item {
-            if #available(iOS 26, *), !reduceTransparency {
-                label.glassEffect(.regular.tint(Palette.peach.opacity(0.35)).interactive())
-                    .glassEffectID("welcomeSelection", in: selection)
-                    .foregroundStyle(Palette.ink)
-            } else {
-                label.background(Palette.background, in: Capsule())
-                    .matchedGeometryEffect(id: "welcomeSelection", in: selection)
-                    .foregroundStyle(Palette.ink)
-            }
+            label.foregroundStyle(Palette.onYellow)
+                .glass(tint: Palette.yellow, interactive: true)
+                .glassEffectID("welcomeSelection", in: selection)
         } else { label.foregroundStyle(Palette.secondary) }
     }
 
@@ -318,10 +301,10 @@ struct WelcomeView: View {
         // These are local demonstrations. They never start a session, use the camera,
         // download a model, or publish presence.
         ZStack {
-            Circle().fill(Palette.butter.opacity(colorScheme == .dark ? 0.13 : 0.55))
-                .frame(width: 280, height: 280)
-                .offset(x: 30, y: -12)
-                .modifier(WelcomeFloat(active: animating, distance: 7))
+            StageField(animated: animating)
+                .frame(width: 268, height: 300).clipShape(.rect(cornerRadius: 48))
+                .rotationEffect(.degrees(-5))
+                .modifier(WelcomeFloat(active: animating, distance: 6))
             Group {
                 switch feature {
                 case .timer: WelcomeClipDemo(day: false, animating: animating)
@@ -333,21 +316,6 @@ struct WelcomeView: View {
             .transition(reduceMotion ? .opacity : .asymmetric(insertion: .scale(scale: 0.88).combined(with: .opacity), removal: .opacity))
         }
         .frame(width: 350, height: 340)
-    }
-}
-
-private struct WelcomeGlass: ViewModifier {
-    var tint: Color = .clear
-    var interactive = false
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    func body(content: Content) -> some View {
-        if #available(iOS 26, *), !reduceTransparency {
-            content.glassEffect(.regular.tint(tint).interactive(interactive), in: .capsule)
-        } else {
-            content.background(Palette.surface, in: Capsule())
-                .overlay(Capsule().strokeBorder(Palette.line))
-        }
     }
 }
 
@@ -364,166 +332,36 @@ private struct WelcomeFloat: ViewModifier {
     }
 }
 
-private struct WelcomeTimerDemo: View {
-    let animating: Bool
-    @State private var seconds = 0
-    @State private var appeared = false
-
-    var body: some View {
-        GlassControls {
-            ZStack {
-                Image("SunMark").resizable().scaledToFit()
-                    .frame(width: 68, height: 68)
-                    .rotationEffect(.degrees(-12))
-                    .offset(x: -122, y: -102)
-                    .modifier(WelcomeFloat(active: animating, distance: 9))
-                ZStack {
-                    Circle().fill(Palette.background)
-                        .shadow(color: Palette.coral.opacity(0.1), radius: 24, y: 12)
-                    Circle().stroke(Palette.coral.opacity(0.12), lineWidth: 11)
-                    Circle().trim(from: 0, to: appeared ? 0.82 - Double(seconds) / 1500 : 0.02)
-                        .stroke(Palette.coral, style: StrokeStyle(lineWidth: 11, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    VStack(spacing: 12) {
-                        HStack(spacing: 5) {
-                            Circle().fill(Palette.coral).frame(width: 6, height: 6)
-                            Text("記録中").font(.caption.bold()).foregroundStyle(Palette.secondary)
-                        }
-                        Text(timeLabel(Double(1500 - seconds)))
-                            .font(.system(size: 56, weight: .bold, design: .rounded))
-                            .tracking(-2).monospacedDigit()
-                            .contentTransition(.numericText(countsDown: true))
-                        Text("英語 · 25分").font(.subheadline.weight(.medium)).foregroundStyle(Palette.secondary)
-                    }
-                }
-                .frame(width: 250, height: 250)
-                .rotationEffect(.degrees(-6))
-                Label("カメラなしでも使える", systemImage: "timer")
-                    .font(.subheadline.bold())
-                    .padding(.horizontal, 18).padding(.vertical, 15)
-                    .modifier(WelcomeGlass(tint: Palette.peach.opacity(0.4)))
-                    .rotationEffect(.degrees(-4))
-                    .offset(x: 26, y: 125)
-                    .modifier(WelcomeFloat(active: animating))
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("タイマーの操作イメージ。英語、25分。カメラなしでも時間を記録できます。")
-        .onAppear { withAnimation(animating ? .spring(duration: 1.2, bounce: 0.12) : nil) { appeared = true } }
-        .task(id: animating) {
-            guard animating else { return }
-            while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(1)) } catch { return }
-                withAnimation(.easeInOut(duration: 0.3)) { seconds = (seconds + 1) % 20 }
-            }
-        }
-    }
-}
-
-private struct WelcomeRecordDemo: View {
-    let animating: Bool
-    @State private var appeared = false
-    private let bars: [CGFloat] = [0.3, 0.58, 0.44, 0.8, 0.63, 0.94, 0.72]
-
-    var body: some View {
-        GlassControls {
-            ZStack {
-                RoundedRectangle(cornerRadius: 32).fill(Palette.peach)
-                    .frame(width: 268, height: 275).rotationEffect(.degrees(8)).offset(x: 9, y: -7)
-                VStack(alignment: .leading, spacing: 17) {
-                    HStack {
-                        Image(systemName: "book.closed.fill").foregroundStyle(Palette.interactive)
-                        Text("英語").font(.headline)
-                        Spacer()
-                        Text("記録のサンプル").font(.caption2).foregroundStyle(Palette.secondary)
-                    }
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text("25").font(.system(size: 48, weight: .bold, design: .rounded)).tracking(-2)
-                        Text("分").font(.headline)
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 4) {
-                            Text("集中の推定").font(.caption).foregroundStyle(Palette.secondary)
-                            Text("76%").font(.title3.bold()).foregroundStyle(Palette.interactive)
-                        }
-                    }
-                    HStack(alignment: .bottom, spacing: 8) {
-                        ForEach(bars.indices, id: \.self) { index in
-                            Capsule().fill(index == 5 ? Palette.coral : Palette.peach)
-                                .frame(height: appeared ? 60 * bars[index] : 4)
-                                .frame(maxWidth: .infinity)
-                                .animation(animating ? .spring(duration: 0.8, bounce: 0.2).delay(Double(index) * 0.07) : nil, value: appeared)
-                        }
-                    }.frame(height: 60, alignment: .bottom)
-                    HStack {
-                        Text("集中の実感").font(.caption).foregroundStyle(Palette.secondary)
-                        Spacer()
-                        Text("4 / 5").font(.subheadline.bold())
-                    }
-                }
-                .padding(24).frame(width: 284)
-                .background(Palette.background, in: RoundedRectangle(cornerRadius: 32))
-                .overlay(RoundedRectangle(cornerRadius: 32).strokeBorder(Palette.line))
-                .shadow(color: Palette.coral.opacity(0.08), radius: 22, y: 12)
-                .rotationEffect(.degrees(-4))
-                Label("記録しました", systemImage: "checkmark.circle.fill")
-                    .font(.subheadline.bold()).foregroundStyle(Palette.interactive)
-                    .padding(.horizontal, 20).padding(.vertical, 15)
-                    .modifier(WelcomeGlass(tint: Palette.butter.opacity(0.45)))
-                    .offset(x: 44, y: 138)
-                    .modifier(WelcomeFloat(active: animating))
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("記録のサンプル。英語25分、集中の推定76パーセント、自分の集中の実感4、5段階中。")
-        .onAppear { appeared = true }
-    }
-}
-
 private struct WelcomeFriendsDemo: View {
     let animating: Bool
 
     var body: some View {
-        GlassControls {
+        GlassEffectContainer {
             ZStack {
-                Text("表示のサンプル").font(.caption2).foregroundStyle(Palette.secondary).offset(y: -148)
-                Circle().stroke(Palette.coral.opacity(0.16), style: StrokeStyle(lineWidth: 1.5, dash: [4, 7]))
-                    .frame(width: 238, height: 238)
-                Image("SunMark").resizable().scaledToFit().frame(width: 56, height: 56)
-                    .offset(x: 126, y: -114)
-                    .modifier(WelcomeFloat(active: animating, distance: 8))
-                friend(name: "あお", initial: "あ", color: Palette.peach, activity: "勉強中", symbol: "pencil", delay: 0)
-                    .offset(x: -77, y: -58)
-                friend(name: "はる", initial: "は", color: Palette.sky, activity: "読書中", symbol: "book.closed", delay: 1)
-                    .offset(x: 80, y: 28)
-                Label("友だちの活動がわかる", systemImage: "person.2.fill")
-                    .font(.subheadline.bold())
-                    .padding(.horizontal, 20).padding(.vertical, 15)
-                    .modifier(WelcomeGlass(tint: Palette.mint.opacity(0.35)))
-                    .rotationEffect(.degrees(-4))
-                    .offset(x: -6, y: 133)
-                    .modifier(WelcomeFloat(active: animating, distance: 4))
+                friend(name: "あお", initial: "あ", color: Palette.peach, activity: "勉強中", symbol: "pencil", up: true)
+                    .offset(x: -62, y: -52)
+                friend(name: "はる", initial: "は", color: Palette.sky, activity: "読書中", symbol: "book.closed", up: false)
+                    .offset(x: 64, y: 44)
             }
         }
+        .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("友だちの画面のサンプル。あお、勉強中。はる、読書中。共有する記録は自分で選べます。")
     }
 
-    private func friend(name: String, initial: String, color: Color, activity: String, symbol: String, delay: Double) -> some View {
+    private func friend(name: String, initial: String, color: Color, activity: String, symbol: String, up: Bool) -> some View {
         VStack(spacing: 10) {
             Text(initial).font(.system(size: 35, weight: .bold, design: .rounded))
-                .foregroundStyle(.black.opacity(0.8))
+                .foregroundStyle(Palette.onTint)
                 .frame(width: 90, height: 90)
                 .background(color, in: Circle())
-                .overlay(alignment: .bottomTrailing) {
-                    Circle().fill(.green).frame(width: 17, height: 17)
-                        .overlay(Circle().stroke(Palette.background, lineWidth: 3))
-                }
-            Text(name).font(.headline)
-            Label(activity, systemImage: symbol).font(.caption.bold())
+                .overlay(Circle().strokeBorder(Palette.yellow, lineWidth: 4))
+            Text(name).font(.headline).foregroundStyle(.white)
+            Label(activity, systemImage: symbol).font(.caption.bold()).foregroundStyle(.white)
                 .padding(.horizontal, 14).padding(.vertical, 10)
-                .modifier(WelcomeGlass())
+                .glass()
         }
-        .modifier(WelcomeFloat(active: animating, distance: delay == 0 ? 6 : -6))
+        .modifier(WelcomeFloat(active: animating, distance: up ? 6 : -6))
     }
 }
 

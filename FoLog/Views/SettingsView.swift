@@ -11,61 +11,88 @@ struct SettingsView: View {
     @State private var deleting = false
     @State private var signingOut = false
     @State private var showingWelcome = false
+    @State private var profileName = ""
+    @State private var profileAvatar = 0
+
+    private func loadProfile() {
+        let key = "folog.profile." + (social.userID?.uuidString ?? "local")
+        profileName = UserDefaults.standard.string(forKey: key + ".name") ?? UserDefaults.standard.string(forKey: "folog.profile.local.name") ?? ""
+        profileAvatar = UserDefaults.standard.integer(forKey: key + ".avatar")
+    }
+
     var body: some View {
+        @Bindable var social = social
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 32) {
-                    Text("設定").font(.largeTitle.bold()).tracking(-1)
-                    Group {
-                        VStack(alignment: .leading, spacing: 12) {
-                            sectionTitle("プロフィール")
+                VStack(alignment: .leading, spacing: 24) {
+                    HStack {
+                        Text("設定").font(.largeTitle.bold()).tracking(-1)
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        SheetCloseButton(floating: true)
+                    }
+                    settingsSection("プロフィール") {
+                        settingsGroup {
                             Button { editingProfile = true } label: {
                                 HStack(spacing: 16) {
-                                    Image(systemName: "person.crop.circle").font(.largeTitle)
+                                    ProfileAvatar(name: profileName.isEmpty ? "自分" : profileName, style: profileAvatar, size: 44)
+                                        .accessibilityHidden(true)
                                     Text("プロフィールを編集").font(.headline)
-                                    Spacer(); Image(systemName: "chevron.right")
-                                }.padding(24).background(Palette.surface, in: Capsule())
+                                    Spacer(minLength: 4)
+                                    chevron
+                                }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
                             }.buttonStyle(.plain)
                         }
                     }
-                    VStack(alignment: .leading, spacing: 12) {
-                        sectionTitle("目標")
-                        Card {
-                            GoalTimeControl(title: "1日", minutes: $dailyGoal, bounds: 10...600, step: 10, presets: [30, 60, 120, 180], identifier: "dailyGoal")
-                            Divider().padding(.vertical, 8)
-                            GoalTimeControl(title: "1週間", minutes: $weeklyGoal, bounds: 30...4200, step: 30, presets: [300, 600, 900, 1200], identifier: "weeklyGoal")
+                    settingsSection("目標") {
+                        SettingsGoalEditor(dailyGoal: $dailyGoal, weeklyGoal: $weeklyGoal)
+                    }
+                    settingsSection("アプリ") {
+                        settingsGroup {
+                            NavigationLink { RecordingPreferencesView() } label: { settingsRow("撮影の設定") }
+                                .accessibilityIdentifier("recordingSettings")
+                            rowDivider
+                            NavigationLink { NotificationPreferencesView() } label: { settingsRow("通知") }
+                                .accessibilityIdentifier("notificationSettings")
+                            rowDivider
+                            NavigationLink { AIModelView() } label: { settingsRow("AI自動分類") }
                         }
                     }
-                    VStack(alignment: .leading, spacing: 12) {
-                        sectionTitle("撮影と通知")
-                        NavigationLink { RecordingPreferencesView() } label: { settingsRow("撮影の設定") }
-                            .buttonStyle(.plain).accessibilityIdentifier("recordingSettings")
-                        NavigationLink { NotificationPreferencesView() } label: { settingsRow("通知") }
-                            .buttonStyle(.plain).accessibilityIdentifier("notificationSettings")
+                    settingsSection("友だち") {
+                        settingsGroup {
+                            Toggle("活動を共有", isOn: $social.sharePresence)
+                                .padding(.horizontal, 20).padding(.vertical, 14)
+                                .accessibilityIdentifier("sharePresenceSetting")
+                        }
                     }
-                    VStack(alignment: .leading, spacing: 12) {
-                        sectionTitle("AI自動分類")
-                        NavigationLink { AIModelView() } label: { settingsRow("AI自動分類") }.buttonStyle(.plain)
-                    }
-                    VStack(alignment: .leading, spacing: 12) {
-                        sectionTitle("FoLogについて")
-                        Button { showingWelcome = true } label: { settingsRow("使い方を見る") }.buttonStyle(.plain)
-                        NavigationLink { PrivacyDetailsView() } label: { settingsRow("プライバシー") }.buttonStyle(.plain)
-                        NavigationLink { LicenseView() } label: { settingsRow("ライセンス") }.buttonStyle(.plain)
-                        Text("FoLog 0.1 · 開発版").font(.footnote).foregroundStyle(Palette.secondary).padding(.horizontal, 8)
+                    settingsSection("FoLogについて") {
+                        settingsGroup {
+                            Button { showingWelcome = true } label: { settingsRow("使い方を見る") }
+                            rowDivider
+                            NavigationLink { PrivacyDetailsView() } label: { settingsRow("プライバシー") }
+                            rowDivider
+                            NavigationLink { LicenseView() } label: { settingsRow("ライセンス") }
+                        }
+                        Text("FoLog 0.1 · 開発版").font(.footnote).foregroundStyle(Palette.secondary)
+                            .padding(.horizontal, 4)
                     }
                     if social.userID != nil {
-                        VStack(spacing: 12) {
-                            Button { signingOut = true } label: { settingsRow("ログアウト", chevron: false) }.buttonStyle(.plain)
+                        settingsGroup {
+                            Button { signingOut = true } label: { settingsRow("ログアウト", chevron: false) }
+                            rowDivider
                             Button(role: .destructive) { deleting = true } label: {
                                 settingsRow("アカウントを削除", chevron: false).foregroundStyle(.red)
-                            }.buttonStyle(.plain)
+                            }
                         }
                     }
-                }.padding(24).readableContent()
-            }.toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
+                }.padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 28).readableContent()
+            }
+            .background(Palette.background)
+            .toolbar(.hidden, for: .navigationBar)
         }.tint(Palette.interactive)
-        .sheet(isPresented: $editingProfile) { ProfileEditorView().fologSheet() }
+        .onAppear { loadProfile() }
+        .sheet(isPresented: $editingProfile, onDismiss: { loadProfile() }) { ProfileEditorView().fologSheet() }
         .fullScreenCover(isPresented: $showingWelcome) { WelcomeView { showingWelcome = false } }
         .confirmationDialog("ログアウトしますか？", isPresented: $signingOut, titleVisibility: .visible) {
             Button("ログアウト") { Task { await social.signOut(context: context) } }
@@ -75,11 +102,142 @@ struct SettingsView: View {
             Button("OK") { social.errorMessage = nil }
         } message: { Text(social.errorMessage ?? "") }
     }
-    private func sectionTitle(_ title: String) -> some View { Text(title).font(.subheadline).foregroundStyle(Palette.secondary).padding(.horizontal, 8) }
+
+    private func settingsSection<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).font(.subheadline).foregroundStyle(Palette.secondary)
+                .padding(.horizontal, 4).accessibilityAddTraits(.isHeader)
+            content()
+        }
+    }
+    private func settingsGroup<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(spacing: 0, content: content)
+            .buttonStyle(.plain)
+            .background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
+    }
+    private var rowDivider: some View { Divider().padding(.horizontal, 20) }
+    private var chevron: some View {
+        Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+            .foregroundStyle(Palette.secondary).accessibilityHidden(true)
+    }
     private func settingsRow(_ title: String, chevron: Bool = true) -> some View {
-        HStack { Text(title).font(.body.weight(.medium)); Spacer(); if chevron { Image(systemName: "chevron.right") } }
-            .padding(.horizontal, 24).padding(.vertical, 24).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.surface, in: Capsule()).contentShape(Capsule())
+        HStack(spacing: 12) {
+            Text(title).font(.body.weight(.medium))
+            Spacer(minLength: 4)
+            if chevron { self.chevron }
+        }.padding(.horizontal, 20).padding(.vertical, 17)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .contentShape(Rectangle())
+    }
+}
+
+private struct SettingsGoalEditor: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Binding var dailyGoal: Int
+    @Binding var weeklyGoal: Int
+    @State private var period = GoalPeriod.daily
+    @State private var dailyDraft: Int
+    @State private var weeklyDraft: Int
+
+    init(dailyGoal: Binding<Int>, weeklyGoal: Binding<Int>) {
+        _dailyGoal = dailyGoal
+        _weeklyGoal = weeklyGoal
+        _dailyDraft = State(initialValue: dailyGoal.wrappedValue)
+        _weeklyDraft = State(initialValue: weeklyGoal.wrappedValue)
+    }
+
+    private var draft: Int { period == .daily ? dailyDraft : weeklyDraft }
+    private var hasChanges: Bool { dailyDraft != dailyGoal || weeklyDraft != weeklyGoal }
+    private var minuteChoices: [Int] { period.minuteChoices(hour: draft / 60, preserving: draft % 60) }
+    private var hours: Binding<Int> {
+        Binding(get: { draft / 60 }, set: { hour in
+            let choices = period.minuteChoices(hour: hour, preserving: draft % 60)
+            let minute = choices.min(by: { abs($0 - draft % 60) < abs($1 - draft % 60) }) ?? 0
+            setDraft(hour * 60 + minute)
+        })
+    }
+    private var minutes: Binding<Int> {
+        Binding(get: { draft % 60 }, set: { setDraft(draft / 60 * 60 + $0) })
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Picker("目標の期間", selection: $period) {
+                Text("1日").tag(GoalPeriod.daily)
+                Text("1週間").tag(GoalPeriod.weekly)
+            }.pickerStyle(.segmented).accessibilityIdentifier("goalPeriod")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { goalSummary }
+                VStack(spacing: 6) { goalSummary }
+            }.font(.footnote).foregroundStyle(Palette.secondary)
+                .frame(maxWidth: .infinity)
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    Picker("目標の時間", selection: hours) {
+                        ForEach(0...period.maximumHours, id: \.self) { Text("\($0)").font(.system(.title2, design: .rounded, weight: .bold)).tag($0) }
+                    }.accessibilityIdentifier("goalHours")
+                    Picker("目標の分", selection: minutes) {
+                        ForEach(minuteChoices, id: \.self) { Text(String(format: "%02d", $0)).font(.system(.title2, design: .rounded, weight: .bold)).tag($0) }
+                    }.accessibilityIdentifier("goalMinutes")
+                }
+                .pickerStyle(.wheel).labelsHidden()
+                .frame(height: 144).clipped()
+                .background {
+                    Capsule().fill(Palette.yellow.opacity(colorScheme == .dark ? 0.23 : 0.7)).frame(height: 44).padding(.horizontal, Space.sm)
+                        .accessibilityHidden(true)
+                }
+                .id(period)
+                HStack {
+                    Text("時間").frame(maxWidth: .infinity)
+                    Text("分").frame(maxWidth: .infinity)
+                }.font(.footnote).foregroundStyle(Palette.secondary).accessibilityHidden(true)
+            }
+            // A wheel stays usable at large text sizes; surrounding labels still scale fully.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            HStack {
+                Spacer()
+                Button("完了") {
+                    // Commit both drafts so switching periods never silently drops an edit.
+                    dailyGoal = dailyDraft
+                    weeklyGoal = weeklyDraft
+                }.buttonStyle(PrimaryButton(compact: true))
+                    .disabled(!hasChanges).accessibilityIdentifier("saveGoals")
+            }
+        }.padding(16).background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
+            .sensoryFeedback(.selection, trigger: draft)
+    }
+
+    @ViewBuilder private var goalSummary: some View {
+        HStack(spacing: 4) {
+            Text("1日")
+            Text(duration(dailyGoal)).accessibilityIdentifier("dailyGoalValue")
+        }.accessibilityElement(children: .combine)
+        HStack(spacing: 4) {
+            Text("1週間")
+            Text(duration(weeklyGoal)).accessibilityIdentifier("weeklyGoalValue")
+        }.accessibilityElement(children: .combine)
+    }
+    private func setDraft(_ value: Int) {
+        let bounded = min(period.bounds.upperBound, max(period.bounds.lowerBound, value))
+        if period == .daily { dailyDraft = bounded } else { weeklyDraft = bounded }
+    }
+    private func duration(_ value: Int) -> String {
+        if value < 60 { return "\(value)分" }
+        return value % 60 == 0 ? "\(value / 60)時間" : "\(value / 60)時間\(value % 60)分"
+    }
+}
+
+// Bounds and increments match the existing stored goals; opening settings never rewrites them.
+enum GoalPeriod: Hashable {
+    case daily, weekly
+    var bounds: ClosedRange<Int> { self == .daily ? 10...600 : 30...4200 }
+    var maximumHours: Int { bounds.upperBound / 60 }
+    var step: Int { self == .daily ? 10 : 30 }
+    func minuteChoices(hour: Int, preserving minute: Int) -> [Int] {
+        var choices = Array(stride(from: 0, to: 60, by: step))
+        // Retain legacy values until the user chooses a new value.
+        if (0..<60).contains(minute) { choices.append(minute) }
+        return Array(Set(choices)).filter { bounds.contains(hour * 60 + $0) }.sorted()
     }
 }
 struct PrivacyDetailsView: View {
@@ -127,10 +285,10 @@ struct ProfileEditorView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     Text("プロフィール").font(.largeTitle.bold())
-                    ProfileAvatar(name: name.isEmpty ? "自分" : name, style: avatar).frame(maxWidth: .infinity).padding(.vertical, 12)
+                    ProfileAvatar(name: name.isEmpty ? "自分" : name, style: avatar, size: 96).frame(maxWidth: .infinity).padding(.vertical, 12)
                     VStack(alignment: .leading, spacing: 12) {
                         Text("名前").font(.headline)
-                        TextField("名前", text: $name).textContentType(.nickname).autocorrectionDisabled().padding(22).background(Palette.surface, in: RoundedRectangle(cornerRadius: 24))
+                        TextField("名前", text: $name).textContentType(.nickname).autocorrectionDisabled().padding(Space.lg).background(Palette.surface, in: .rect(cornerRadius: Radius.md))
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         Text("色").font(.headline)
@@ -138,7 +296,7 @@ struct ProfileEditorView: View {
                             ForEach(0..<4, id: \.self) { index in
                                 Button { avatar = index } label: {
                                     Circle().fill(Palette.avatar(index)).frame(width: 44, height: 44)
-                                        .overlay { if avatar == index { Image(systemName: "checkmark").font(.headline).foregroundStyle(.black) } }
+                                        .overlay { if avatar == index { Image(systemName: "checkmark").font(.headline).foregroundStyle(Palette.onTint) } }
                                         .padding(5).overlay(Circle().stroke(avatar == index ? Palette.ink : .clear, lineWidth: 2))
                                 }.buttonStyle(.plain).accessibilityLabel(colors[index]).accessibilityAddTraits(avatar == index ? .isSelected : [])
                             }
@@ -153,7 +311,7 @@ struct ProfileEditorView: View {
                             if social.errorMessage == nil { UserDefaults.standard.set(trimmed, forKey: profileKey + ".name"); UserDefaults.standard.set(avatar, forKey: profileKey + ".avatar"); dismiss() }
                         }
                     }.buttonStyle(PrimaryButton()).disabled(saving || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }.padding(24)
+                }.padding(Space.xl).readableContent()
             }.toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
         }.onAppear { name = UserDefaults.standard.string(forKey: profileKey + ".name") ?? UserDefaults.standard.string(forKey: "folog.profile.local.name") ?? ""; avatar = UserDefaults.standard.integer(forKey: profileKey + ".avatar") }
         .alert("保存できませんでした", isPresented: Binding(get: { social.errorMessage != nil }, set: { if !$0 { social.errorMessage = nil } })) { Button("OK") { social.errorMessage = nil } } message: { Text(social.errorMessage ?? "") }
@@ -179,13 +337,13 @@ struct AccountDeletionView: View {
                             if deleted { dismiss() }
                         }
                     }.buttonStyle(PrimaryButton()).disabled(deleting || social.busy)
-                }.padding(24)
+                }.padding(Space.xl).readableContent()
             }.toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
         }.interactiveDismissDisabled(deleting)
         .alert("削除できませんでした", isPresented: Binding(get: { social.errorMessage != nil }, set: { if !$0 { social.errorMessage = nil } })) { Button("OK") { social.errorMessage = nil } } message: { Text(social.errorMessage ?? "") }
     }
 }
 struct LicenseView: View {
-    var body: some View { ScrollView { VStack(alignment: .leading, spacing: 24) { Text("LFM3-VL-2B").font(.headline); Text(text("LFM-LICENSE")); Text("llama.cpp (MIT)").font(.headline); Text(text("LLAMA-LICENSE")); Text("MLX Swift / MLX Swift LM (MIT)").font(.headline); Text(text("ThirdParty-LICENSES")) }.font(.caption).textSelection(.enabled).padding(24) }.navigationTitle("ライセンス") }
-    private func text(_ name: String) -> String { Bundle.main.url(forResource: name, withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "ライセンスはプロジェクトのdocsフォルダーにも同梱しています。" }
+    var body: some View { ScrollView { VStack(alignment: .leading, spacing: 24) { Text("LFM3-VL-2B").font(.headline); Text(text("LFM-LICENSE")); Text("llama.cpp (MIT)").font(.headline); Text(text("LLAMA-LICENSE")); Text("MLX Swift / MLX Swift LM (MIT)").font(.headline); Text(text("ThirdParty-LICENSES")) }.font(.caption).textSelection(.enabled).padding(Space.xl).readableContent() }.background(Palette.background).navigationTitle("ライセンス").navigationBarTitleDisplayMode(.inline) }
+    private func text(_ name: String) -> String { Bundle.main.url(forResource: name, withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "ライセンスの本文を表示できませんでした。" }
 }

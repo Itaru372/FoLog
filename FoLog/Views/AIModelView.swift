@@ -5,22 +5,24 @@ struct AIModelView: View {
     var requiredForStart = false
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                Text("AI自動分類").font(.largeTitle.bold()).tracking(-1)
+            VStack(alignment: .leading, spacing: Space.xl) {
                 if requiredForStart && !installer.installed {
                     Text("開始するにはインストールが必要です")
                         .font(.subheadline).foregroundStyle(Palette.secondary)
                 }
-                Card(color: Palette.butter) {
+                StageCard {
                     HStack {
-                        Image(systemName: "sparkles").font(.system(size: 36)); Spacer()
+                        Image(systemName: "sparkles").font(.system(size: 34, weight: .semibold)).foregroundStyle(Palette.yellow)
+                            .accessibilityHidden(true)
+                        Spacer()
                         Text(installer.installed ? "インストール済み" : "未インストール")
-                            .font(.caption.bold()).padding(10).background(.white.opacity(0.7), in: Capsule())
+                            .font(.caption.bold()).padding(.horizontal, Space.sm).padding(.vertical, Space.xs)
+                            .background(.white.opacity(0.18), in: Capsule())
                     }
-                    Text("教科や活動を、自動で記録。") .font(.title2.bold())
+                    Text("教科や活動を、自動で記録。").font(.title2.bold()).padding(.top, Space.xs)
                     Text("約" + ByteCountFormatter.string(fromByteCount: installer.choice.bytes, countStyle: .file))
-                        .font(.subheadline).foregroundStyle(.black.opacity(0.6))
-                }.foregroundStyle(.black)
+                        .font(.subheadline).foregroundStyle(.white.opacity(0.75))
+                }
                 if installer.downloading {
                     ProgressView(value: installer.progress).tint(Palette.interactive)
                     Text(installer.status).font(.subheadline)
@@ -31,10 +33,10 @@ struct AIModelView: View {
                 } else {
                     Button(installer.errorMessage == nil ? "インストール" : "もう一度試す") { installer.install() }
                         .buttonStyle(PrimaryButton()).accessibilityIdentifier("installAI")
-                    Text("Wi-Fiでのダウンロードがおすすめです") .font(.footnote).foregroundStyle(Palette.secondary)
+                    Text("Wi-Fiでのダウンロードがおすすめです").font(.footnote).foregroundStyle(Palette.secondary)
                     if let error = installer.errorMessage { Text(error).font(.subheadline).foregroundStyle(Palette.secondary) }
                 }
-            }.padding(24).readableContent()
+            }.padding(Space.xl).readableContent()
         }.background(Palette.background).navigationTitle(requiredForStart ? "はじめる準備" : "AI自動分類").navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -45,11 +47,11 @@ struct AIInstallRequiredView: View {
     var body: some View {
         NavigationStack {
             AIModelView(requiredForStart: true)
-                .safeAreaInset(edge: .bottom) {
+                .safeAreaBar(edge: .bottom) {
                     if installer.installed {
-                        Button("開始") { onReady() }.buttonStyle(PrimaryButton())
+                        Button("開始") { onReady() }.buttonStyle(ShutterButton())
                             .accessibilityIdentifier("startAfterAIInstall")
-                            .padding(24).readableContent().background(Palette.background)
+                            .padding(.horizontal, Space.xl).padding(.vertical, Space.sm).readableContent()
                     }
                 }
                 .toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
