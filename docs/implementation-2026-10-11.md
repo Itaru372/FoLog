@@ -1,5 +1,7 @@
 # 友だち・グループ・端末内AIの実装
 
+> **履歴ステータス（2026-11-18同期）**: 本資料は **2026-10-11時点の過去の実装記録（現在は置換済み項目あり）** です。現行コードでは設定項目が「設定 → AI自動分類」（`SettingsView.swift:51`）、AIモデル選択が `LFM2.5-VL-450M` (MLX) / `LFM3-VL-2B` (GGUF)（`AIModelPolicy.swift:32-42`）、配色が CLIP POP の青・黄色基調（`FocusDesign.swift`）へ更新されています。最新の同期状況は [DOC_IMPLEMENTATION_SYNC.md](DOC_IMPLEMENTATION_SYNC.md) を参照してください。
+
 2026-10-11。対象は `FoLog.xcodeproj` / `FoLog` / `jp.folog.app`。
 
 ## 実装した内容

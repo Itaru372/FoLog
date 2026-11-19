@@ -4,7 +4,7 @@
 
 ## 現在の状態
 
-- iOS「友だち」の入口を「パスキーでログイン」に変更。Apple entitlementは現在のビルドから除去し、Personal Teamで不要な権限を要求しない。
+- iOS「友だち」（`FriendsView.swift:33-36`）の入口を「パスキーでログイン」に変更。Apple entitlementは現在のビルドから除去し（`FoLog/FoLog.entitlements` は空）、Personal Teamで不要な権限を要求しない。**注記（2026-11-18同期）**: 招待リンク受諾画面 `InviteAcceptView`（`InviteViews.swift:147-149`）のみ `SignInWithAppleButton` が未置換のまま残っており、`P0-4`（`CODEX_HANDOFF.md`）としてパスキーログインへの統一修正を予定している。
 - `ASWebAuthenticationSession`でWeb画面を開く。パスキーはSupabase Authがチャレンジ・署名・オリジンを検証。Face IDなどの本人確認を必須とする。
 - 初回はメール確認リンクから登録し、パスキーを作成。紛失時は同じメールで復旧できる。メール認証だけでその回を続けることも可能。
 - メールを開いてSafariに移った場合も、保留中のログイン操作に一致する暗号化コールバックだけを受理。アプリを終了・ログイン画面をキャンセルした場合はやり直す。
@@ -50,7 +50,7 @@ RP IDはパスキーが登録されるドメインなので変更しない。App
 - Deno: `deno test supabase/functions/delete-account/fresh-auth.test.ts`、1 passed。期限切れ、未来、匿名、token_refreshなどを拒否。`deno check .../index.ts`成功。
 - 実Supabaseへの公開キーでのチャレンジ要求: challenge ID / challenge / 指定RP IDを取得できた。
 - Web画面: IABの通常幅および390×844で表示、メール欄の開閉と必須入力、アプリ操作のないURLの拒否を確認。2026-10-12に公開Vercel URLでもテスト用の公開鍵・stateによるログイン画面と、引数なしURLの拒否を確認。メール送信・実認証はしていない。
-- 既存デザインからブランド画像、白い背景、余白、丸いボタン、赤系アクセントを継承。小さな認証画面の追加なので新しいデザイン案は生成していない。スマホ幅で文言・入力欄・主ボタン・補足文・上下余白を確認。表示文言はHTMLと表示結果で一致。
+- 2026-10-12作成時点の既存デザイン（Close Circle期）からブランド画像（`web/auth/brand.png`）、白い背景、余白、丸いボタン、赤系アクセント（`web/auth/style.css` `--accent: #b8402b`）を継承している。**注記（2026-11-18同期）**: iOS本体が 2026-10-26 に CLIP POP（青・黄色基調の `AppIcon.png` / `BrandIcon.png`）へ移行したため、現在の `web/auth/` の配色・アイコンは本体と乖離している（`P2-7` / **未実装の更新予定**）。小さな認証画面の追加なので新しいデザイン案は生成していない。スマホ幅で文言・入力欄・主ボタン・補足文・上下余白を確認。表示文言はHTMLと表示結果で一致。
 - DBスキーマ・RLSはこの変更では触らない。既存advisorsの公開`rls_auto_enable()`と既存ソーシャルRPCのSECURITY DEFINER通知は別作業。非公開招待テーブルのRLS policyなし通知はdeny-by-defaultの既存設定。
 
 ## リリース時にAppleへ移行

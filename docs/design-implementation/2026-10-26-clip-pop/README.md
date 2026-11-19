@@ -1,5 +1,7 @@
 # FoLog CLIP POP 実装
 
+> **同期注記（2026-11-18）**: 本資料は 2026-10-26 時点の CLIP POP 初回実装記録です。その後の操作・レイアウト変更（2026-10-29〜2026-11-01）により、現在のホーム画面（`TodayView.swift:35-48`）は上部に `TodayFocusProgress`（今日の集中時間と目標メーター）、その下に「今日の動画」の単一サマリ行を配置し、ホーム上の「1回ごとのカード」は廃止されています。また、開始前には `cameraEnabled` に関わらず AI準備チェック（`AIInstallRequiredView`）が行われます。最新の全体構造と残課題は [APP_INVENTORY.md](../../APP_INVENTORY.md) / [DOC_IMPLEMENTATION_SYNC.md](../../DOC_IMPLEMENTATION_SYNC.md) を参照してください。
+
 2026-10-26。採用案は [03 CLIP POP](../../design-exploration/2026-10-15-timelapse/03-clip-pop.png)。既存のSwiftUIアプリを、勉強の動画を残して見返す流れへ変更した。
 
 ## 画面
