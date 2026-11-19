@@ -1,5 +1,7 @@
 # FoLog Close Circle — native iOS design QA
 
+> **位置づけ・履歴注記（2026-11-18同期）**: 本ファイルは各時期のデザイン実装における視覚QAログを時系列で保持しています。2026-10-10（Close Circle：クリーム背景・コーラル・310ptリング・`SunMark`中心）および 2026-10-11（Setlog見直し）は**過去の設計記録（現在は2026-10-26 CLIP POP以降の青・黄色基調へ置換済み）**です。現行実装の詳細・未解決UI/UX課題（P0〜P2）は [UI_UX_AUDIT.md](UI_UX_AUDIT.md) / [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) / [DOC_IMPLEMENTATION_SYNC.md](DOC_IMPLEMENTATION_SYNC.md) を参照してください。
+
 2026-10-10。承認された「3 / Close Circle」の明るい修正版を既存SwiftUIアプリに実装。Product Designのimage-to-code / design-qaとSwiftUI Liquid Glassの手順を、ネイティブiOS実装に適用した。
 
 ## 比較対象と状態
@@ -86,27 +88,41 @@ final result: passed
 
 ## 2026-10-11 · 実際のSetlogスクショに基づく見直し
 
-- 分析：[setlog-analysis.md](docs/design-implementation/2026-10-11/setlog-analysis.md)。個人情報・写真・コードは転載していない。
+- 分析：[setlog-analysis.md](design-implementation/2026-10-11/setlog-analysis.md)。個人情報・写真・コードは転載していない。
 - UI：白・グレーの面、大きく短い見出し、共通のログ行、24ptの基準余白。ブランドのコーラルと太陽は継続。
 - 操作：時間選択、ガラスのボタン、シートの閉じる操作、招待・プロフィール編集、任意の振り返りを統一。
 - 可読性：最大文字サイズでの開始・保存を確認。ダークモードの操作色は明るいコーラルへ切り替え、主要ボタンの白文字とのコントラストは濃い塗りで保った。
 - 検証：Debug/Releaseのシミュレータビルド成功。回帰9件＋追加のタブ移動・時間選択保持1件、合計10件が合格。最後の色だけの調整は両構成のビルドと画面で確認。
-- 実装画面：[review.html](docs/design-implementation/2026-10-11/review.html)。実行結果：[verification.json](docs/design-implementation/2026-10-11/verification.json)。友だち画面はメモリ上の架空データ。
+- 実装画面：[review.html](design-implementation/2026-10-11/review.html)。実行結果：[verification.json](design-implementation/2026-10-11/verification.json)。友だち画面はメモリ上の架空データ。
 - 未確認：実機カメラ、端末内AIの判定、Apple認証、友だちとの実通信、iOS 18–25上の代替表示。既存のLFMRuntimeヘッダー警告は残る。
 
 ## 2026-10-26 · CLIP POP
 
 動画を主役にした採用案03の実装へ更新した。以前のClose Circleの画像・検証結果は履歴であり、現在の画面の証拠として使わない。
 
-- 現在の画面：[review.html](docs/design-implementation/2026-10-26-clip-pop/review.html)
-- 比較と調整：[design-qa.md](docs/design-implementation/2026-10-26-clip-pop/design-qa.md)
-- 実装・BGMの対応範囲・本番反映状況：[README.md](docs/design-implementation/2026-10-26-clip-pop/README.md)
-- 検証：[verification.json](docs/design-implementation/2026-10-26-clip-pop/verification.json)
+- 現在の画面：[review.html](design-implementation/2026-10-26-clip-pop/review.html)
+- 比較と調整：[design-qa.md](design-implementation/2026-10-26-clip-pop/design-qa.md)
+- 実装・BGMの対応範囲・本番反映状況：[README.md](design-implementation/2026-10-26-clip-pop/README.md)
+- 検証：[verification.json](design-implementation/2026-10-26-clip-pop/verification.json)
 
-今回の判定は検証したネイティブUIの範囲でpassed。実機の撮影・AI同時負荷、音楽サービスとの連携は未確認。2026-10-26時点で未適用だったSupabaseの変更は、2026-10-27に[本番へ反映](docs/verification-2026-10-27-backend.md)した。
+今回の判定は検証したネイティブUIの範囲でpassed。実機の撮影・AI同時負荷、音楽サービスとの連携は未確認。2026-10-26時点で未適用だったSupabaseの変更は、2026-10-27に[本番へ反映](verification-2026-10-27-backend.md)した。
 
 ## 2026-10-26 · Apple Musicのアプリ内再生
 
-[画面・実装・検証](docs/design-implementation/2026-10-26-apple-music/README.md)。曲選択、範囲指定、選んだ曲の表示、許可拒否時の回復を追加した。動画の主導線と青の操作色を維持し、制作上の指示やMP4の実装説明をUIへ表示していない。
+[画面・実装・検証](design-implementation/2026-10-26-apple-music/README.md)。曲選択、範囲指定、選んだ曲の表示、許可拒否時の回復を追加した。動画の主導線と青の操作色を維持し、制作上の指示やMP4の実装説明をUIへ表示していない。
 
 曲設定の初期スライダーで起きたクラッシュを修正し、単体7件・新規UI2件および既存の動画関連テストを確認した。画像の曲は架空のUIテスト用データ。実際のApple Music接続・音声配信は、App IDのMusicKit App Service設定と実機での確認を要する。UIの合格とサービスの本番接続を混同しない。
+
+## 2026-11-01 — 設定画面（選択された3案目）
+
+final result: passed
+
+設定画面の比較・修正履歴・検証範囲は [今回のデザインQA](design-implementation/2026-11-01-settings/design-qa.md) に記録。参照・初回実装・最終実装を同一画像で比較し、日・週の編集と保存、最大文字、実ダーク表示を確認した。以前の画面のQA記録は上記に保持。
+
+## 2026-10-29〜2026-11-01 関連デザイン実装と 2026-11-18 監査
+
+- 操作改善（2026-10-29）：[README.md](design-implementation/2026-10-29-controls/README.md) / [verification.md](design-implementation/2026-10-29-controls/verification.md)
+- 時間スライド調整（2026-11-01）：[README.md](design-implementation/2026-11-01-duration-slide/README.md) / [release-fix.md](design-implementation/2026-11-01-duration-slide/release-fix.md)
+- 友だち・グループダイアログ（2026-11-01）：[README.md](design-implementation/2026-11-01-friends-dialogs/README.md)
+- 全体設計・UI/UX監査・引き継ぎ（2026-11-18）：[APP_INVENTORY.md](APP_INVENTORY.md) / [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) / [UI_UX_AUDIT.md](UI_UX_AUDIT.md) / [REDESIGN_PLAN.md](REDESIGN_PLAN.md) / [CODEX_HANDOFF.md](CODEX_HANDOFF.md) / [DOC_IMPLEMENTATION_SYNC.md](DOC_IMPLEMENTATION_SYNC.md)
+- 注記：2026-11-18時点のコード精査では、上記の各UI改善後も `FocusTimeline` の色衝突（P0-1）、`FocusReturnCard`・`GroupDetailView` 招待カードのDark Modeコントラスト（P0-2/P0-3）、`InviteAcceptView` の未移行Appleボタン（P0-4）等が検出されている。同日はSimulator実体欠損・容量制約により実画面レンダリング「未確認」。

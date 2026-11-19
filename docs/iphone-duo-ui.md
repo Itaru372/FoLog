@@ -10,9 +10,10 @@
 - safe areaは左右対称とは限らない。操作要素はSwiftUIが提示するsafe area内に置き、背景だけを外へ広げる。
 - 折り目やカメラのreserved regionsを扱うArrangementViewなどのAPIはiOS 27.1で追加された。ArrangementViewを採用する場合はScrollViewの外側に配置する。
 
-## 今回の実装
+## 今回の実装（2026-10-21時点・2026-11-18コード照合済み）
 
-- 集中ホーム、記録中、友だち画面は、regular幅で600pt以上、compact幅で700pt以上の場合に2列を使う。値はコンテンツを収めるための目安であり、duo固有の画面寸法ではない。
+- 記録中（`FocusRoomView`、`TodayView.swift:306`）と友だち画面（`FriendsView.swift:23`）は、`AdaptiveColumns` により regular幅で600pt以上、compact幅で700pt以上の場合に2列を使う。値はコンテンツを収めるための目安であり、duo固有の画面寸法ではない。
+- （**未実装の計画 / 改善候補 P1-9**）集中ホーム（`TodayView`、`TodayView.swift:34-50`）は当初2列対象に含まれていたが、CLIP POP移行後の現行実装では1列（`.readableContent()` `maxWidth: 640`）のみとなっている。2列対応の要否は `REDESIGN_PLAN.md` / `CODEX_HANDOFF.md` にて再整理している。
 - AnyLayoutで列を切り替え、レイアウト変更で子ビューの状態を失わないようにする。アクセシビリティ文字サイズでは1列にする。
 - ログはNavigationSplitViewで一覧と詳細を構成し、システムに列の展開・折りたたみを任せる。選択はセッションIDで保持する。
 - 予定・設定・カメラ確認は標準ツールバーに配置。タブは標準Tab APIを使う。

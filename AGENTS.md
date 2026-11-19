@@ -18,3 +18,11 @@
 - iOSのビルド・Simulator操作はxcode-buildと利用可能なXcodeBuildMCPを優先。必要な機能がなければ標準手段に切り替え、確認できた範囲を明記する。
 - 候補数と確認済みの不具合数を分ける。ビルド、Simulator、実機カメラ、AI推論、共有、音楽サービスの検証結果を混同しない。
 - 無関係な作業や未コミット変更を保護する。
+
+## ビルドとテスト（2026-11-19に確認）
+
+- 対応OSはiOS 26以上。`project.yml` を変えたら `xcodegen generate`。
+- ビルド：`xcodebuild -project FoLog.xcodeproj -scheme FoLog -destination 'platform=iOS Simulator,name=FoLog iPhone 17 Pro' -derivedDataPath work/DerivedData COMPILER_INDEX_STORE_ENABLE=NO ONLY_ACTIVE_ARCH=YES build`
+- テスト：同じ引数で `build-for-testing` のあと `test-without-building`。全件で約13分。実行中は同じ `work/DerivedData` へビルドしない。
+- 画面確認：`xcrun simctl launch <Simulator> jp.folog.app --ui-test --design-preview --reset-controls` に `--design-focus`／`--design-reflection`／`--design-friends`／`--intent-records` を足す。はじめには `--ui-test` のみ。ダークは `xcrun simctl ui <Simulator> appearance dark`。
+- 現在のデザインの考え方と部品は `docs/design-implementation/2026-11-19-viewfinder/README.md`。
