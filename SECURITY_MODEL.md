@@ -52,7 +52,7 @@
 
 ## 既存の対策
 
-- 全テーブル RLS 有効、`anon` 権限剥奪、`private` スキーマに DEFINER 関数を隔離し `search_path=''`。
+- 全テーブル RLS 有効、`anon` 権限剥奪、SECURITY DEFINER 関数は `search_path=''`。グループ関連の内部関数は `private` スキーマに置くが、初期の `can_read`、`ensure_profile`、`create_invite`、`redeem_invite`、`set_presence`、`block_friend` は `public` スキーマにある（`20261007123415_initial_social.sql`）。
 - `can_read`/`social_can_read` で友だち・同一グループかつ非ブロックに限定。
 - 招待: 12 桁ランダム、24 時間・1 回限り、試行 1 分 5 回。
 - Web 認証: CSP（`connect-src` を Supabase に限定）、no-store、no-referrer、frame 拒否、fragment を即時除去、stateと公開鍵で暗号化コールバック、10 分有効。
