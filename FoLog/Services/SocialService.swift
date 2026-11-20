@@ -73,9 +73,11 @@ enum SocialError: LocalizedError {
     private var nonce = ""
     private let webAuthentication = WebAuthentication()
     private var flushing: Task<Void, Never>?
+    private var flushVersion = UUID()
     private var refreshingToken: Task<Data, Error>?
     private var withdrawing = Set<UUID>()
-    private let config = BackendConfig.bundled
+    private let config: BackendConfig?
+    private let transport: (URLRequest) async throws -> (Data, URLResponse)
     var available: Bool {
         #if LOCAL_ONLY
         return false
@@ -95,13 +97,22 @@ enum SocialError: LocalizedError {
             return date
         }; return d
     }()
-    init() {
+    init(config: BackendConfig? = .bundled, transport: @escaping (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }) {
+        self.config = config
+        self.transport = transport
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--ui-test") || ProcessInfo.processInfo.arguments.contains("--design-preview") { return }
         #endif
         guard available else { return }
         if let data = SecureStore.read(), let session = try? decoder.decode(AuthSession.self, from: data) { self.session = session; userID = session.user.id; expiration = Date(timeIntervalSince1970: session.expires_at ?? 0) }
     }
+    #if DEBUG
+    func authenticateForTesting(userID: UUID) {
+        self.userID = userID
+        session = AuthSession(access_token: "test-token", refresh_token: "test-refresh", expires_at: Date.distantFuture.timeIntervalSince1970, expires_in: 3600, user: .init(id: userID))
+        expiration = .distantFuture
+    }
+    #endif
     func signInWithPasskey() async {
         guard !busy else { return }
         busy = true; errorMessage = nil; defer { busy = false }
@@ -185,7 +196,7 @@ enum SocialError: LocalizedError {
         request.setValue("resolution=merge-duplicates", forHTTPHeaderField: "Prefer")
         if authorized { request.setValue("Bearer \(try await accessToken())", forHTTPHeaderField: "Authorization") }
         if let data { request.httpBody = data } else if let object { request.httpBody = try JSONSerialization.data(withJSONObject: object) }
-        let (body, response) = try await URLSession.shared.data(for: request)
+        let (body, response) = try await transport(request)
         guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else { throw SocialError.failed((response as? HTTPURLResponse)?.statusCode ?? 0) }
         return body
     }
@@ -221,6 +232,18 @@ enum SocialError: LocalizedError {
         guard let userID else { return }
         do { _ = try await request("/rest/v1/profiles?id=eq.\(userID)", method: "PATCH", object: ["display_name": String(name.prefix(30)), "avatar": max(0, min(3, avatar))]); await refresh() }
         catch { errorMessage = error.localizedDescription }
+    }
+    func saveProfile(_ profile: LocalProfile, defaults: UserDefaults = .standard) async -> Bool {
+        let sanitized = LocalProfile.sanitized(name: profile.name, avatar: profile.avatar)
+        guard !sanitized.name.isEmpty else { return false }
+        let account = userID
+        errorMessage = nil
+        if account != nil {
+            await updateProfile(name: sanitized.name, avatar: sanitized.avatar)
+            guard errorMessage == nil, userID == account else { return false }
+        }
+        sanitized.save(userID: account, defaults: defaults)
+        return true
     }
     func presence(focusing: Bool) async {
         await presence(activity: focusing ? .focusing : nil)
@@ -285,20 +308,28 @@ enum SocialError: LocalizedError {
     }
     func flush(_ context: ModelContext) async {
         guard available, userID != nil else { return }
+        flushVersion = UUID()
         if let flushing { await flushing.value; return }
-        let task = Task { await performFlush(context) }
+        let task = Task {
+            while userID != nil {
+                let version = flushVersion
+                await performFlush(context)
+                if version == flushVersion { break }
+            }
+        }
         flushing = task; await task.value; flushing = nil
     }
     private func performFlush(_ context: ModelContext) async {
         guard let userID else { return }
         let jobs = (try? context.fetch(FetchDescriptor<ShareJob>())) ?? []
+        var sent = false
         for job in jobs {
             guard !withdrawing.contains(job.sessionID) else { continue }
             guard let card = try? decoder.decode(SharedCard.self, from: job.payload), card.user_id == userID else { continue }
-            do { _ = try await request("/rest/v1/shared_cards", method: "POST", data: job.payload); context.delete(job); try context.save() }
-            catch { errorMessage = "共有は接続が戻ったら再送します。"; break }
+            do { _ = try await request("/rest/v1/shared_cards", method: "POST", data: job.payload); context.delete(job); try context.save(); sent = true }
+            catch { errorMessage = "共有は接続が戻ったら再送します。"; return }
         }
-        await refresh()
+        if sent { await refresh() }
     }
     func unshare(_ session: FocusSession, context: ModelContext) async {
         withdrawing.insert(session.id)

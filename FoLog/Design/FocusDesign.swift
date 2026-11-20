@@ -312,15 +312,18 @@ struct StepBars: View {
 struct LocalProfile: Equatable {
     var name = ""
     var avatar = 0
+    static func sanitized(name: String, avatar: Int) -> LocalProfile {
+        LocalProfile(name: String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30)), avatar: max(0, min(3, avatar)))
+    }
     static func key(_ userID: UUID?) -> String { "folog.profile." + (userID?.uuidString ?? "local") }
-    static func load(userID: UUID?) -> LocalProfile {
-        let defaults = UserDefaults.standard, key = key(userID)
+    static func load(userID: UUID?, defaults: UserDefaults = .standard) -> LocalProfile {
+        let key = key(userID)
         return LocalProfile(name: defaults.string(forKey: key + ".name") ?? defaults.string(forKey: "folog.profile.local.name") ?? "",
                             avatar: defaults.integer(forKey: key + ".avatar"))
     }
-    func save(userID: UUID?) {
+    func save(userID: UUID?, defaults: UserDefaults = .standard) {
         let key = Self.key(userID)
-        UserDefaults.standard.set(name, forKey: key + ".name"); UserDefaults.standard.set(avatar, forKey: key + ".avatar")
+        defaults.set(name, forKey: key + ".name"); defaults.set(avatar, forKey: key + ".avatar")
     }
 }
 

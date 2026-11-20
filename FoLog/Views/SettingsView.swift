@@ -333,6 +333,7 @@ struct ProfileEditorView: View {
                     TextField("名前", text: $name).font(.title3.weight(.semibold)).textContentType(.nickname).autocorrectionDisabled()
                         .submitLabel(.done)
                         .padding(Space.md).background(Palette.surface, in: .rect(cornerRadius: Radius.md))
+                        .disabled(saving)
                     HStack(spacing: Space.sm) {
                         ForEach(0..<4, id: \.self) { index in
                             Button { avatar = index } label: {
@@ -341,13 +342,14 @@ struct ProfileEditorView: View {
                                     .padding(5).overlay(Circle().strokeBorder(avatar == index ? Palette.ink : .clear, lineWidth: 3))
                             }.buttonStyle(TactileSelection()).accessibilityLabel(colors[index]).accessibilityAddTraits(avatar == index ? .isSelected : [])
                         }
-                    }.sensoryFeedback(.selection, trigger: avatar)
+                    }.sensoryFeedback(.selection, trigger: avatar).disabled(saving)
                     Button(saving ? "保存しています…" : "保存") {
-                        saving = true; social.errorMessage = nil
+                        let submitted = LocalProfile(name: trimmed, avatar: avatar)
+                        saving = true
                         Task {
-                            if social.userID != nil { await social.updateProfile(name: trimmed, avatar: avatar) }
+                            let saved = await social.saveProfile(submitted)
                             saving = false
-                            if social.errorMessage == nil { LocalProfile(name: trimmed, avatar: avatar).save(userID: social.userID); dismiss() }
+                            if saved { dismiss() }
                         }
                     }.buttonStyle(PrimaryButton()).disabled(saving || trimmed.isEmpty)
                 }.padding(.horizontal, Space.lg).padding(.bottom, Space.lg).readableContent()

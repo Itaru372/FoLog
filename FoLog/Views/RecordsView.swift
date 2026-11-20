@@ -310,14 +310,33 @@ struct RecordsView: View {
     }
 }
 
+enum SessionShareStatus: Equatable {
+    case unshared, pending, shared
+    init(shared: Bool, hasPendingJob: Bool) {
+        if !shared { self = .unshared }
+        else if hasPendingJob { self = .pending }
+        else { self = .shared }
+    }
+}
+
 struct SessionDetailView: View {
     @Environment(\.modelContext) private var context
     @Environment(SocialService.self) private var social
     @Bindable var session: FocusSession
-    var showsClip = true
+    var showsClip: Bool
+    @Query private var pendingJobs: [ShareJob]
     @State private var selected: DeskObservation?
     @State private var errorMessage: String?
+    @State private var unsharing = false
     @Namespace private var zoom
+
+    init(session: FocusSession, showsClip: Bool = true) {
+        self.session = session
+        self.showsClip = showsClip
+        let sessionID = session.id
+        _pendingJobs = Query(filter: #Predicate<ShareJob> { $0.sessionID == sessionID })
+    }
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Space.lg) {
@@ -336,7 +355,7 @@ struct SessionDetailView: View {
                     }.buttonStyle(TactileSelection()).accessibilityLabel("動画を再生")
                 }
                 FocusReportView(session: session, rating: session.selfRating)
-                                Card {
+                Card {
                     HStack {
                         Text("自分の実感").font(.headline)
                         Spacer()
@@ -350,11 +369,20 @@ struct SessionDetailView: View {
                         Text("友だちに見せる").font(.headline)
                         Text("見えるのは時間と教科だけ。動画やスコアは送りません。").font(.caption).foregroundStyle(Palette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
-                        if session.shared {
-                            Label("共有中", systemImage: "checkmark.circle.fill").font(.subheadline.bold()).foregroundStyle(Palette.interactive)
-                            Button("共有をやめる") { Task { await social.unshare(session, context: context) } }.tapTarget()
-                        } else {
-                            Button("このログを共有") { social.enqueue(session, context: context) }.buttonStyle(SolidButton())
+                        switch SessionShareStatus(shared: session.shared, hasPendingJob: !pendingJobs.isEmpty) {
+                        case .unshared:
+                            Button("このログを共有") {
+                                social.errorMessage = nil
+                                social.enqueue(session, context: context)
+                            }.buttonStyle(SolidButton())
+                        case .pending, .shared:
+                            let pending = !pendingJobs.isEmpty
+                            Label(pending ? "送信待ち" : "共有中", systemImage: pending ? "clock.fill" : "checkmark.circle.fill")
+                                .font(.subheadline.bold()).foregroundStyle(pending ? Palette.secondary : Palette.interactive)
+                            Button(unsharing ? "取り消し中…" : "共有をやめる") {
+                                unsharing = true; social.errorMessage = nil
+                                Task { await social.unshare(session, context: context); unsharing = false }
+                            }.tapTarget().disabled(unsharing)
                         }
                     }
                 }
@@ -380,6 +408,9 @@ struct SessionDetailView: View {
         .onChange(of: session.selfRating) { _, _ in do { try context.save() } catch { errorMessage = "保存できませんでした。" } }
         .sheet(item: $selected) { observation in CorrectionView(observation: observation) }
         .alert("保存について", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) { Button("OK") {} } message: { Text(errorMessage ?? "") }
+        .alert("お知らせ", isPresented: Binding(get: { social.errorMessage != nil && errorMessage == nil }, set: { if !$0 { social.errorMessage = nil } })) {
+            Button("OK") { social.errorMessage = nil }
+        } message: { Text(social.errorMessage ?? "") }
     }
 }
 

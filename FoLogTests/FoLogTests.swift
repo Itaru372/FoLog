@@ -304,4 +304,97 @@ final class FoLogTests: XCTestCase {
         XCTAssertEqual(saved.observations.first?.focusReason, .lowMotion)
     }
 
+    @MainActor func testSaveProfileUsesSubmittedSnapshotAndSkipsLocalSaveOnFailure() async throws {
+        let suiteName = "FoLogTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let userID = UUID()
+        var patchBodies: [[String: Any]] = []
+        var shouldFail = false
+        var continuation: CheckedContinuation<Void, Never>?
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+        let social = SocialService(config: config) { request in
+            let url = try XCTUnwrap(request.url)
+            if request.httpMethod == "PATCH" {
+                if let body = request.httpBody, let json = try JSONSerialization.jsonObject(with: body) as? [String: Any] {
+                    patchBodies.append(json)
+                }
+                await withCheckedContinuation { continuation = $0 }
+                if shouldFail {
+                    return (Data(), HTTPURLResponse(url: url, statusCode: 500, httpVersion: nil, headerFields: nil)!)
+                }
+                return (Data("[]".utf8), HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+            }
+            return (Data("[]".utf8), HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        social.authenticateForTesting(userID: userID)
+
+        var draftName = "  あお  "
+        var draftAvatar = 1
+        let submitted = LocalProfile(name: draftName, avatar: draftAvatar)
+        let saveTask = Task { await social.saveProfile(submitted, defaults: defaults) }
+        while continuation == nil { await Task.yield() }
+        draftName = "あおい"
+        draftAvatar = 3
+        continuation?.resume(); continuation = nil
+        let succeeded = await saveTask.value
+
+        XCTAssertTrue(succeeded)
+        XCTAssertEqual(patchBodies.first?["display_name"] as? String, "あお")
+        XCTAssertEqual(patchBodies.first?["avatar"] as? Int, 1)
+        XCTAssertEqual(LocalProfile.load(userID: userID, defaults: defaults), LocalProfile(name: "あお", avatar: 1))
+        XCTAssertNotEqual(LocalProfile.load(userID: userID, defaults: defaults).name, draftName)
+
+        shouldFail = true
+        let failedTask = Task { await social.saveProfile(LocalProfile(name: "はる", avatar: 2), defaults: defaults) }
+        while continuation == nil { await Task.yield() }
+        continuation?.resume(); continuation = nil
+        let failed = await failedTask.value
+
+        XCTAssertFalse(failed)
+        XCTAssertNotNil(social.errorMessage)
+        XCTAssertEqual(LocalProfile.load(userID: userID, defaults: defaults), LocalProfile(name: "あお", avatar: 1))
+    }
+
+    @MainActor func testShareStatusStaysPendingWhileOfflineAndBecomesSharedAfterFlush() async throws {
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self, FocusSchedule.self, ShareJob.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let userID = UUID()
+        var online = false
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+        let social = SocialService(config: config) { request in
+            guard online, let url = request.url else { throw URLError(.notConnectedToInternet) }
+            let code = request.httpMethod == "POST" && url.path.hasSuffix("/shared_cards") ? 201 : 200
+            return (Data("[]".utf8), HTTPURLResponse(url: url, statusCode: code, httpVersion: nil, headerFields: nil)!)
+        }
+        social.authenticateForTesting(userID: userID)
+
+        let session = FocusSession(targetMinutes: 25, subject: .math)
+        session.activeSeconds = 1500
+        session.endedAt = .now
+        context.insert(session)
+        try context.save()
+
+        func hasPendingJob() throws -> Bool {
+            try context.fetch(FetchDescriptor<ShareJob>()).contains { $0.sessionID == session.id }
+        }
+
+        XCTAssertEqual(SessionShareStatus(shared: session.shared, hasPendingJob: try hasPendingJob()), .unshared)
+
+        social.enqueue(session, context: context)
+        await social.flush(context)
+        XCTAssertTrue(session.shared)
+        XCTAssertTrue(try hasPendingJob())
+        XCTAssertEqual(SessionShareStatus(shared: session.shared, hasPendingJob: try hasPendingJob()), .pending)
+        XCTAssertEqual(social.errorMessage, "共有は接続が戻ったら再送します。")
+
+        online = true
+        social.errorMessage = nil
+        await social.flush(context)
+        XCTAssertTrue(session.shared)
+        XCTAssertFalse(try hasPendingJob())
+        XCTAssertEqual(SessionShareStatus(shared: session.shared, hasPendingJob: try hasPendingJob()), .shared)
+    }
+
 }
