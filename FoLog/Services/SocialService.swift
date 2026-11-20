@@ -382,6 +382,7 @@ enum SocialError: LocalizedError {
                 } else { errorMessage = SocialError.failed(0).localizedDescription }
                 return false
             }
+            groupInvitations.removeAll { $0.group_id == invitation.group_id }
             await refresh(); return true
         } catch { errorMessage = error.localizedDescription; await refresh(); return false }
     }
