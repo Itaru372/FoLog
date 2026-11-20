@@ -84,8 +84,9 @@ async function check(name, work) {
     await db.query("do $$ begin if not exists(select from pg_roles where rolname='anon') then create role anon nologin; end if; if not exists(select from pg_roles where rolname='authenticated') then create role authenticated nologin; end if; end $$");
     await db.query("create schema auth; create table auth.users(id uuid primary key,aud text,role text); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth to authenticated");
     const migrations = fs.readdirSync(path.join(root, 'migrations')).filter(f => f.endsWith('.sql')).sort();
-    // BASELINE_ONLY runs the same regression against the pre-fix schema.
-    for (const file of migrations.filter(f => !process.env.BASELINE_ONLY || !f.includes('enforce_group_creation_limits'))) {
+    // BASELINE_ONLY runs the same regression against the schema before both group fixes.
+    const fixes = ['enforce_group_creation_limits', 'group_member_consent'];
+    for (const file of migrations.filter(f => !process.env.BASELINE_ONLY || !fixes.some(fix => f.includes(fix)))) {
       const replacing = file.includes('enforce_group_creation_limits');
       const metadata = () => db.query("select proacl::text,prosecdef,proconfig from pg_proc where oid='private.create_group(text,text,uuid[])'::regprocedure");
       const before = replacing ? (await metadata()).rows : null;
@@ -160,6 +161,19 @@ async function check(name, work) {
           assert.equal(error, undefined); assert.equal(result.rows[0].accepted, false);
         });
       assert.equal(await count(db, friend), 20);
+    });
+    await check('friends inviting each other concurrently do not block', async () => {
+      await seed(db);
+      const a = await connect(), b = await connect();
+      try {
+        await begin(a, caller); await create(a, [friend]);
+        await begin(b, friend); await create(b, [caller]);
+        await a.query('commit'); await b.query('commit');
+      } finally {
+        await a.query('rollback'); await b.query('rollback');
+        await a.end(); await b.end();
+      }
+      assert.equal(await pending(db, friend), 1); assert.equal(await pending(db, caller), 1);
     });
     console.log(`${checks} group-limit checks and 3 SQL suites passed`);
   } finally {
