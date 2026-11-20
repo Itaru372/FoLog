@@ -74,7 +74,7 @@ extension Subject {
     var symbol: String {
         switch self {
         case .math: "x.squareroot"
-        case .english: "textformat.abc"
+        case .english: "bubble.left.and.bubble.right"
         case .japanese: "character.book.closed.ja"
         case .science: "flask"
         case .social: "globe.asia.australia"
@@ -289,6 +289,44 @@ struct FocusMeter: View {
     }
 }
 
+// Where you are in a short flow: one bar per step.
+struct StepBars: View {
+    let count: Int
+    let index: Int
+    var fill = Palette.interactive
+    var track = Palette.line
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(0..<count, id: \.self) { step in
+                Capsule().fill(step <= index ? fill : track).frame(height: 4)
+            }
+        }
+        .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: index)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("ステップ \(index + 1) / \(count)")
+    }
+}
+
+// The name and colour kept on this iPhone; the signed-in account has its own pair.
+struct LocalProfile: Equatable {
+    var name = ""
+    var avatar = 0
+    static func sanitized(name: String, avatar: Int) -> LocalProfile {
+        LocalProfile(name: String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30)), avatar: max(0, min(3, avatar)))
+    }
+    static func key(_ userID: UUID?) -> String { "folog.profile." + (userID?.uuidString ?? "local") }
+    static func load(userID: UUID?, defaults: UserDefaults = .standard) -> LocalProfile {
+        let key = key(userID)
+        return LocalProfile(name: defaults.string(forKey: key + ".name") ?? defaults.string(forKey: "folog.profile.local.name") ?? "",
+                            avatar: defaults.integer(forKey: key + ".avatar"))
+    }
+    func save(userID: UUID?, defaults: UserDefaults = .standard) {
+        let key = Self.key(userID)
+        defaults.set(name, forKey: key + ".name"); defaults.set(avatar, forKey: key + ".avatar")
+    }
+}
+
 struct ProfileAvatar: View {
     let name: String
     var style = 0
@@ -377,7 +415,9 @@ struct SessionRow: View {
             Text(session.title).font(.headline).fixedSize(horizontal: false, vertical: true)
             Text(session.startedAt, format: .dateTime.month().day().hour().minute()).font(.caption).foregroundStyle(Palette.secondary)
             if let score = session.focusSummary.score(rating: session.selfRating) { Text("集中スコア \(score) · \(session.focusSummary.focusPercent ?? 0)%").font(.caption.bold()).foregroundStyle(Palette.interactive) }
-            if let rating = session.selfRating { Text("実感 \(rating)/5").font(.caption).foregroundStyle(Palette.secondary) }
+            if let label = RatingScale.label(session.selfRating) {
+                Label(label, systemImage: RatingScale.symbol(session.selfRating)).font(.caption).foregroundStyle(Palette.secondary)
+            }
         }
     }
 }

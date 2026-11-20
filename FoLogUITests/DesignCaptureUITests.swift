@@ -1,0 +1,224 @@
+import XCTest
+
+// Walks to a screen and saves what it looks like, for design review.
+// Skipped in a normal test run; set TEST_RUNNER_FOLOG_SHOTS to a folder to use it.
+final class DesignCaptureUITests: XCTestCase {
+    private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    private var folder: URL!
+
+    override func setUpWithError() throws {
+        let path = ProcessInfo.processInfo.environment["FOLOG_SHOTS"]
+        try XCTSkipUnless(path != nil, "Design captures run only when a folder is given.")
+        folder = URL(fileURLWithPath: path!)
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    private func shot(_ name: String) {
+        let image = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: image); attachment.name = name; attachment.lifetime = .keepAlways
+        add(attachment)
+        try? image.pngRepresentation.write(to: folder.appendingPathComponent(name + ".png"))
+    }
+
+    private func launch(_ arguments: [String]) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = arguments
+        app.launch()
+        return app
+    }
+
+    private func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
+    }
+
+    // MARK: After a session
+
+    func testReflection() {
+        let app = launch(["--ui-test", "--design-preview", "--reset-controls", "--design-reflection"])
+        let rating = app.buttons["集中の実感 4、5段階中"]
+        XCTAssertTrue(rating.waitForExistence(timeout: 15))
+        sleep(1); shot("reflection-1-empty")
+        rating.tap(); sleep(1); shot("reflection-2-rated")
+        app.buttons["showFocusScore"].tap(); sleep(2); shot("reflection-3-score")
+        app.buttons["editReflectionClip"].tap()
+        XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
+        sleep(1); shot("reflection-4-clip")
+        app.swipeUp(); sleep(1); shot("reflection-5-clip-lower")
+    }
+
+    func testLargestText() {
+        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        var app = launch(["--ui-test", "--design-preview", "--reset-controls", "--design-reflection"] + large)
+        let rating = app.buttons["集中の実感 4、5段階中"]
+        XCTAssertTrue(rating.waitForExistence(timeout: 15))
+        sleep(1); shot("large-1-reflection")
+        for _ in 0..<6 where !rating.isHittable { app.swipeUp() }
+        shot("large-2-reflection-scrolled")
+        rating.tap(); sleep(1); shot("large-3-reflection-rated")
+        app.buttons["showFocusScore"].tap(); sleep(2); shot("large-4-score")
+        app.buttons["完了"].firstMatch.tap(); sleep(1)
+        app.tabBars.buttons["ログ"].tap(); sleep(1); shot("large-5-logs")
+        app.swipeUp(); sleep(1); shot("large-6-logs-lower")
+        app.swipeDown(); sleep(1)
+        app.tabBars.buttons["友だち"].tap(); sleep(1); shot("large-7-friends")
+        app.terminate()
+        app = launch(["--ui-test", "--design-preview", "--reset-controls"] + large)
+        XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 15))
+        app.buttons["設定"].tap(); sleep(1); shot("large-8-settings")
+    }
+
+    func testClip() {
+        let app = launch(["--ui-test", "--design-preview", "--reset-controls", "--music-catalog-fixture"])
+        XCTAssertTrue(app.buttons["dailyClip"].waitForExistence(timeout: 15))
+        app.buttons["dailyClip"].tap()
+        XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
+        sleep(1); shot("clip-1-day")
+        app.swipeUp(); sleep(1); shot("clip-2-day-lower")
+        app.buttons["英語、25分"].tap()
+        XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
+        app.buttons["clipLike"].tap()
+        sleep(1); shot("clip-3-single-liked")
+        app.buttons["chooseClipMusic"].tap()
+        XCTAssertTrue(app.buttons["musicTrack-fixture-a"].waitForExistence(timeout: 5))
+        app.buttons["musicTrack-fixture-a"].tap()
+        XCTAssertTrue(app.sliders["musicEnd"].waitForExistence(timeout: 5)); sleep(1)
+        app.buttons["saveMusic"].tap()
+        XCTAssertTrue(app.staticTexts["savedMusicRange"].waitForExistence(timeout: 5))
+        sleep(1); shot("clip-4-music")
+        app.swipeUp(); sleep(1); shot("clip-5-music-lower")
+    }
+
+    // MARK: Friends, dialogs, settings, welcome
+
+    func testFriends() {
+        let app = launch(["--ui-test", "--design-preview", "--reset-controls", "--design-friends", "--design-cards"])
+        XCTAssertTrue(app.buttons["createGroup"].waitForExistence(timeout: 15))
+        sleep(1); shot("friends-1")
+        app.swipeUp(); sleep(1); shot("friends-2-lower")
+        app.swipeDown(); sleep(1)
+        app.buttons["friendList"].tap(); sleep(1); shot("friends-3-list")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let group = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "放課後のいつメン")).firstMatch
+        XCTAssertTrue(group.waitForExistence(timeout: 5)); group.tap(); sleep(1); shot("friends-4-group")
+    }
+
+    func testDialogs() {
+        let app = launch(["--ui-test", "--design-preview", "--reset-controls", "--design-friends"])
+        XCTAssertTrue(app.buttons["addFriend"].waitForExistence(timeout: 15))
+        app.buttons["addFriend"].tap()
+        XCTAssertTrue(app.buttons["showFriendQR"].waitForExistence(timeout: 5)); sleep(1); shot("dialog-1-add")
+        app.buttons["showFriendQR"].tap(); sleep(1); shot("dialog-2-qr")
+        app.buttons["戻る"].tap(); app.buttons["enterInviteCode"].tap(); sleep(1); shot("dialog-3-code")
+        app.buttons["閉じる"].tap()
+        app.buttons["createGroup"].tap()
+        XCTAssertTrue(app.buttons["chooseGroupFriends"].waitForExistence(timeout: 5)); sleep(1); shot("dialog-4-group")
+        app.buttons["chooseGroupFriends"].tap(); app.buttons["あお"].tap(); sleep(1); shot("dialog-5-group-friends")
+        app.buttons["finishGroupFriends"].tap()
+        app.buttons["chooseGroupEmoji"].tap(); sleep(1); shot("dialog-6-group-emoji")
+        app.buttons["戻る"].tap(); sleep(1); shot("dialog-7-group-filled")
+    }
+
+    func testInvite() {
+        let app = launch(["--ui-test", "--design-preview", "--reset-controls", "--design-invite"])
+        XCTAssertTrue(app.buttons["passkeySignIn"].waitForExistence(timeout: 15) || app.buttons["パスキーでログイン"].waitForExistence(timeout: 5))
+        sleep(1); shot("invite-1")
+    }
+
+    func testSignIn() {
+        let app = launch(["--ui-test", "-onboarded", "YES"])
+        if app.buttons["finishOnboarding"].waitForExistence(timeout: 8) {
+            app.buttons["finishOnboarding"].tap(); app.buttons["onboardingSkip"].tap(); app.buttons["onboardingNext"].tap()
+        }
+        app.tabBars.buttons["友だち"].tap()
+        sleep(2); shot("signin-1")
+    }
+
+    func testSettings() {
+        let app = launch(["--ui-test", "--design-preview", "--reset-controls"])
+        XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 15))
+        app.buttons["設定"].tap(); sleep(1); shot("settings-1")
+        app.swipeUp(); sleep(1); shot("settings-2-lower")
+        app.swipeDown(); sleep(1)
+        app.buttons["プロフィールを編集"].tap(); sleep(1); shot("settings-3-profile")
+        app.buttons["閉じる"].firstMatch.tap(); sleep(1)
+        app.swipeUp()
+        app.buttons["recordingSettings"].tap(); sleep(1); shot("settings-4-recording")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["notificationSettings"].tap(); sleep(1); shot("settings-5-notifications")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["AI自動分類"].tap(); sleep(1); shot("settings-6-ai")
+    }
+
+    func testWelcome() {
+        let app = launch(["--ui-test"])
+        XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 15))
+        sleep(1); shot("welcome-1")
+        app.buttons["welcomeFeature1"].tap(); sleep(1); shot("welcome-2-records")
+        app.buttons["welcomeFeature2"].tap(); sleep(1); shot("welcome-3-friends")
+        app.buttons["finishOnboarding"].tap(); sleep(1); shot("welcome-4-ai")
+        app.buttons["onboardingSkip"].tap(); sleep(1); shot("welcome-5-profile")
+        app.buttons["onboardingNext"].tap(); sleep(2); shot("welcome-6-home")
+        app.buttons["設定"].tap(); app.swipeUp()
+        app.buttons["使い方を見る"].tap(); sleep(1)
+        app.buttons["finishOnboarding"].tap(); sleep(2); shot("welcome-7-back-in-settings")
+    }
+
+    // MARK: Live Activity
+
+    func testIsland() {
+        let app = launch(["--ui-test", "--design-preview", "--reset-controls"])
+        XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 15))
+        app.buttons["startFocus"].tap()
+        XCTAssertTrue(app.staticTexts["focusTimer"].waitForExistence(timeout: 10))
+        sleep(3)
+        captureIsland("away")
+        app.activate()
+        let resume = app.buttons["focusPauseResume"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 5)); resume.tap()
+        XCTAssertTrue(app.buttons["休憩を始める"].waitForExistence(timeout: 5))
+        app.buttons["休憩を始める"].tap()
+        // Long enough for the break's ticks to visibly advance on their own.
+        XCUIDevice.shared.press(.home)
+        sleep(40)
+        app.activate(); sleep(1)
+        captureIsland("rest")
+        app.activate()
+        XCTAssertTrue(resume.waitForExistence(timeout: 5)); resume.tap()
+        sleep(1); resume.tap()
+        sleep(1)
+        captureIsland("paused")
+        app.terminate()
+    }
+
+    // Half-way through a session, caught before the app reports that it was left.
+    func testIslandMidway() {
+        let app = launch(["--ui-test", "--design-preview", "--reset-controls", "--design-focus"])
+        XCTAssertTrue(app.buttons["focusPauseResume"].waitForExistence(timeout: 15))
+        sleep(2)
+        XCUIDevice.shared.press(.home)
+        shot("island-midway-1-compact")
+        sleep(3)
+        shot("island-midway-2-compact-away")
+        point(0.5, 0.035).press(forDuration: 1.0)
+        sleep(1)
+        shot("island-midway-3-expanded")
+        app.terminate()
+    }
+
+    private func captureIsland(_ name: String) {
+        XCUIDevice.shared.press(.home)
+        sleep(4)
+        shot("island-\(name)-1-compact")
+        point(0.5, 0.035).press(forDuration: 1.0)
+        sleep(1)
+        shot("island-\(name)-2-expanded")
+        point(0.5, 0.62).tap()
+        sleep(1)
+        point(0.2, 0.0).press(forDuration: 0.1, thenDragTo: point(0.2, 0.8))
+        sleep(2)
+        shot("island-\(name)-3-lock")
+        point(0.5, 0.995).press(forDuration: 0.1, thenDragTo: point(0.5, 0.3))
+        sleep(1)
+    }
+}

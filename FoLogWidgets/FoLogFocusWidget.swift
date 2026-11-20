@@ -6,71 +6,95 @@ import WidgetKit
     var body: some Widget { FoLogFocusWidget() }
 }
 
+// The same yellow and cobalt as the app: yellow marks the recording, cobalt is the stage.
+private let islandAccent = Color(red: 1, green: 0.9, blue: 0.30)
+private let islandCobalt = Color(red: 0.15, green: 0.27, blue: 0.94)
+private let islandNight = Color(red: 0.02, green: 0.05, blue: 0.27)
+
 struct FoLogFocusWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FoLogFocusAttributes.self) { context in
             FocusLockScreenView(state: context.state, expired: context.isStale,
                 url: FocusReturnLink.url(sessionID: context.attributes.sessionID))
-                .activityBackgroundTint(islandStage)
+                .activityBackgroundTint(islandNight)
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
-            DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) {
-                    Image(systemName: context.state.symbol).font(.headline.bold()).foregroundStyle(.black)
-                        .frame(width: 36, height: 36).background(islandAccent, in: Circle())
-                        .padding(.leading, 4).padding(.top, 2)
+            let state = context.state, expired = context.isStale
+            let url = FocusReturnLink.url(sessionID: context.attributes.sessionID)
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading, priority: 1) {
+                    HStack(spacing: 10) {
+                        FocusBadge(state: state, size: 40)
+                        Text(activityLabel(state, expired: expired)).font(.system(.headline, design: .rounded, weight: .heavy))
+                            .lineLimit(1).fixedSize()
+                    }.padding(.leading, 4).frame(maxHeight: .infinity)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    FocusActivityTime(state: context.state, expired: context.isStale)
-                        .font(.system(.title, design: .rounded, weight: .black)).foregroundStyle(.white)
-                        .frame(maxWidth: 110, alignment: .trailing).padding(.trailing, 6)
+                    FocusActivityTime(state: state, expired: expired)
+                        .font(.system(size: 34, weight: .black, design: .rounded))
+                        .foregroundStyle(state.phase == .away ? islandAccent : .white)
+                        .frame(maxHeight: .infinity, alignment: .trailing).padding(.trailing, 4)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(activityLabel(context.state, expired: context.isStale)).font(.headline)
-                            Text(context.state.phase == .away ? "記録は一時停止中" : "目標 \(context.attributes.targetMinutes)分")
-                                .font(.caption).foregroundStyle(.secondary)
+                    VStack(spacing: 10) {
+                        HStack(spacing: 10) {
+                            FocusTicks(state: state, expired: expired)
+                            Text(state.phase == .resting ? "休憩" : "\(context.attributes.targetMinutes)分")
+                                .font(.caption.bold()).foregroundStyle(.white.opacity(0.7)).fixedSize()
                         }
-                        Spacer(minLength: 0)
-                        Link(destination: FocusReturnLink.url(sessionID: context.attributes.sessionID)) {
-                            Label("開く", systemImage: "arrow.up.right").font(.subheadline.bold())
-                                .padding(.horizontal, 16).padding(.vertical, 12)
-                                .background(islandAccent, in: Capsule()).foregroundStyle(.black)
-                        }.accessibilityLabel(context.state.phase == .away ? "記録に戻る" : "FoLogを開く")
-                    }.padding(.horizontal, 6).padding(.top, 8).padding(.bottom, 4).foregroundStyle(.white)
+                        if state.phase == .away || expired { ReturnLink(url: url) }
+                    }.padding(.horizontal, 4).padding(.top, 6).padding(.bottom, 2)
                 }
             } compactLeading: {
-                Image(systemName: context.state.symbol).font(.body.bold()).foregroundStyle(islandAccent)
-                    .accessibilityLabel(activityLabel(context.state, expired: context.isStale))
+                // Away is the one state that asks for something, so it gets the solid badge.
+                Group {
+                    if state.phase == .away || expired { FocusBadge(state: state, size: 23) }
+                    else {
+                        FocusRing(state: state, expired: expired, lineWidth: 3) {
+                            if state.phase == .paused {
+                                Image(systemName: state.symbol).font(.system(size: 8, weight: .black)).foregroundStyle(islandAccent)
+                            }
+                        }.frame(width: 23, height: 23)
+                    }
+                }.padding(.leading, 2)
+                    .accessibilityLabel(activityLabel(state, expired: expired))
             } compactTrailing: {
-                FocusActivityTime(state: context.state, expired: context.isStale)
-                    .font(.system(.caption, design: .rounded, weight: .bold))
-                    .foregroundStyle(context.state.phase == .away ? islandAccent : .white)
-                    .frame(width: 52)
+                FocusActivityTime(state: state, expired: expired)
+                    .font(.system(.callout, design: .rounded, weight: .heavy))
+                    .foregroundStyle(state.phase == .away ? islandAccent : .white)
+                    .frame(width: 54)
             } minimal: {
-                ZStack {
-                    Circle().stroke(islandAccent.opacity(0.25), lineWidth: 2)
-                    Circle().trim(from: 0, to: min(1, max(0, 1 - Double(context.state.remainingSeconds) / Double(max(1, context.state.targetSeconds)))))
-                        .stroke(islandAccent, style: StrokeStyle(lineWidth: 2, lineCap: .round)).rotationEffect(.degrees(-90))
-                    Image(systemName: context.state.symbol).font(.system(size: 10, weight: .bold)).foregroundStyle(islandAccent)
-                }.frame(width: 22, height: 22)
-                    .accessibilityLabel(activityLabel(context.state, expired: context.isStale))
+                Group {
+                    if state.phase == .away || expired { FocusBadge(state: state, size: 23) }
+                    else {
+                        FocusRing(state: state, expired: expired, lineWidth: 3) {
+                            Image(systemName: state.symbol).font(.system(size: 8, weight: .black)).foregroundStyle(islandAccent)
+                        }.frame(width: 23, height: 23)
+                    }
+                }.accessibilityLabel(activityLabel(state, expired: expired))
             }
-            .widgetURL(FocusReturnLink.url(sessionID: context.attributes.sessionID))
+            .widgetURL(url)
             .keylineTint(islandAccent)
         }
     }
 }
 
-// The same yellow and cobalt as the app: yellow marks the recording, cobalt is the stage.
-private let islandAccent = Color(red: 1, green: 0.9, blue: 0.30)
-private let islandStage = Color(red: 0.02, green: 0.05, blue: 0.27)
-
 private func activityLabel(_ state: FoLogFocusAttributes.ContentState, expired: Bool) -> String {
-    if expired, state.countdownEnd != nil { return state.phase == .resting ? "休憩終了" : "FoLogで確認" }
+    if expired, state.countdownEnd != nil { return state.phase == .resting ? "休憩おわり" : "時間です" }
     if expired { return "FoLogで確認" }
     return state.label
+}
+
+// The running interval: the whole target while focusing, the rest of a break otherwise.
+private func interval(_ state: FoLogFocusAttributes.ContentState, expired: Bool) -> ClosedRange<Date>? {
+    guard !expired, let end = state.countdownEnd else { return nil }
+    let length = state.phase == .focusing ? state.targetSeconds : state.remainingSeconds
+    return end.addingTimeInterval(-Double(max(1, length)))...end
+}
+
+private func fraction(_ state: FoLogFocusAttributes.ContentState, expired: Bool) -> Double {
+    if expired, state.countdownEnd != nil { return 1 }
+    return min(1, max(0, 1 - Double(state.remainingSeconds) / Double(max(1, state.targetSeconds))))
 }
 
 private struct FocusActivityTime: View {
@@ -82,7 +106,76 @@ private struct FocusActivityTime: View {
             else if let end = state.countdownEnd {
                 Text(timerInterval: end.addingTimeInterval(-Double(max(1, state.remainingSeconds)))...end, countsDown: true)
             } else { Text(state.timeLabel) }
-        }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+        }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).multilineTextAlignment(.trailing)
+    }
+}
+
+// A ring that keeps filling while the app is suspended.
+private struct FocusRing<Glyph: View>: View {
+    let state: FoLogFocusAttributes.ContentState
+    let expired: Bool
+    var lineWidth: CGFloat = 3
+    @ViewBuilder let glyph: Glyph
+    var body: some View {
+        ZStack {
+            Circle().stroke(islandAccent.opacity(0.28), lineWidth: lineWidth)
+            if let interval = interval(state, expired: expired) {
+                ProgressView(timerInterval: interval, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
+                    .progressViewStyle(.circular).tint(islandAccent)
+            } else {
+                Circle().trim(from: 0, to: fraction(state, expired: expired))
+                    .stroke(islandAccent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)).rotationEffect(.degrees(-90))
+            }
+            glyph
+        }.padding(lineWidth / 2)
+    }
+}
+
+private struct FocusBadge: View {
+    let state: FoLogFocusAttributes.ContentState
+    var size: CGFloat = 40
+    var body: some View {
+        Image(systemName: state.symbol).font(.system(size: size * 0.42, weight: .black)).foregroundStyle(.black)
+            .frame(width: size, height: size).background(islandAccent, in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+// The app's tick meter. Ticks light up one by one as the time runs.
+private struct FocusTicks: View {
+    let state: FoLogFocusAttributes.ContentState
+    let expired: Bool
+    var count = 28
+    var body: some View {
+        ticks.foregroundStyle(.white.opacity(0.24))
+            .overlay {
+                Group {
+                    if let interval = interval(state, expired: expired) {
+                        ProgressView(timerInterval: interval, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
+                            .progressViewStyle(.linear).tint(islandAccent).scaleEffect(x: 1, y: 8)
+                    } else {
+                        GeometryReader { proxy in
+                            Rectangle().fill(islandAccent).frame(width: proxy.size.width * fraction(state, expired: expired))
+                        }
+                    }
+                }.mask { ticks }
+            }
+            .frame(height: 16)
+            .accessibilityHidden(true)
+    }
+    private var ticks: some View {
+        HStack(spacing: 3) { ForEach(0..<count, id: \.self) { _ in Capsule() } }
+    }
+}
+
+private struct ReturnLink: View {
+    let url: URL
+    var body: some View {
+        Link(destination: url) {
+            HStack { Text("記録に戻る"); Spacer(); Image(systemName: "arrow.up.right") }
+                .font(.subheadline.weight(.heavy)).padding(.horizontal, 18).frame(minHeight: 44)
+                .foregroundStyle(.black).background(islandAccent, in: Capsule())
+        }
     }
 }
 
@@ -91,29 +184,23 @@ private struct FocusLockScreenView: View {
     let expired: Bool
     let url: URL
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                Image(systemName: state.symbol).font(.headline.bold()).foregroundStyle(.black)
-                    .frame(width: 40, height: 40).background(islandAccent, in: Circle())
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("FoLog").font(.caption.weight(.black)).foregroundStyle(islandAccent)
+                FocusBadge(state: state, size: 44)
+                VStack(alignment: .leading, spacing: 2) {
                     Text(activityLabel(state, expired: expired)).font(.headline)
+                    Text("FoLog").font(.caption.weight(.black)).foregroundStyle(islandAccent)
                 }
                 Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 2) {
-                    FocusActivityTime(state: state, expired: expired)
-                        .font(.system(.largeTitle, design: .rounded, weight: .black)).frame(maxWidth: 140, alignment: .trailing)
-                    Text(state.phase == .resting ? "休憩" : "残り").font(.caption).foregroundStyle(.white.opacity(0.7))
-                }
+                FocusActivityTime(state: state, expired: expired)
+                    .font(.system(size: 44, weight: .black, design: .rounded))
+                    .foregroundStyle(state.phase == .away ? islandAccent : .white)
+                    .frame(maxWidth: 150, alignment: .trailing)
             }
-            if state.phase == .away || expired {
-                Link(destination: url) {
-                    HStack { Text("記録に戻る"); Spacer(); Image(systemName: "arrow.up.right") }
-                        .font(.subheadline.bold()).padding(.horizontal, 16).padding(.vertical, 12)
-                        .foregroundStyle(.black).background(islandAccent, in: Capsule())
-                }
-            }
+            FocusTicks(state: state, expired: expired, count: 34)
+            if state.phase == .away || expired { ReturnLink(url: url) }
         }.padding(18).foregroundStyle(.white).fontDesign(.rounded)
+            .background(LinearGradient(colors: [islandCobalt, islandNight], startPoint: .topLeading, endPoint: .bottomTrailing))
             .widgetURL(url)
     }
 }
