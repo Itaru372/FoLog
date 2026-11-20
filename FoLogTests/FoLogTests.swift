@@ -482,6 +482,35 @@ final class FoLogTests: XCTestCase {
         XCTAssertFalse(social.refreshFailed)
     }
 
+    @MainActor func testGroupInvitationIsListedAndAcceptedExplicitly() async throws {
+        let group = UUID(), inviter = UUID()
+        var accepted: Bool?
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+        let social = SocialService(config: config) { request in
+            let url = try XCTUnwrap(request.url)
+            var data = Data("[]".utf8)
+            switch url.lastPathComponent {
+            case "group_invitations" where accepted == nil:
+                data = try JSONSerialization.data(withJSONObject: [["group_id": group.uuidString, "name": "朝活", "emoji": "☀️", "invited_by": inviter.uuidString, "inviter_name": "あお", "inviter_avatar": 0, "member_count": 1]])
+            case "respond_group_invitation":
+                let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+                XCTAssertEqual(body["target_group"] as? String, group.uuidString)
+                accepted = try XCTUnwrap(body["accept"] as? Bool)
+                data = Data("true".utf8)
+            default: break
+            }
+            return (data, HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        social.authenticateForTesting(userID: UUID())
+        await social.refresh()
+        let invitation = try XCTUnwrap(social.groupInvitations.first)
+        XCTAssertEqual(invitation.inviter_name, "あお")
+        let joined = await social.respond(to: invitation, accept: true)
+        XCTAssertTrue(joined)
+        XCTAssertEqual(accepted, true)
+        XCTAssertTrue(social.groupInvitations.isEmpty)
+    }
+
     @MainActor func testShareStatusStaysPendingWhileOfflineAndBecomesSharedAfterFlush() async throws {
         let container = try ModelContainer(for: FocusSession.self, DeskObservation.self, FocusSchedule.self, ShareJob.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true))
