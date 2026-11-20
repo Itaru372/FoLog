@@ -12,8 +12,18 @@ insert into public.profiles(id,display_name) values
 insert into public.friendships values('11000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000002');
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',true);
 set local role authenticated;
-do $$ declare g uuid; code text; begin
- g:=public.create_group('放課後','🌱',array['11000000-0000-0000-0000-000000000002'::uuid]);
+do $$ declare g uuid; extra uuid; bad text; code text; begin
+ foreach bad in array array['',' ','abc','1','あ','🌱📚'] loop
+  begin
+   perform public.create_group('invalid emoji',bad,'{}'::uuid[]);
+   raise exception 'invalid emoji accepted: %', bad;
+  exception when check_violation then null; end;
+ end loop;
+ foreach bad in array array['🫶','✏️','🔤','🧋','🇯🇵','👍🏽','👩‍💻','1️⃣'] loop
+  extra:=public.create_group('emoji check',bad,'{}'::uuid[]);
+  perform public.leave_group(extra);
+ end loop;
+ g:=public.create_group('放課後','🫶',array['11000000-0000-0000-0000-000000000002'::uuid]);
  perform set_config('test.group',g::text,true);
  if (select count(*) from public.group_list())<>1 then raise exception 'missing group'; end if;
  if (select count(*) from public.group_members(g))<>2 then raise exception 'missing members'; end if;

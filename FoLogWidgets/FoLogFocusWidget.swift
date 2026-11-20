@@ -80,6 +80,7 @@ struct FoLogFocusWidget: Widget {
 }
 
 private func activityLabel(_ state: FoLogFocusAttributes.ContentState, expired: Bool) -> String {
+    if !expired, state.phase == .focusing, state.remainingSeconds == 0 { return "目標に到達" }
     if expired, state.countdownEnd != nil { return state.phase == .resting ? "休憩おわり" : "時間です" }
     if expired { return "FoLogで確認" }
     return state.label

@@ -1,6 +1,19 @@
 import AVFoundation
+import ImageIO
 import UIKit
 import SwiftUI
+
+enum CameraRotation: Int {
+    case upright = 0, clockwise = 90, upsideDown = 180, counterclockwise = 270
+
+    init(nearestTo angle: CGFloat) {
+        let quarterTurns = Int((angle / 90).rounded()) % 4
+        self = Self(rawValue: (quarterTurns + 4) % 4 * 90) ?? .upright
+    }
+    var imageOrientation: CGImagePropertyOrientation {
+        switch self { case .upright: .up; case .clockwise: .right; case .upsideDown: .down; case .counterclockwise: .left }
+    }
+}
 
 final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     let session = AVCaptureSession()
@@ -8,6 +21,10 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     private let lock = NSLock()
     private var pending: CheckedContinuation<Data?, Never>?
     private var configured = false
+    private var captureRotation = CameraRotation.upright
+    @MainActor private(set) var device: AVCaptureDevice?
+    @MainActor private var rotation: AVCaptureDevice.RotationCoordinator?
+    @MainActor private var rotationObservation: NSKeyValueObservation?
     private var recording: TimelapseWriter?
     private var recordingSessionID: UUID?
     private var recordedSegments: [RecordedClip] = []
@@ -69,29 +86,51 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         if let error = result.1 { throw error }
         return try await ClipSegmentJoiner.join(result.0)
     }
-    func start() async -> Bool {
+    @MainActor func start() async -> Bool {
         #if targetEnvironment(simulator)
         return false
         #else
+        return await startAvailableCamera()
+        #endif
+    }
+    @MainActor private func startAvailableCamera() async -> Bool {
         let granted = await AVCaptureDevice.requestAccess(for: .video)
         guard granted else { ClipDiagnostics.record("camera access denied"); return false }
+        guard let device = self.device ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else { return false }
+        if rotation == nil {
+            self.device = device
+            let rotation = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
+            self.rotation = rotation
+            rotationObservation = rotation.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.initial, .new]) { [weak self] rotation, _ in
+                let captureRotation = CameraRotation(nearestTo: rotation.videoRotationAngleForHorizonLevelCapture)
+                guard let self else { return }
+                self.queue.async { self.captureRotation = captureRotation }
+            }
+        }
+        let deviceID = device.uniqueID
         return await withCheckedContinuation { continuation in
             queue.async {
                 do {
                     if !self.configured {
-                        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else { continuation.resume(returning: false); return }
+                        guard let device = AVCaptureDevice(uniqueID: deviceID) else { continuation.resume(returning: false); return }
+                        let input = try AVCaptureDeviceInput(device: device)
                         self.session.beginConfiguration()
                         self.session.sessionPreset = .medium
-                        let input = try AVCaptureDeviceInput(device: device)
                         guard self.session.canAddInput(input) else { self.session.commitConfiguration(); continuation.resume(returning: false); return }
                         self.session.addInput(input)
                         let output = AVCaptureVideoDataOutput()
                         output.alwaysDiscardsLateVideoFrames = true
                         output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
                         output.setSampleBufferDelegate(self, queue: self.queue)
-                        guard self.session.canAddOutput(output) else { self.session.commitConfiguration(); continuation.resume(returning: false); return }
+                        guard self.session.canAddOutput(output) else {
+                            self.session.removeInput(input)
+                            self.session.commitConfiguration(); continuation.resume(returning: false); return
+                        }
                         self.session.addOutput(output)
-                        if let connection = output.connection(with: .video), connection.isVideoRotationAngleSupported(90) { connection.videoRotationAngle = 90 }
+                        // Keep the capture pipeline stable; orient only the frames the writer and AI use.
+                        if let connection = output.connection(with: .video), connection.isVideoRotationAngleSupported(0) {
+                            connection.videoRotationAngle = 0
+                        }
                         self.session.commitConfiguration(); self.configured = true
                     }
                     self.session.startRunning()
@@ -112,7 +151,6 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
                 }
             }
         }
-        #endif
     }
     func stop() {
         lock.lock(); let request = pending; pending = nil; lock.unlock()
@@ -135,13 +173,13 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     }
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-        recording?.append(buffer)
+        recording?.append(buffer, orientation: captureRotation.imageOrientation)
         if recording?.failure != nil { lock.lock(); failedRecording = true; lock.unlock() }
         lock.lock(); let request = pending; pending = nil; lock.unlock()
         guard let request else { return }
         // AI input stays in memory; the separate writer owns the user-requested clip.
         autoreleasepool {
-            let image = CIImage(cvPixelBuffer: buffer)
+            let image = CIImage(cvPixelBuffer: buffer).oriented(captureRotation.imageOrientation)
             let extent = image.extent
             let scale = CGFloat(Self.dimension) / max(extent.width, extent.height)
             let scaled = image.transformed(by: .init(scaleX: scale, y: scale))
@@ -161,13 +199,40 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
 }
 
 struct CameraPreview: UIViewRepresentable {
-    let session: AVCaptureSession
-    func makeUIView(context: Context) -> PreviewView { let view = PreviewView(); view.preview.session = session; view.preview.videoGravity = .resizeAspectFill; return view }
+    let camera: CameraService
+    func makeUIView(context: Context) -> PreviewView {
+        let view = PreviewView()
+        view.preview.session = camera.session
+        view.preview.videoGravity = .resizeAspectFill
+        if let device = camera.device { view.trackRotation(of: device) }
+        return view
+    }
     func updateUIView(_ uiView: PreviewView, context: Context) {}
 }
 final class PreviewView: UIView {
     override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
     var preview: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+    private var rotation: AVCaptureDevice.RotationCoordinator?
+    private var observation: NSKeyValueObservation?
+
+    func trackRotation(of device: AVCaptureDevice) {
+        let rotation = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: preview)
+        self.rotation = rotation
+        observation = rotation.observe(\.videoRotationAngleForHorizonLevelPreview, options: [.new]) { [weak self] _, _ in
+            // AVFoundation delivers preview-angle changes on the main queue.
+            MainActor.assumeIsolated { self?.applyRotation() }
+        }
+    }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        applyRotation()
+    }
+    private func applyRotation() {
+        guard window != nil, let rotation, let connection = preview.connection else { return }
+        let angle = CGFloat(CameraRotation(nearestTo: rotation.videoRotationAngleForHorizonLevelPreview).rawValue)
+        guard connection.videoRotationAngle != angle, connection.isVideoRotationAngleSupported(angle) else { return }
+        connection.videoRotationAngle = angle
+    }
 }
 
 // A small, memory-only luminance signature of the desk region. Never written to disk.

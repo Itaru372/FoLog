@@ -3,6 +3,34 @@ import UserNotifications
 @testable import FoLog
 
 @MainActor final class FocusGuardTests: XCTestCase {
+    func testTargetDoesNotPauseTheActiveClock() async {
+        var uptime: TimeInterval = 100
+        let focus = FocusCoordinator(modelIsReady: { true }, uptime: { uptime })
+        await focus.start(minutes: 25, cameraEnabled: false, liveActivityEnabled: false)
+        defer { focus.finish() }
+        uptime += 25 * 60
+        focus.foregrounded()
+        XCTAssertTrue(focus.targetReached)
+        XCTAssertFalse(focus.isPaused)
+        XCTAssertEqual(focus.remainingSeconds, 0)
+        uptime += 32
+        focus.foregrounded()
+        XCTAssertEqual(focus.active?.activeSeconds, 1532)
+    }
+
+    func testHeatSuspendsCameraButNotTime() async {
+        var uptime: TimeInterval = 100
+        let focus = FocusCoordinator(modelIsReady: { true }, uptime: { uptime }, thermalState: { .serious })
+        await focus.start(minutes: 25, cameraEnabled: true, liveActivityEnabled: false)
+        defer { focus.finish() }
+        XCTAssertTrue(focus.thermalPaused)
+        XCTAssertFalse(focus.cameraReady)
+        XCTAssertFalse(focus.isPaused)
+        uptime += 11
+        focus.foregrounded()
+        XCTAssertEqual(focus.active?.activeSeconds, 11)
+    }
+
     func testLeavingSchedulesSixRemindersAndReturnKeepsStudyPaused() async throws {
         let client = ReminderClientSpy()
         let reminders = FocusReminderService(client: client)

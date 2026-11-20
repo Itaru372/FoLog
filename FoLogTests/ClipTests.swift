@@ -100,6 +100,36 @@ final class ClipTests: XCTestCase {
         XCTAssertNil(ClipFiles.existing(ClipFiles.video(id).lastPathComponent))
     }
 
+    func testTimelapseRotatesSampledFramesBeforeCropping() async throws {
+        let id = UUID(); defer { remove(id) }
+        let writer = try TimelapseWriter(id: id)
+        let source = try pixel()
+        let context = CIContext()
+        let canvas = CGRect(x: 0, y: 0, width: 720, height: 1280)
+        let whiteSide = CIImage(color: .white).cropped(to: .init(x: 360, y: 0, width: 360, height: 1280))
+        context.render(whiteSide.composited(over: CIImage(color: .black).cropped(to: canvas)), to: source)
+        writer.resume(at: 100)
+        writer.append(source, orientation: CameraRotation(nearestTo: 90).imageOrientation, at: 100)
+        let result: RecordedClip? = try await withCheckedThrowingContinuation { continuation in
+            writer.finish(at: 105) { continuation.resume(with: $0) }
+        }
+        let clip = try XCTUnwrap(result)
+        let url = try XCTUnwrap(ClipFiles.existing(clip.video))
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+        let (frame, _) = try await generator.image(at: .zero)
+        let image = CIImage(cgImage: frame)
+        func brightness(_ x: CGFloat, _ y: CGFloat) -> UInt8 {
+            var value: [UInt8] = [0, 0, 0, 0]
+            context.render(image, toBitmap: &value, rowBytes: 4, bounds: .init(x: x, y: y, width: 1, height: 1),
+                           format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
+            return value[0]
+        }
+        XCTAssertLessThan(brightness(180, 960), 25)
+        XCTAssertLessThan(brightness(540, 960), 25)
+        XCTAssertGreaterThan(brightness(180, 320), 230)
+        XCTAssertGreaterThan(brightness(540, 320), 230)
+    }
+
     func testInterruptedWriterReportsFailureInsteadOfEmptyRecording() async throws {
         let id = UUID(); defer { remove(id) }
         let assetWriter = try AVAssetWriter(outputURL: ClipFiles.video(id), fileType: .mp4)

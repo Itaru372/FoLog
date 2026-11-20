@@ -59,6 +59,15 @@ enum SocialError: LocalizedError {
     var cards: [FriendCard] = []
     var groups: [FriendGroup] = []
     var incomingInvite: SocialInvite?
+    private(set) var refreshFailed = false
+    private(set) var hasLoadedFeed = false
+    private(set) var profileSyncFailed = false
+    private var initialProfileSync: Task<Void, Error>?
+    private var savingProfile = false
+    private var refreshVersion = UUID()
+    private var reactionVersion = UUID()
+    private(set) var ownReactions: [UUID: CardReaction] = [:]
+    private(set) var reactingCardIDs = Set<UUID>()
 
     var errorMessage: String?
     var userID: UUID?
@@ -119,7 +128,6 @@ enum SocialError: LocalizedError {
         do {
             let data = try await authenticateWeb()
             try acceptAuth(data)
-            _ = try await request("/rest/v1/rpc/ensure_profile", method: "POST", object: [:])
             await refresh()
         } catch {
             if (error as? ASWebAuthenticationSessionError)?.code != .canceledLogin { errorMessage = error.localizedDescription }
@@ -157,7 +165,6 @@ enum SocialError: LocalizedError {
                   let token = credential.identityToken, let text = String(data: token, encoding: .utf8) else { throw SocialError.expired }
             let data = try await request("/auth/v1/token?grant_type=id_token", method: "POST", object: ["provider": "apple", "id_token": text, "nonce": nonce], authorized: false)
             try acceptAuth(data)
-            _ = try await request("/rest/v1/rpc/ensure_profile", method: "POST", object: [:])
             await refresh()
         } catch { errorMessage = error.localizedDescription }
     }
@@ -202,21 +209,36 @@ enum SocialError: LocalizedError {
     }
     func refresh() async {
         guard let account = userID else { return }
+        let version = UUID()
+        refreshVersion = version
+        await refreshProfile()
+        guard userID == account, refreshVersion == version, !Task.isCancelled else { return }
         do {
+            let reactionSnapshot = reactionVersion
             let friendData = try await request("/rest/v1/rpc/friend_list", method: "POST", object: [:])
-            guard userID == account else { return }
-            friends = try decoder.decode([FriendProfile].self, from: friendData)
             let cardData = try await request("/rest/v1/rpc/friend_cards", method: "POST", object: [:])
-            guard userID == account else { return }
-            cards = try decoder.decode([FriendCard].self, from: cardData)
-            struct OwnReaction: Decodable { let card_id: UUID }
-            let likeData = try await request("/rest/v1/reactions?select=card_id&user_id=eq.\(account.uuidString)&emoji=eq.%E2%9D%A4%EF%B8%8F")
-            guard userID == account else { return }
-            likedCardIDs = Set(try decoder.decode([OwnReaction].self, from: likeData).map(\.card_id))
+            let newCards = try decoder.decode([FriendCard].self, from: cardData)
+            var newReactions: [UUID: CardReaction] = [:]
+            if !newCards.isEmpty {
+                struct OwnReaction: Decodable { let card_id: UUID; let emoji: CardReaction }
+                let ids = newCards.map { $0.id.uuidString }.joined(separator: ",")
+                let data = try await request("/rest/v1/reactions?select=card_id,emoji&user_id=eq.\(account)&card_id=in.(\(ids))")
+                for row in try decoder.decode([OwnReaction].self, from: data) { newReactions[row.card_id] = row.emoji }
+            }
             let groupData = try await request("/rest/v1/rpc/group_list", method: "POST", object: [:])
-            guard userID == account else { return }
+            guard userID == account, refreshVersion == version, !Task.isCancelled else { return }
+            friends = try decoder.decode([FriendProfile].self, from: friendData)
             groups = try decoder.decode([FriendGroup].self, from: groupData)
-        } catch { errorMessage = error.localizedDescription }
+            if reactionVersion == reactionSnapshot, reactingCardIDs.isEmpty {
+                cards = newCards
+                ownReactions = newReactions
+            }
+            hasLoadedFeed = true
+            refreshFailed = false
+        } catch {
+            guard userID == account, refreshVersion == version, !Task.isCancelled else { return }
+            refreshFailed = true
+        }
     }
     func createInvite() async {
         do {
@@ -228,19 +250,67 @@ enum SocialError: LocalizedError {
         do { let data = try await request("/rest/v1/rpc/redeem_invite", method: "POST", object: ["invite_code": code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()]); guard try decoder.decode(Bool.self, from: data) else { throw SocialError.failed(409) }; errorMessage = nil; await refresh() }
         catch { errorMessage = error.localizedDescription }
     }
-    func updateProfile(name: String, avatar: Int) async {
-        guard let userID else { return }
-        do { _ = try await request("/rest/v1/profiles?id=eq.\(userID)", method: "PATCH", object: ["display_name": String(name.prefix(30)), "avatar": max(0, min(3, avatar))]); await refresh() }
-        catch { errorMessage = error.localizedDescription }
+    private static let defaultServerProfile = LocalProfile(name: "ともだち", avatar: 0)
+
+    private func writeProfile(_ profile: LocalProfile, account: UUID, onlyIfUnset: Bool = false) async throws {
+        let initial = Self.defaultServerProfile
+        let filter = onlyIfUnset ? "&display_name=eq.\(initial.name)&avatar=eq.\(initial.avatar)" : ""
+        _ = try await request("/rest/v1/profiles?id=eq.\(account)\(filter)", method: "PATCH",
+                              object: ["display_name": profile.name, "avatar": profile.avatar])
+    }
+    func refreshProfile() async {
+        guard let account = userID else { return }
+        do {
+            try await syncInitialProfile()
+            if userID == account, !Task.isCancelled { profileSyncFailed = false }
+        } catch {
+            if userID == account, !Task.isCancelled { profileSyncFailed = true }
+        }
+    }
+    func syncInitialProfile(defaults: UserDefaults = .standard) async throws {
+        guard let account = userID, !savingProfile, !LocalProfile.hasSavedProfile(userID: account, defaults: defaults) else { return }
+        if let initialProfileSync { return try await initialProfileSync.value }
+        let task = Task { try await self.importProfile(account: account, defaults: defaults) }
+        initialProfileSync = task
+        defer { initialProfileSync = nil }
+        try await task.value
+    }
+    private func importProfile(account: UUID, defaults: UserDefaults) async throws {
+        _ = try await request("/rest/v1/rpc/ensure_profile", method: "POST", object: [:])
+        var profile = try await readProfile(account: account)
+        guard userID == account, !LocalProfile.hasSavedProfile(userID: account, defaults: defaults) else { return }
+        let local = LocalProfile.load(userID: nil, defaults: defaults)
+        if profile == Self.defaultServerProfile, !local.name.isEmpty {
+            try await writeProfile(local, account: account, onlyIfUnset: true)
+            // A different device can finish editing the profile between the read and update.
+            profile = try await readProfile(account: account)
+        }
+        if userID == account, !LocalProfile.hasSavedProfile(userID: account, defaults: defaults) {
+            profile.save(userID: account, defaults: defaults)
+        }
+    }
+    private func readProfile(account: UUID) async throws -> LocalProfile {
+        struct RemoteProfile: Decodable { let display_name: String; let avatar: Int }
+        let data = try await request("/rest/v1/profiles?id=eq.\(account)&select=display_name,avatar")
+        guard let remote = try decoder.decode([RemoteProfile].self, from: data).first else { throw SocialError.expired }
+        return LocalProfile(name: remote.display_name, avatar: remote.avatar)
     }
     func saveProfile(_ profile: LocalProfile, defaults: UserDefaults = .standard) async -> Bool {
         let sanitized = LocalProfile.sanitized(name: profile.name, avatar: profile.avatar)
-        guard !sanitized.name.isEmpty else { return false }
+        guard !sanitized.name.isEmpty, !savingProfile else { return false }
         let account = userID
         errorMessage = nil
-        if account != nil {
-            await updateProfile(name: sanitized.name, avatar: sanitized.avatar)
-            guard errorMessage == nil, userID == account else { return false }
+        if let account {
+            savingProfile = true
+            defer { savingProfile = false }
+            _ = try? await initialProfileSync?.value
+            guard userID == account else { return false }
+            do {
+                _ = try await request("/rest/v1/rpc/ensure_profile", method: "POST", object: [:])
+                try await writeProfile(sanitized, account: account)
+            } catch { errorMessage = error.localizedDescription; return false }
+            guard userID == account else { return false }
+            profileSyncFailed = false
         }
         sanitized.save(userID: account, defaults: defaults)
         return true
@@ -271,6 +341,12 @@ enum SocialError: LocalizedError {
             await refresh()
             return id
         } catch { errorMessage = error.localizedDescription; return nil }
+    }
+    func supportsCustomGroupEmoji() async -> Bool {
+        guard userID != nil,
+              let data = try? await request("/rest/v1/rpc/supports_custom_group_emoji", method: "POST", object: [:])
+        else { return false }
+        return (try? decoder.decode(Bool.self, from: data)) == true
     }
     func groupMembers(_ id: UUID) async throws -> [FriendProfile] {
         let data = try await request("/rest/v1/rpc/group_members", method: "POST", object: ["target_group": id.uuidString])
@@ -327,7 +403,7 @@ enum SocialError: LocalizedError {
             guard !withdrawing.contains(job.sessionID) else { continue }
             guard let card = try? decoder.decode(SharedCard.self, from: job.payload), card.user_id == userID else { continue }
             do { _ = try await request("/rest/v1/shared_cards", method: "POST", data: job.payload); context.delete(job); try context.save(); sent = true }
-            catch { errorMessage = "共有は接続が戻ったら再送します。"; return }
+            catch { return } // Keep the job queued; the log displays its pending state.
         }
         if sent { await refresh() }
     }
@@ -342,25 +418,27 @@ enum SocialError: LocalizedError {
             jobs.forEach { context.delete($0) }; session.shared = false; try context.save(); await refresh()
         } catch { errorMessage = "共有を取り消せませんでした。接続後にもう一度試してね。" }
     }
-    func react(_ card: FriendCard, emoji: String) async {
-        guard let userID else { return }
-        do { _ = try await request("/rest/v1/reactions", method: "POST", object: ["card_id": card.id.uuidString, "user_id": userID.uuidString, "emoji": emoji]); await refresh() }
-        catch { errorMessage = error.localizedDescription }
-    }
-    var likedCardIDs = Set<UUID>()
-    private var likingCardIDs = Set<UUID>()
-    func like(_ card: FriendCard, enabled: Bool = true) async -> Bool {
-        guard let account = userID, account != card.user_id, !likingCardIDs.contains(card.id) else { return false }
-        if enabled, likedCardIDs.contains(card.id) { return true }
-        likingCardIDs.insert(card.id)
-        defer { likingCardIDs.remove(card.id) }
-        do {
-            _ = try await request("/rest/v1/rpc/set_card_like", method: "POST", object: ["target_card": card.id.uuidString, "enabled": enabled])
-            guard userID == account else { return false }
-            if enabled { likedCardIDs.insert(card.id) } else { likedCardIDs.remove(card.id) }
-            await refresh()
-            return true
-        } catch { errorMessage = "いいねを送れませんでした。もう一度試してね。"; return false }
+    @discardableResult
+    func react(_ card: FriendCard, with reaction: CardReaction, toggling: Bool = true) async throws -> Bool {
+        guard let account = userID, account != card.user_id, reactingCardIDs.insert(card.id).inserted else { return false }
+        defer { reactingCardIDs.remove(card.id) }
+        let previous = ownReactions[card.id]
+        let next = toggling && reaction == previous ? nil : reaction
+        if next == previous { return false }
+        reactionVersion = UUID()
+        defer { reactionVersion = UUID() }
+        if let next {
+            _ = try await request("/rest/v1/reactions", method: "POST", object: ["card_id": card.id.uuidString, "user_id": account.uuidString, "emoji": next.rawValue])
+        } else {
+            let emoji = reaction.rawValue.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? reaction.rawValue
+            _ = try await request("/rest/v1/reactions?card_id=eq.\(card.id)&user_id=eq.\(account)&emoji=eq.\(emoji)", method: "DELETE")
+        }
+        guard userID == account else { return false }
+        ownReactions[card.id] = next
+        if let index = cards.firstIndex(where: { $0.id == card.id }) {
+            cards[index].reactions = max(0, cards[index].reactions + (previous == nil ? 1 : 0) - (next == nil ? 1 : 0))
+        }
+        return true
     }
     func block(_ friend: FriendProfile) async {
         do { _ = try await request("/rest/v1/rpc/block_friend", method: "POST", object: ["target_id": friend.id.uuidString]); await refresh() }
@@ -374,7 +452,8 @@ enum SocialError: LocalizedError {
     func signOut(context: ModelContext) async {
         await presence(focusing: false)
         _ = try? await request("/auth/v1/logout?scope=local", method: "POST", object: [:])
-        SecureStore.delete(); session = nil; userID = nil; friends = []; cards = []; groups = []; likedCardIDs = []; inviteCode = nil; incomingInvite = nil; sharePresence = false
+        SecureStore.delete(); session = nil; userID = nil; friends = []; cards = []; groups = []; ownReactions = [:]; inviteCode = nil; incomingInvite = nil; sharePresence = false
+        refreshFailed = false; hasLoadedFeed = false; profileSyncFailed = false
         (try? context.fetch(FetchDescriptor<ShareJob>()))?.forEach { context.delete($0) }; try? context.save()
     }
     func deleteAccount(context: ModelContext) async -> Bool {
