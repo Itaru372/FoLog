@@ -372,7 +372,12 @@ enum SocialError: LocalizedError {
         errorMessage = nil
         do {
             let data = try await request("/rest/v1/rpc/respond_group_invitation", method: "POST", object: ["target_group": invitation.group_id.uuidString, "accept": accept])
-            guard try decoder.decode(Bool.self, from: data) else { throw SocialError.failed(409) }
+            guard try decoder.decode(Bool.self, from: data) else {
+                await refresh()
+                errorMessage = groupInvitations.contains(where: { $0.group_id == invitation.group_id })
+                    ? "グループの人数か参加できる数が上限です。" : "この招待は使えなくなりました。"
+                return false
+            }
             await refresh(); return true
         } catch { errorMessage = error.localizedDescription; await refresh(); return false }
     }
