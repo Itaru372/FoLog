@@ -83,6 +83,30 @@ do $$ begin
 end $$;
 reset role;
 
+-- Invitations into a group with a blocked member are hidden; leaving after a link join clears the invitation.
+select set_config('request.jwt.claim.sub','12000000-0000-0000-0000-000000000001',true);
+set local role authenticated;
+do $$ begin
+ perform set_config('test.member_blocked',public.create_group('member blocked','🌱',array['12000000-0000-0000-0000-000000000002','12000000-0000-0000-0000-000000000003']::uuid[])::text,true);
+ perform set_config('test.linked',public.create_group('linked','🌱',array['12000000-0000-0000-0000-000000000002'::uuid])::text,true);
+ perform set_config('test.link_code',public.create_group_invite(current_setting('test.linked')::uuid),true);
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub','12000000-0000-0000-0000-000000000003',true);
+set local role authenticated;
+select public.respond_group_invitation(current_setting('test.member_blocked')::uuid,true);
+reset role;
+insert into public.blocks values('12000000-0000-0000-0000-000000000003','12000000-0000-0000-0000-000000000002');
+select set_config('request.jwt.claim.sub','12000000-0000-0000-0000-000000000002',true);
+set local role authenticated;
+do $$ begin
+ if exists(select 1 from public.group_invitations() where group_id=current_setting('test.member_blocked')::uuid) then raise exception 'group with blocked member listed'; end if;
+ if not public.redeem_group_invite(current_setting('test.link_code')) then raise exception 'link join failed'; end if;
+ perform public.leave_group(current_setting('test.linked')::uuid);
+ if exists(select 1 from public.group_invitations() where group_id=current_setting('test.linked')::uuid) then raise exception 'invitation relisted after leaving'; end if;
+end $$;
+reset role;
+
 -- An invitation from someone the invitee has since blocked cannot be accepted.
 select set_config('request.jwt.claim.sub','12000000-0000-0000-0000-000000000001',true);
 set local role authenticated;
