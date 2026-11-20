@@ -25,4 +25,6 @@
 - ビルド：`xcodebuild -project FoLog.xcodeproj -scheme FoLog -destination 'platform=iOS Simulator,name=FoLog iPhone 17 Pro' -derivedDataPath work/DerivedData COMPILER_INDEX_STORE_ENABLE=NO ONLY_ACTIVE_ARCH=YES build`
 - テスト：同じ引数で `build-for-testing` のあと `test-without-building`。全件で約13分。実行中は同じ `work/DerivedData` へビルドしない。
 - 画面確認：`xcrun simctl launch <Simulator> jp.folog.app --ui-test --design-preview --reset-controls` に `--design-focus`／`--design-reflection`／`--design-friends`／`--intent-records` を足す。はじめには `--ui-test` のみ。ダークは `xcrun simctl ui <Simulator> appearance dark`。
-- 現在のデザインの考え方と部品は `docs/design-implementation/2026-11-19-viewfinder/README.md`。
+- 現在のデザインの考え方と部品は `docs/design-implementation/2026-11-19-viewfinder/README.md` と `docs/design-implementation/2026-11-20-second-pass/README.md`。
+- 画面をまとめて撮る：`build-for-testing` のあと `scripts/design-capture.sh <Simulator ID> <出力フォルダー> [testReflection testClip testFriends testDialogs testInvite testSignIn testSettings testWelcome testLargestText testIsland testIslandMidway]`。Dynamic Islandのコンパクト／展開とロック画面も撮れる（`testIsland` は約2分）。UIを変えたら該当するものを撮って目視する。
+- 追加の確認用引数（`--design-preview` と併用）：`--design-invite`（招待の受け取り）、`--design-cards`（みんなのログのサンプル）。

@@ -14,10 +14,9 @@ struct FoLogFocusAttributes: ActivityAttributes {
         var label: String {
             switch phase {
             case .focusing: "集中中"
-            case .paused: "一時停止中"
-            case .away: "記録に戻る"
+            case .paused, .away: "一時停止"
             case .resting: "休憩中"
-            case .finished: "記録しました"
+            case .finished: "おつかれさま"
             }
         }
         var symbol: String {

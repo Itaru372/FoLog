@@ -86,7 +86,7 @@ final class FoLogUITests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 10))
         rotate(.landscapeLeft, app: app)
         XCTAssertTrue(start.isHittable)
-        XCTAssertTrue(app.staticTexts["動画を残す"].exists)
+        XCTAssertTrue(app.staticTexts["手元を撮る"].exists)
         XCTAssertFalse(app.scrollViews.allElementsBoundByIndex.contains { $0.isHittable })
         capture(largeText ? "adaptive-welcome-landscape-largest-text" : "adaptive-welcome-landscape", app)
         start.tap(); skipOptionalSetup(in: app)
@@ -110,16 +110,16 @@ final class FoLogUITests: XCTestCase {
         let start = app.buttons["finishOnboarding"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
         XCTAssertTrue(start.isHittable)
-        XCTAssertTrue(app.staticTexts["動画を残す"].exists)
+        XCTAssertTrue(app.staticTexts["手元を撮る"].exists)
         XCTAssertFalse(app.scrollViews.allElementsBoundByIndex.contains { $0.isHittable })
 
         let motion = app.buttons["welcomeMotion"]
         motion.tap()
         XCTAssertEqual(motion.label, "アニメーションを再生")
         app.buttons["welcomeFeature1"].tap()
-        XCTAssertTrue(app.staticTexts["まとめて見る"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["あとで見返す"].waitForExistence(timeout: 3))
         app.buttons["welcomeFeature2"].tap()
-        XCTAssertTrue(app.staticTexts["共有する"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["友だちといっしょに"].waitForExistence(timeout: 3))
         XCTAssertTrue(start.isHittable)
         XCTAssertFalse(app.scrollViews.allElementsBoundByIndex.contains { $0.isHittable })
 
@@ -192,7 +192,7 @@ final class FoLogUITests: XCTestCase {
         let reflection = XCTAttachment(screenshot: app.screenshot()); reflection.name = "reflection"; reflection.lifetime = .keepAlways; add(reflection)
         scrollTo(app.buttons["完了"], in: app); app.buttons["完了"].tap()
         app.tabBars.buttons["ログ"].tap()
-        XCTAssertTrue(app.staticTexts["実感 4/5"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["いい感じ"].waitForExistence(timeout: 5))
     }
     func testLeavingReturnsToPausedStudyAndKeepsIntentionalBreak() {
         let app = XCUIApplication()
@@ -284,7 +284,7 @@ final class FoLogUITests: XCTestCase {
         let save = app.buttons["完了"]
         scrollTo(save, in: app); save.tap()
         app.tabBars.buttons["ログ"].tap()
-        XCTAssertTrue(app.staticTexts["実感 4/5"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["いい感じ"].waitForExistence(timeout: 5))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "largest-text-log"; screenshot.lifetime = .keepAlways; add(screenshot)
     }
@@ -368,7 +368,7 @@ final class FoLogUITests: XCTestCase {
         capture("focus-report-rated", app)
         app.buttons["完了"].tap()
         app.tabBars.buttons["ログ"].tap()
-        XCTAssertTrue(app.staticTexts["実感 4/5"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["いい感じ"].waitForExistence(timeout: 5))
     }
 
     func testAIRequiredBeforeStartAndCanCancelWithoutRecording() {
