@@ -177,6 +177,7 @@ async function check(name, work) {
       }
       assert.equal(await pending(db, friend), 1); assert.equal(await pending(db, caller), 1);
     });
+    assert(checks > 0, 'TEST_FILTER matched no checks');
     console.log(`${checks} group-limit checks and ${suites.length} SQL suites passed`);
   } finally {
     if (db) await db.end();
