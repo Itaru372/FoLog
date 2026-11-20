@@ -1,4 +1,5 @@
 import AVFoundation
+import ImageIO
 import UIKit
 
 // Debug diagnostics deliberately omit image data, filenames, account details and error descriptions.
@@ -97,7 +98,7 @@ final class TimelapseWriter {
             ClipDiagnostics.record("writer paused status=\(writer.status.rawValue) frames=\(frames)")
         }
     }
-    func append(_ source: CVPixelBuffer, at now: Double = ProcessInfo.processInfo.systemUptime) {
+    func append(_ source: CVPixelBuffer, orientation: CGImagePropertyOrientation = .up, at now: Double = ProcessInfo.processInfo.systemUptime) {
         callbacks += 1
         if writer.status == .failed { failure = writer.error ?? ClipError.write }
         guard let start = resumedAt, now >= nextCapture, failure == nil, writer.status == .writing else { return }
@@ -105,11 +106,10 @@ final class TimelapseWriter {
         guard let pool = adaptor.pixelBufferPool else { noPool += 1; return }
         var pixel: CVPixelBuffer?
         guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pixel) == kCVReturnSuccess, let pixel else { allocationFailures += 1; return }
-        let image = CIImage(cvPixelBuffer: source)
+        let image = CIImage(cvPixelBuffer: source).oriented(orientation)
         let scale = max(720 / image.extent.width, 1280 / image.extent.height)
         let scaled = image.transformed(by: .init(scaleX: scale, y: scale))
-        let cropped = scaled.transformed(by: .init(translationX: (720 - scaled.extent.width) / 2,
-                                                   y: (1280 - scaled.extent.height) / 2))
+        let cropped = scaled.transformed(by: .init(translationX: 360 - scaled.extent.midX, y: 640 - scaled.extent.midY))
         context.render(cropped, to: pixel)
         let elapsed = accumulated + max(0, now - start)
         let pts = CMTime(seconds: elapsed / Self.speed, preferredTimescale: 600)

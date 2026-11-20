@@ -9,7 +9,8 @@ struct CreateGroupView: View {
     @Query(filter: #Predicate<FocusSession> { $0.state == "finished" }, sort: \FocusSession.startedAt, order: .reverse)
     private var sessions: [FocusSession]
     @State private var name = ""
-    @State private var emoji = "🫶"
+    @State private var emoji = GroupEmojiChoices.compatible[0]
+    @State private var customEmojiSupported = false
     @State private var customEmoji = ""
     @State private var page: Page = .overview
     @State private var emojiPage = 0
@@ -35,7 +36,13 @@ struct CreateGroupView: View {
     }
     private var compact: Bool { verticalSizeClass == .compact || typeSize.isAccessibilitySize }
     private var pageSize: Int { compact ? 1 : 3 }
-    private var emojis: [String] { GroupEmojiChoices.values(subjects: sessions.prefix(20).map(\.clipSubject)) }
+    private var allowsCustomEmoji: Bool {
+        if previewing { return !ProcessInfo.processInfo.arguments.contains("--design-legacy-group-emoji") }
+        return customEmojiSupported
+    }
+    private var emojis: [String] {
+        allowsCustomEmoji ? GroupEmojiChoices.values(subjects: sessions.prefix(20).map(\.clipSubject)) : GroupEmojiChoices.compatible
+    }
     private var emojiPageSize: Int { compact ? 4 : 8 }
     private var friendPageCount: Int { max(1, (social.friends.count + pageSize - 1) / pageSize) }
     private var emojiPageCount: Int { max(1, (emojis.count + emojiPageSize - 1) / emojiPageSize) }
@@ -67,6 +74,9 @@ struct CreateGroupView: View {
                     .buttonStyle(SocialDialogAction()).accessibilityIdentifier("finishGroupEmoji")
             case .friends: friendPicker
             }
+        }
+        .task {
+            if !previewing { customEmojiSupported = await social.supportsCustomGroupEmoji() }
         }
         .sensoryFeedback(.selection, trigger: emoji)
         .onChange(of: compact) { friendPage = 0; emojiPage = 0 }
@@ -132,9 +142,11 @@ struct CreateGroupView: View {
                 }
             }
             SocialPageControls(page: $emojiPage, count: emojiPageCount)
-            Button { customEmoji = ""; page = .customEmoji } label: {
-                SocialDialogRow(title: "絵文字を入力", symbol: "face.smiling")
-            }.accessibilityIdentifier("enterCustomGroupEmoji")
+            if allowsCustomEmoji {
+                Button { customEmoji = ""; page = .customEmoji } label: {
+                    SocialDialogRow(title: "絵文字を入力", symbol: "face.smiling")
+                }.accessibilityIdentifier("enterCustomGroupEmoji")
+            }
         }
     }
     private var friendPicker: some View {
@@ -182,6 +194,8 @@ struct CreateGroupView: View {
 
 // Local history only; inferred subjects never cross the social boundary.
 enum GroupEmojiChoices {
+    static let compatible = ["🌱", "📚", "☀️", "🎨", "🚀", "🎧"]
+
     static func values(subjects: [Subject]) -> [String] {
         var result: [String] = []
         for subject in subjects {
@@ -191,7 +205,7 @@ enum GroupEmojiChoices {
             }
             if let value, !result.contains(value) { result.append(value) }
         }
-        for value in ["📚", "✏️", "🫶", "🎧", "🐈", "🐶", "🍀", "🌙", "🧋", "🎮", "🌷", "🦋"] where !result.contains(value) {
+        for value in ["📚", "✏️", "🫶", "🎧", "🐈", "🐶", "🍀", "🌙", "🧋", "🎮", "🌷", "🦋"] + compatible where !result.contains(value) {
             result.append(value)
         }
         return result
@@ -211,6 +225,7 @@ struct GroupDetailView: View {
     @State private var members: [FriendProfile] = []
     @State private var invite: SocialInvite?
     @State private var error: String?
+    @State private var membersRefreshFailed = false
     @State private var working = false
     @State private var leaving = false
     @State private var loaded = false
@@ -234,14 +249,18 @@ struct GroupDetailView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(group.name).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
                             if loaded { Text("\(members.count)人のグループ").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.75)) }
-                            else { ProgressView().tint(.white).accessibilityLabel("読み込み中") }
+                            else if !membersRefreshFailed { ProgressView().tint(.white).accessibilityLabel("読み込み中") }
                         }
                     }
-                    let active = members.filter { $0.currentActivity != nil }.count
+                    let active = members.filter { $0.currentActivity?.countsAsFocusing == true }.count
                     if loaded, active > 0 {
                         Label("いま\(active)人が集中中", systemImage: "dot.radiowaves.left.and.right").font(.subheadline.bold())
                             .foregroundStyle(Palette.yellow).padding(.top, Space.xs)
                     }
+                }
+                if membersRefreshFailed {
+                    Label("メンバーを更新できませんでした", systemImage: "arrow.clockwise")
+                        .font(.footnote).foregroundStyle(Palette.secondary)
                 }
                 if !members.isEmpty {
                     VStack(spacing: 0) {
@@ -306,7 +325,13 @@ struct GroupDetailView: View {
             .alert("いまの活動", isPresented: Binding(get: { selectedActivity != nil }, set: { if !$0 { selectedActivity = nil } })) { Button("OK") { selectedActivity = nil } } message: { Text("\(selectedActivity?.emoji ?? "") \(selectedActivity?.label ?? "")\nAIの推定は目安です。") }
     }
     private func reload() async {
-        do { members = try await social.groupMembers(group.id); await social.refresh() } catch { self.error = error.localizedDescription }
-        loaded = true
+        do {
+            members = try await social.groupMembers(group.id)
+            loaded = true
+            membersRefreshFailed = false
+            await social.refresh()
+        } catch {
+            if !Task.isCancelled { membersRefreshFailed = true }
+        }
     }
 }

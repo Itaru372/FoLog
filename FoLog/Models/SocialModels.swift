@@ -3,6 +3,7 @@ import Foundation
 // Only these coarse states may cross the social boundary; never image data or inferred subjects.
 enum SharedActivity: String, Codable, CaseIterable {
     case study, work, reading, away, other, focusing, resting
+    var countsAsFocusing: Bool { self != .away && self != .resting }
     init(_ activity: Activity?) {
         self = activity.flatMap { SharedActivity(rawValue: $0.rawValue) } ?? .focusing
     }
@@ -14,6 +15,13 @@ enum SharedActivity: String, Codable, CaseIterable {
     case .study: "勉強してる"; case .work: "作業してる"; case .reading: "読書してる"
     case .away: "席を外してる"; case .other: "取り組み中"; case .focusing: "集中してる"; case .resting: "ひと休み"
     } }
+}
+enum CardReaction: String, Codable, CaseIterable {
+    case heart = "❤️", applause = "👏", sprout = "🌱", sparkle = "✨"
+
+    var label: String {
+        switch self { case .heart: "いいね"; case .applause: "拍手"; case .sprout: "芽"; case .sparkle: "きらきら" }
+    }
 }
 struct FriendGroup: Codable, Identifiable, Hashable {
     let id: UUID
