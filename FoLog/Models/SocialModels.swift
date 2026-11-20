@@ -30,6 +30,16 @@ struct FriendGroup: Codable, Identifiable, Hashable {
     let owner_id: UUID
     let member_count: Int
 }
+struct GroupInvitation: Codable, Identifiable, Hashable {
+    let group_id: UUID
+    let name: String
+    let emoji: String
+    let invited_by: UUID
+    let inviter_name: String
+    let inviter_avatar: Int
+    let member_count: Int
+    var id: UUID { group_id }
+}
 struct SocialInvite: Identifiable, Equatable {
     enum Kind: String { case friend, group }
     let kind: Kind

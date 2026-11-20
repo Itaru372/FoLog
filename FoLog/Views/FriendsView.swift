@@ -6,6 +6,7 @@ struct FriendsView: View {
     @State private var showInvite = false
     @State private var showCreateGroup = false
     @State private var selectedActivity: SharedActivity?
+    @State private var respondingGroups = Set<UUID>()
 
     private var previewing: Bool {
         #if DEBUG
@@ -124,7 +125,10 @@ struct FriendsView: View {
                 }.buttonStyle(PrimaryButton(compact: true)).accessibilityIdentifier("createGroup")
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
-            if social.groups.isEmpty {
+            ForEach(social.groupInvitations) { invitation in
+                groupInvitation(invitation)
+            }
+            if social.groups.isEmpty && social.groupInvitations.isEmpty {
                 Text("グループはまだありません").font(.subheadline).foregroundStyle(Palette.secondary)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Space.sm, alignment: .top)], spacing: Space.sm) {
@@ -143,6 +147,33 @@ struct FriendsView: View {
                 }
             }
         }
+    }
+
+    private func groupInvitation(_ invitation: GroupInvitation) -> some View {
+        let responding = respondingGroups.contains(invitation.group_id)
+        return VStack(alignment: .leading, spacing: Space.sm) {
+            HStack(spacing: 12) {
+                Text(invitation.emoji).font(.system(size: 26)).frame(width: 48, height: 48)
+                    .background(Palette.butter, in: .rect(cornerRadius: Radius.md)).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(invitation.name).font(.headline).lineLimit(2)
+                    Text("\(invitation.inviter_name)さんから招待").font(.subheadline).foregroundStyle(Palette.secondary).lineLimit(2)
+                }
+                Spacer(minLength: 0)
+            }.accessibilityElement(children: .combine)
+            HStack(spacing: Space.sm) {
+                Button("参加する") { respond(invitation, accept: true) }
+                    .buttonStyle(PrimaryButton(compact: true)).accessibilityIdentifier("acceptGroupInvitation")
+                Button("参加しない") { respond(invitation, accept: false) }
+                    .buttonStyle(SecondaryButton()).accessibilityIdentifier("declineGroupInvitation")
+            }.disabled(responding || previewing).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
+    }
+
+    private func respond(_ invitation: GroupInvitation, accept: Bool) {
+        respondingGroups.insert(invitation.group_id)
+        Task { _ = await social.respond(to: invitation, accept: accept); respondingGroups.remove(invitation.group_id) }
     }
 
     private var sharedLogs: some View {

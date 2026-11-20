@@ -109,6 +109,9 @@ struct RootView: View {
                 if ProcessInfo.processInfo.arguments.contains("--design-invite") {
                     social.incomingInvite = SocialInvite(kind: .friend, code: "A123456789BC")
                 }
+                if ProcessInfo.processInfo.arguments.contains("--design-group-invitation") {
+                    social.groupInvitations = [GroupInvitation(group_id: UUID(), name: "朝活クラブ", emoji: "☀️", invited_by: social.friends[0].id, inviter_name: "あお", inviter_avatar: 0, member_count: 2)]
+                }
                 if ProcessInfo.processInfo.arguments.contains("--design-cards") {
                     social.cards = [
                         FriendCard(id: UUID(), user_id: social.friends[0].id, display_name: "あお", avatar: 0, duration_seconds: 1500, subject: "english", completed_at: .now.addingTimeInterval(-900), reactions: 3),
