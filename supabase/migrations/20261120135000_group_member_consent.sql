@@ -21,7 +21,7 @@ begin
  if auth.uid() is null then raise exception 'authentication required'; end if;
  if coalesce(cardinality(friend_ids),0)>29 then raise exception 'member limit'; end if;
  perform public.ensure_profile();
- perform 1 from public.profiles where id=auth.uid() for update;
+ perform 1 from public.profiles where id=auth.uid() for no key update;
  if (select count(*) from public.group_memberships where user_id=auth.uid())>=20 then raise exception 'group limit'; end if;
  foreach friend_id in array coalesce(friend_ids,'{}'::uuid[]) loop
   if not exists(select 1 from public.friendships where user_a=least(auth.uid(),friend_id) and user_b=greatest(auth.uid(),friend_id))
@@ -76,7 +76,7 @@ begin
  -- Quota failures keep the invitation so it can be accepted after leaving another group.
  if (select count(*) from public.group_memberships where group_id=target_group)>=30 then return false; end if;
  perform public.ensure_profile();
- perform 1 from public.profiles where id=auth.uid() for update;
+ perform 1 from public.profiles where id=auth.uid() for no key update;
  if (select count(*) from public.group_memberships where user_id=auth.uid())>=20 then return false; end if;
  insert into public.group_memberships(group_id,user_id) values(target_group,auth.uid());
  delete from private.group_member_invitations where group_id=target_group and user_id=auth.uid();
