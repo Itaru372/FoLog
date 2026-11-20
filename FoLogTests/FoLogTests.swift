@@ -19,6 +19,23 @@ final class FoLogTests: XCTestCase {
         XCTAssertEqual(Array(GroupEmojiChoices.values(subjects: [.unknown, .other]).prefix(4)), ["📚", "✏️", "🫶", "🎧"])
     }
 
+    @MainActor func testCustomGroupEmojiCapabilityRequiresServerConfirmation() async throws {
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+        var migrated = false
+        let social = SocialService(config: config) { request in
+            let url = try XCTUnwrap(request.url)
+            XCTAssertEqual(url.path, "/rest/v1/rpc/supports_custom_group_emoji")
+            let response = HTTPURLResponse(url: url, statusCode: migrated ? 200 : 404, httpVersion: nil, headerFields: nil)!
+            return (Data((migrated ? "true" : #"{"code":"PGRST202"}"#).utf8), response)
+        }
+        social.authenticateForTesting(userID: UUID())
+        let legacySupport = await social.supportsCustomGroupEmoji()
+        XCTAssertFalse(legacySupport)
+        migrated = true
+        let customSupport = await social.supportsCustomGroupEmoji()
+        XCTAssertTrue(customSupport)
+    }
+
     func testDurationGlassMovesBetweenStopsAndClampsAtEnds() {
         let width: CGFloat = 100
         XCTAssertEqual(DurationDragPosition.offset(start: 1, translation: 25, segmentWidth: width), 125)
@@ -27,6 +44,8 @@ final class FoLogTests: XCTestCase {
         XCTAssertEqual(DurationDragPosition.index(offset: 175, segmentWidth: width), 2)
         XCTAssertEqual(DurationDragPosition.offset(start: 0, translation: -50, segmentWidth: width), 0)
         XCTAssertEqual(DurationDragPosition.offset(start: 2, translation: 50, segmentWidth: width), 200)
+        XCTAssertEqual(DurationDragPosition.offset(start: 2, translation: 200, segmentWidth: width, count: 4), 300)
+        XCTAssertEqual(DurationDragPosition.index(offset: 280, segmentWidth: width, count: 4), 3)
     }
 
     @MainActor func testMissingAIBlocksSessionBeforeCreatingRecord() async throws {
@@ -164,6 +183,9 @@ final class FoLogTests: XCTestCase {
         let active = FriendProfile(id: UUID(), display_name: "A", avatar: 0, focusing: true, activity: .reading, expires_at: .now.addingTimeInterval(60))
         XCTAssertEqual(active.currentActivity, .reading)
         XCTAssertEqual(SharedActivity(.unknown), .focusing)
+        XCTAssertEqual(active.currentActivity?.countsAsFocusing, true)
+        XCTAssertFalse(SharedActivity.resting.countsAsFocusing)
+        XCTAssertFalse(SharedActivity.away.countsAsFocusing)
     }
     @MainActor func testPresenceTracksPauseBreakAndFinish() async throws {
         let focus = FocusCoordinator(modelIsReady: { true })
@@ -356,6 +378,110 @@ final class FoLogTests: XCTestCase {
         XCTAssertEqual(LocalProfile.load(userID: userID, defaults: defaults), LocalProfile(name: "あお", avatar: 1))
     }
 
+    @MainActor func testInitialProfileRetriesAndDoesNotOverwriteAnExistingRemoteName() async throws {
+        let suite = "FoLogTests.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let local = LocalProfile(name: "あお", avatar: 2)
+        local.save(userID: nil, defaults: defaults)
+        let newAccount = UUID(), returningAccount = UUID()
+        var writes: [LocalProfile] = []
+        var online = false
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+        let social = SocialService(config: config) { request in
+            guard online else { throw URLError(.notConnectedToInternet) }
+            let url = try XCTUnwrap(request.url)
+            var json = "null"
+            if request.httpMethod == "GET" {
+                if url.query?.contains(newAccount.uuidString) == true {
+                    json = writes.isEmpty ? #"[{"display_name":"ともだち","avatar":0}]"# : #"[{"display_name":"あお","avatar":2}]"#
+                } else {
+                    json = #"[{"display_name":"はる","avatar":3}]"#
+                }
+            } else if request.httpMethod == "PATCH" {
+                let filters = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+                XCTAssertEqual(filters?.first(where: { $0.name == "display_name" })?.value, "eq.ともだち")
+                XCTAssertEqual(filters?.first(where: { $0.name == "avatar" })?.value, "eq.0")
+                let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+                writes.append(LocalProfile(name: try XCTUnwrap(body["display_name"] as? String), avatar: try XCTUnwrap(body["avatar"] as? Int)))
+            }
+            return (Data(json.utf8), HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        social.authenticateForTesting(userID: newAccount)
+        do {
+            try await social.syncInitialProfile(defaults: defaults)
+            XCTFail("An offline import must remain pending.")
+        } catch let error as URLError { XCTAssertEqual(error.code, .notConnectedToInternet) }
+        XCTAssertFalse(LocalProfile.hasSavedProfile(userID: newAccount, defaults: defaults))
+        online = true
+        try await social.syncInitialProfile(defaults: defaults)
+        try await social.syncInitialProfile(defaults: defaults)
+        XCTAssertEqual(LocalProfile.load(userID: newAccount, defaults: defaults), local)
+
+        social.authenticateForTesting(userID: returningAccount)
+        try await social.syncInitialProfile(defaults: defaults)
+        XCTAssertEqual(LocalProfile.load(userID: returningAccount, defaults: defaults), LocalProfile(name: "はる", avatar: 3))
+        XCTAssertEqual(writes, [local])
+    }
+
+    @MainActor func testReactionsLoadReplaceAndRemoveWhileOwnCardAndOfflineRefreshStayQuiet() async throws {
+        let account = UUID()
+        let card = FriendCard(id: UUID(), user_id: UUID(), display_name: "はる", avatar: 0, duration_seconds: 1500,
+                              subject: "math", completed_at: .now, reactions: 3)
+        let ownCard = FriendCard(id: UUID(), user_id: account, display_name: "あお", avatar: 0, duration_seconds: 1500,
+                                 subject: "english", completed_at: .now, reactions: 0)
+        let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
+        var online = true
+        var writes: [String] = []
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+        let social = SocialService(config: config) { request in
+            guard online else { throw URLError(.notConnectedToInternet) }
+            let url = try XCTUnwrap(request.url)
+            var data = Data("[]".utf8)
+            switch url.lastPathComponent {
+            case "friend_cards": data = try encoder.encode([card, ownCard])
+            case "reactions":
+                if request.httpMethod == "POST" {
+                    let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: String])
+                    XCTAssertEqual(body["card_id"], card.id.uuidString)
+                    XCTAssertEqual(body["user_id"], account.uuidString)
+                    writes.append(try XCTUnwrap(body["emoji"]))
+                    XCTAssertEqual(request.value(forHTTPHeaderField: "Prefer"), "resolution=merge-duplicates")
+                } else if request.httpMethod == "DELETE" {
+                    let filters = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+                    XCTAssertEqual(filters?.first(where: { $0.name == "user_id" })?.value, "eq.\(account)")
+                    writes.append(try XCTUnwrap(filters?.first(where: { $0.name == "emoji" })?.value))
+                } else {
+                    data = try JSONSerialization.data(withJSONObject: [["card_id": card.id.uuidString, "emoji": "❤️"]])
+                }
+            default: break
+            }
+            return (data, HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        social.authenticateForTesting(userID: account)
+        await social.refresh()
+        XCTAssertEqual(social.ownReactions[card.id], .heart)
+        let rotated = try await social.react(card, with: .applause)
+        XCTAssertTrue(rotated)
+        XCTAssertEqual(social.ownReactions[card.id], .applause)
+        XCTAssertEqual(social.cards.first?.reactions, 3)
+        try await social.react(card, with: .applause)
+        let selfReaction = try await social.react(ownCard, with: .sprout)
+        XCTAssertFalse(selfReaction)
+        XCTAssertNil(social.ownReactions[card.id])
+        XCTAssertEqual(social.cards.first?.reactions, 2)
+        XCTAssertEqual(writes, ["👏", "eq.👏"])
+
+        online = false
+        await social.refresh()
+        XCTAssertTrue(social.refreshFailed)
+        XCTAssertNil(social.errorMessage)
+        XCTAssertEqual(social.cards.first?.reactions, 2)
+        online = true
+        await social.refresh()
+        XCTAssertFalse(social.refreshFailed)
+    }
+
     @MainActor func testShareStatusStaysPendingWhileOfflineAndBecomesSharedAfterFlush() async throws {
         let container = try ModelContainer(for: FocusSession.self, DeskObservation.self, FocusSchedule.self, ShareJob.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true))
@@ -387,10 +513,9 @@ final class FoLogTests: XCTestCase {
         XCTAssertTrue(session.shared)
         XCTAssertTrue(try hasPendingJob())
         XCTAssertEqual(SessionShareStatus(shared: session.shared, hasPendingJob: try hasPendingJob()), .pending)
-        XCTAssertEqual(social.errorMessage, "共有は接続が戻ったら再送します。")
+        XCTAssertNil(social.errorMessage)
 
         online = true
-        social.errorMessage = nil
         await social.flush(context)
         XCTAssertTrue(session.shared)
         XCTAssertFalse(try hasPendingJob())

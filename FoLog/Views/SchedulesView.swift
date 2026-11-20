@@ -5,7 +5,7 @@ private let weekdayNames = ["", "日", "月", "火", "水", "木", "金", "土"]
 
 struct SchedulesView: View {
     @Environment(\.modelContext) private var context
-    @Query(sort: \FocusSchedule.hour) private var schedules: [FocusSchedule]
+    @Query(sort: [SortDescriptor(\FocusSchedule.hour), SortDescriptor(\FocusSchedule.minute)]) private var schedules: [FocusSchedule]
     let service: ScheduleService
     @State private var adding = false
     @State private var editing: FocusSchedule?

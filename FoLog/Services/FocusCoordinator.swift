@@ -9,7 +9,7 @@ import SwiftData
     var isResting = false
     var restRemaining = 0
     var cameraReady = false
-    var aiStatus = "準備完了"
+    private(set) var aiStatus = "時間のみ記録"
     var latestResult: DeskResult?
     var errorMessage: String?
     var showSetup = false
@@ -23,11 +23,17 @@ import SwiftData
     private var attached = false
     private var resuming = false
     private let modelIsReady: () -> Bool
+    private let uptime: () -> TimeInterval
+    private let thermalState: () -> ProcessInfo.ThermalState
 
     init(reminders: FocusReminderService? = nil,
-         modelIsReady: @escaping () -> Bool = { AIModelChoice.current.installed || AIModelInstaller.allowsTestSession }) {
+         modelIsReady: @escaping () -> Bool = { AIModelChoice.current.installed || AIModelInstaller.allowsTestSession },
+         uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+         thermalState: @escaping () -> ProcessInfo.ThermalState = { ProcessInfo.processInfo.thermalState }) {
         self.reminders = reminders ?? FocusReminderService()
         self.modelIsReady = modelIsReady
+        self.uptime = uptime
+        self.thermalState = thermalState
     }
 
     var remainingSeconds: Int { max(0, Int(ceil(Double((active?.targetMinutes ?? 25) * 60) - elapsed))) }
@@ -35,7 +41,7 @@ import SwiftData
         let phase: FoLogFocusAttributes.ContentState.Phase = isResting ? .resting : awaySince != nil ? .away : isPaused ? .paused : .focusing
         let remaining = isResting ? restRemaining : remainingSeconds
         return .init(phase: phase, remainingSeconds: remaining, targetSeconds: (active?.targetMinutes ?? 25) * 60,
-            countdownEnd: isResting ? Date.now.addingTimeInterval(Double(restRemaining)) : !isPaused ? Date.now.addingTimeInterval(Double(remaining)) : nil,
+            countdownEnd: isResting || (!isPaused && remaining > 0) ? Date.now.addingTimeInterval(Double(remaining)) : nil,
             awaySince: awaySince)
     }
     var sharedActivity: SharedActivity? {
@@ -52,10 +58,14 @@ import SwiftData
     private var generation = UUID()
     private var nextSample: Double = 0
     private var restEnds: Double?
-    private var targetAnnounced = false
+    private(set) var targetReached = false
     private var recordWithCamera = true
     private var lastResultAt: Double?
-    private var thermalPaused = false
+    private(set) var thermalPaused = false
+    private var tooHot: Bool {
+        let state = thermalState()
+        return state == .serious || state == .critical
+    }
     private var recoveringCamera = false
     private var previousSignature: MotionSignature?
     private var previousSampleAt: Double?
@@ -103,18 +113,20 @@ import SwiftData
         session.clipState = cameraEnabled ? "recording" : nil
         recordWithCamera = cameraEnabled
         thermalPaused = false
+        aiStatus = cameraEnabled ? "カメラを準備中" : "時間のみ記録"
         context?.insert(session); active = session; completed = nil
-        clock = FocusClock(); elapsed = 0; isPaused = false; isResting = false; targetAnnounced = false
+        clock = FocusClock(); elapsed = 0; isPaused = false; isResting = false; targetReached = false
         resetEvidence(); lastInferenceSeconds = nil
         generation = UUID(); latestResult = nil; lastResultAt = nil; nextSample = 0
         let token = generation
         #if DEBUG
-        let reviewing = ProcessInfo.processInfo.arguments.contains("--design-preview") && ProcessInfo.processInfo.arguments.contains("--design-focus")
-        let offset: Double = reviewing ? 768 : 0
-        clock.start(at: ProcessInfo.processInfo.systemUptime - offset)
+        let arguments = ProcessInfo.processInfo.arguments
+        let reviewing = arguments.contains("--design-preview") && arguments.contains("--design-focus")
+        let offset: Double = reviewing ? (arguments.contains("--design-focus-target") ? Double(minutes * 60 - 1) : 768) : 0
+        clock.start(at: uptime() - offset)
         elapsed = offset; session.activeSeconds = offset
         #else
-        clock.start(at: ProcessInfo.processInfo.systemUptime)
+        clock.start(at: uptime())
         #endif
         UIApplication.shared.isIdleTimerDisabled = true
         save()
@@ -131,21 +143,26 @@ import SwiftData
             catch { session.clipState = "failed"; errorMessage = error.localizedDescription }
         }
         guard generation == token, active?.id == session.id, !isPaused, !isResting else { camera.stop(); return }
-        let ready = cameraEnabled ? await camera.start() : false
+        thermalPaused = cameraEnabled && tooHot
+        let ready = cameraEnabled && !thermalPaused ? await camera.start() : false
         guard generation == token, active?.id == session.id, !isPaused, !isResting else { camera.stop(); return }
+        setCameraReady(ready)
+    }
+    private func setCameraReady(_ ready: Bool) {
         cameraReady = ready
-        if cameraEnabled && !ready && session.clipState != "failed" { session.clipState = "unavailable" }
-        aiStatus = cameraReady ? "画像AIを準備しています…" : cameraEnabled && !AIModelChoice.current.installed ? "AI未インストール · 時間のみ記録" : "時間のみ記録"
+        if ready, active?.clipState == "unavailable" { active?.clipState = "recording" }
+        if recordWithCamera && !ready && !thermalPaused && active?.clipState != "failed" { active?.clipState = "unavailable" }
+        aiStatus = !ready ? "時間のみ記録" : AIModelChoice.current.installed ? "AIの判定待ち" : "AIを使えません"
     }
     private func tick() {
         guard let active else { return }
-        let now = ProcessInfo.processInfo.systemUptime
+        let now = uptime()
         elapsed = clock.elapsed(at: now); active.activeSeconds = elapsed
         if camera.recordingFailed { active.clipState = "failed" }
-        let tooHot = ProcessInfo.processInfo.thermalState == .serious || ProcessInfo.processInfo.thermalState == .critical
+        let tooHot = self.tooHot
         if cameraReady && tooHot {
             camera.stop(); cameraReady = false; thermalPaused = true; generation = UUID(); lfm.cancel(); resetEvidence()
-            aiStatus = "発熱のためカメラ・AI休止中 · 時間は記録中"
+            latestResult = nil; lastResultAt = nil
         }
         if thermalPaused && !tooHot && !isPaused && !isResting && !recoveringCamera {
             recoveringCamera = true
@@ -153,44 +170,47 @@ import SwiftData
             Task {
                 let ready = await camera.start(); recoveringCamera = false
                 guard generation == token, self.active != nil, !isPaused, !isResting else { camera.stop(); return }
-                cameraReady = ready; thermalPaused = false; nextSample = elapsed
+                thermalPaused = false; setCameraReady(ready); nextSample = elapsed
             }
         }
         if isResting, let end = restEnds {
             restRemaining = max(0, Int(ceil(end - now)))
-            if restRemaining == 0 { isResting = false; isPaused = true; restEnds = nil; aiStatus = "休憩終了"; liveActivity.update(activityState) }
+            if restRemaining == 0 { isResting = false; isPaused = true; restEnds = nil; aiStatus = "休憩が終わりました"; liveActivity.update(activityState) }
         }
         if Int(elapsed) % 10 == 0 { save() }
-        if !isPaused && !isResting && !targetAnnounced && elapsed >= Double(active.targetMinutes * 60) {
-            targetAnnounced = true; pause(); aiStatus = "目標時間に到達"
+        if !isPaused && !isResting && !targetReached && elapsed >= Double(active.targetMinutes * 60) {
+            targetReached = true
+            liveActivity.update(activityState)
         }
         guard cameraReady, AIModelChoice.current.installed, !isPaused, !isResting, elapsed >= nextSample, inference == nil else { return }
         nextSample = elapsed + Self.sampleInterval
-        guard ProcessInfo.processInfo.thermalState != .serious && ProcessInfo.processInfo.thermalState != .critical else { aiStatus = "発熱のためAI休止中 · 時間は記録中"; return }
+        guard !tooHot else { return }
         let token = generation
         inference = Task { [weak self] in
             guard let self else { return }
-            self.isAnalyzing = true
             defer {
                 self.inference = nil; self.isAnalyzing = false
                 // No queue or catch-up burst when a model needs longer than ten seconds.
                 self.nextSample = max(self.nextSample, self.elapsed + 1)
             }
+            guard self.generation == token else { return }
+            self.isAnalyzing = true
+            if self.latestResult == nil { self.aiStatus = "AIで判定中" }
             guard var rgb = await self.camera.frame() else {
                 guard self.generation == token else { return }
-                self.resetEvidence(); self.aiStatus = "判定待ち"; return
+                self.resetEvidence(); self.aiStatus = "AIの判定待ち"; return
             }
             defer { rgb.resetBytes(in: 0..<rgb.count) }
             guard self.generation == token, !self.isPaused, !self.isResting else { return }
-            let capturedAt = self.clock.elapsed(at: ProcessInfo.processInfo.systemUptime)
+            let capturedAt = self.clock.elapsed(at: self.uptime())
             let signature = MotionSignature(rgb: rgb)
             let interval = self.previousSampleAt.map { capturedAt - $0 } ?? 0
             let motion = self.previousSignature.flatMap { signature.difference(from: $0) }
-            let began = ProcessInfo.processInfo.systemUptime
+            let began = self.uptime()
             do {
                 let result = try await self.lfm.classify(rgb)
                 guard self.generation == token, !self.isPaused, !self.isResting, let session = self.active else { return }
-                let seconds = ProcessInfo.processInfo.systemUptime - began
+                let seconds = self.uptime() - began
                 let decision = self.evidence.evaluate(result: result, motion: motion, interval: interval, usable: signature.usable)
                 // Assign only the observed interval ending at capture, at most ten seconds.
                 // Never extend a result into a future interval or across pauses / slow inference.
@@ -202,14 +222,14 @@ import SwiftData
                 observation.motionValue = motion
                 observation.inferenceDuration = seconds
                 self.previousSignature?.clear(); self.previousSignature = signature; self.previousSampleAt = capturedAt
-                session.activeSeconds = self.clock.elapsed(at: ProcessInfo.processInfo.systemUptime)
+                session.activeSeconds = self.clock.elapsed(at: self.uptime())
                 session.observations.append(observation); self.latestResult = result; self.lastResultAt = capturedAt
                 self.lastInferenceSeconds = seconds
-                self.aiStatus = "\(decision.state.label)の推定 · \(decision.reason.label)"
+                self.aiStatus = "AIの推定：\(decision.state.label)"
                 self.save()
             } catch {
                 guard self.generation == token else { return }
-                self.resetEvidence(); self.aiStatus = error.localizedDescription
+                self.resetEvidence(); self.aiStatus = "AIで判定できませんでした"
             }
         }
     }
@@ -217,8 +237,8 @@ import SwiftData
     func pause() {
         reminders.cancel(); awaySince = nil
         resetEvidence(); latestResult = nil; lastResultAt = nil
-        clock.pause(at: ProcessInfo.processInfo.systemUptime); elapsed = clock.accumulated
-        active?.activeSeconds = elapsed; aiStatus = "一時停止中"; isPaused = true; generation = UUID(); lfm.cancel(); camera.stop(); cameraReady = false
+        clock.pause(at: uptime()); elapsed = clock.accumulated
+        active?.activeSeconds = elapsed; aiStatus = ""; isPaused = true; generation = UUID(); lfm.cancel(); camera.stop(); cameraReady = false
         save()
         UIApplication.shared.isIdleTimerDisabled = false
         liveActivity.update(activityState)
@@ -233,21 +253,20 @@ import SwiftData
         reminders.cancel()
         awaySince = nil
         isResting = false; restEnds = nil
-        let tooHot = ProcessInfo.processInfo.thermalState == .serious || ProcessInfo.processInfo.thermalState == .critical
+        let tooHot = self.tooHot
         thermalPaused = recordWithCamera && tooHot
         let ready = recordWithCamera && !tooHot ? await camera.start() : false
         guard active != nil, generation == token, !isInBackground else { camera.stop(); return }
-        cameraReady = ready
-        aiStatus = cameraReady ? "画像AIを準備しています…" : thermalPaused ? "発熱のためAI休止中 · 時間は記録中" : "時間のみ記録"
+        setCameraReady(ready)
         generation = UUID(); nextSample = elapsed; isPaused = false
-        clock.start(at: ProcessInfo.processInfo.systemUptime)
+        clock.start(at: uptime())
         UIApplication.shared.isIdleTimerDisabled = true
         liveActivity.update(activityState)
     }
     func takeBreak() {
         pause(); isResting = true; isPaused = false
         restRemaining = (active?.breakMinutes ?? 5) * 60
-        restEnds = ProcessInfo.processInfo.systemUptime + Double(restRemaining)
+        restEnds = uptime() + Double(restRemaining)
         liveActivity.update(activityState)
     }
     func finish() {
@@ -294,7 +313,6 @@ import SwiftData
             if remainingSeconds > 0 {
                 awaySince = .now
                 reminders.schedule(sessionID: session.id, remainingSeconds: remainingSeconds, mode: reminderMode)
-                aiStatus = "アプリを離れたため一時停止"
                 liveActivity.update(activityState)
             }
         } else {

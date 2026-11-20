@@ -411,7 +411,7 @@ struct FocusRoomView: View {
 
     private var backdrop: some View {
         ZStack {
-            if focus.cameraReady && showCamera { CameraPreview(session: focus.camera.session) }
+            if focus.cameraReady && showCamera { CameraPreview(camera: focus.camera) }
             else { StageField() }
             // Keeps white type readable over any desk, lamp or page.
             LinearGradient(stops: [
@@ -425,7 +425,8 @@ struct FocusRoomView: View {
         GlassEffectContainer {
             HStack(spacing: 10) {
                 HStack(spacing: Space.xs) {
-                    Circle().fill(focus.cameraReady ? Color.red : .white.opacity(0.55)).frame(width: 8, height: 8)
+                    Circle().fill(focus.cameraReady && focus.active?.clipState == "recording" ? Color.red : .white.opacity(0.55))
+                        .frame(width: 8, height: 8)
                         .accessibilityHidden(true)
                     Text(status).font(.subheadline.bold())
                     if let subjectLabel { Text(subjectLabel).font(.subheadline).foregroundStyle(.white.opacity(0.7)) }
@@ -445,15 +446,18 @@ struct FocusRoomView: View {
 
     @ViewBuilder private var notices: some View {
         if focus.awaySince != nil { FocusReturnCard() }
-        if focus.active?.clipState == "unavailable" {
+        if focus.thermalPaused && !paused {
+            RoomNotice(text: "発熱のため撮影とAIを休止中。時間は記録しています。") { EmptyView() }
+        } else if focus.active?.clipState == "unavailable" && !paused {
             RoomNotice(text: "カメラを使えません。時間は記録しています。") {
                 Button("設定を開く") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }.font(.footnote.bold()).tapTarget()
             }
-        }
-        if focus.active?.clipState == "failed" {
+        } else if focus.active?.clipState == "failed" && !paused {
             RoomNotice(text: "動画を保存できません。時間は記録しています。") { EmptyView() }
+        } else if !focus.aiStatus.isEmpty {
+            RoomNotice(text: focus.aiStatus) { EmptyView() }
         }
         if let notice = focus.reminders.notice ?? focus.liveActivity.notice {
             RoomNotice(text: notice) { EmptyView() }
@@ -523,7 +527,7 @@ private struct FocusClockFace: View {
         let seconds = resting ? Double(focus.restRemaining) : focus.elapsed
         let minutes = resting ? focus.active?.breakMinutes ?? 5 : focus.active?.targetMinutes ?? 25
         let fraction = seconds / (Double(max(1, minutes)) * 60)
-        let reached = !resting && fraction >= 1
+        let reached = !resting && focus.targetReached
         VStack(alignment: .leading, spacing: Space.xs) {
             Text(timeLabel(seconds)).font(.display(size)).tracking(-2).monospacedDigit()
                 .contentTransition(.numericText(countsDown: resting))
@@ -534,12 +538,18 @@ private struct FocusClockFace: View {
             HStack(spacing: Space.sm) {
                 FocusMeter(progress: resting ? 1 - fraction : fraction)
                 Group {
-                    if reached { Label("\(minutes)分", systemImage: "checkmark").foregroundStyle(Palette.yellow) }
+                    if reached {
+                        Label("目標の\(minutes)分に到達", systemImage: "checkmark").foregroundStyle(Palette.yellow)
+                            .accessibilityIdentifier("focusTargetReached")
+                    }
                     else { Text(resting ? "休憩 \(minutes)分" : "\(minutes)分") }
                 }.font(.subheadline.bold()).monospacedDigit().fixedSize()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .sensoryFeedback(.success, trigger: reached) { _, now in now }
+        .sensoryFeedback(.success, trigger: focus.targetReached) { _, now in now }
+        .onChange(of: focus.targetReached) { _, now in
+            if now { AccessibilityNotification.Announcement("目標に到達しました。記録を続けています。").post() }
+        }
     }
 }

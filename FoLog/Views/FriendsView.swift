@@ -21,10 +21,21 @@ struct FriendsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     if signedIn {
-                        AdaptiveColumns(width: geometry.size.width) {
-                            VStack(alignment: .leading, spacing: 28) { nowStage; groups }
-                                .frame(maxWidth: .infinity, alignment: .topLeading)
-                            sharedLogs.frame(maxWidth: .infinity, alignment: .topLeading)
+                        if social.refreshFailed {
+                            Label("友だちの情報を更新できませんでした", systemImage: "arrow.clockwise")
+                                .font(.footnote).foregroundStyle(Palette.secondary)
+                        } else if social.profileSyncFailed {
+                            Label("プロフィールを同期できませんでした", systemImage: "person.crop.circle.badge.exclamationmark")
+                                .font(.footnote).foregroundStyle(Palette.secondary)
+                        }
+                        if social.hasLoadedFeed || previewing {
+                            AdaptiveColumns(width: geometry.size.width) {
+                                VStack(alignment: .leading, spacing: 28) { nowStage; groups }
+                                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                                sharedLogs.frame(maxWidth: .infinity, alignment: .topLeading)
+                            }
+                        } else if !social.refreshFailed {
+                            ProgressView().accessibilityLabel("読み込み中")
                         }
                     } else if !social.available {
                         EmptyCard(title: "友だち機能を利用できません", symbol: "person.2.slash")
@@ -234,10 +245,12 @@ struct SharedLogCard: View {
     let card: FriendCard
     let previewing: Bool
     @Environment(SocialService.self) private var social
+    @State private var reactionFailed = false
+    private var isOwnCard: Bool { social.userID == card.user_id }
+
     var body: some View {
-        let liked = social.likedCardIDs.contains(card.id)
         let subject = Subject(rawValue: card.subject) ?? .unknown
-        VStack(alignment: .leading, spacing: Space.sm) {
+        let content = VStack(alignment: .leading, spacing: Space.sm) {
             HStack(spacing: Space.sm) {
                 ProfileAvatar(name: card.display_name, style: card.avatar, size: 40).accessibilityHidden(true)
                 Text(card.display_name).font(.headline)
@@ -251,27 +264,48 @@ struct SharedLogCard: View {
                     if subject != .unknown { Text(subject.label).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.secondary) }
                 }
             }
-            HStack(spacing: Space.xs) {
-                Button { Task { _ = await social.like(card, enabled: !liked) } } label: {
-                    Image(systemName: liked ? "heart.fill" : "heart").font(.body.bold())
-                        .foregroundStyle(liked ? Palette.onYellow : Palette.ink)
-                        .frame(maxWidth: .infinity, minHeight: 44).background(liked ? Palette.yellow : Palette.background, in: Capsule())
-                }.buttonStyle(TactileSelection()).accessibilityLabel("いいね").accessibilityValue(liked ? "オン" : "オフ").disabled(previewing)
-                ForEach(["👏", "🌱", "✨"], id: \.self) { emoji in
-                    Button { Task { await social.react(card, emoji: emoji) } } label: {
-                        Text(emoji).font(.title3).frame(maxWidth: .infinity, minHeight: 44).background(Palette.background, in: Capsule())
-                    }.buttonStyle(TactileSelection())
-                        .accessibilityLabel(emoji == "👏" ? "拍手を送る" : emoji == "🌱" ? "芽のリアクションを送る" : "きらきらを送る").disabled(previewing)
-                }
-                if card.reactions > 0 {
-                    Text("\(card.reactions)").font(.caption.bold()).monospacedDigit().foregroundStyle(Palette.secondary)
-                        .frame(minWidth: 24).accessibilityLabel("リアクション \(card.reactions)件")
-                }
+            Text("リアクション \(card.reactions)件").font(.caption.weight(.semibold)).foregroundStyle(Palette.secondary)
+            if !isOwnCard { reactionPicker }
+            if reactionFailed {
+                Text("リアクションを更新できませんでした").font(.footnote).foregroundStyle(Palette.secondary)
             }
         }
         .padding(Space.md).frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
-        .modifier(DoubleTapLike { guard !previewing else { return false }; return await social.like(card) })
+
+        if isOwnCard || previewing { content }
+        else { content.modifier(DoubleTapLike { await send(.heart, toggling: false) }) }
+    }
+
+    private var reactionPicker: some View {
+        HStack(spacing: Space.xs) {
+            ForEach(CardReaction.allCases, id: \.self) { reaction in
+                let selected = social.ownReactions[card.id] == reaction
+                Button { Task { await send(reaction) } } label: {
+                    Group {
+                        if reaction == .heart { Image(systemName: selected ? "heart.fill" : "heart").font(.body.bold()) }
+                        else { Text(reaction.rawValue).font(.title3) }
+                    }
+                    .foregroundStyle(selected ? Palette.onYellow : Palette.ink)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(selected ? Palette.yellow : .clear, in: Capsule())
+                    .contentShape(Capsule())
+                }.buttonStyle(TactileSelection())
+                    .accessibilityLabel(reaction.label)
+                    .accessibilityHint(selected ? "取り消す" : "このリアクションにする")
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(4).background(Palette.background, in: Capsule())
+        .accessibilityElement(children: .contain).accessibilityLabel("リアクションを1つ選ぶ")
+        .disabled(previewing || social.reactingCardIDs.contains(card.id))
+    }
+
+    @discardableResult
+    private func send(_ reaction: CardReaction, toggling: Bool = true) async -> Bool {
+        reactionFailed = false
+        do { return try await social.react(card, with: reaction, toggling: toggling) }
+        catch { reactionFailed = true; return false }
     }
 }
 
