@@ -85,7 +85,7 @@ end; $$;
 create function public.respond_group_invitation(target_group uuid,accept boolean) returns boolean
  language sql security invoker set search_path='' as $$ select private.respond_group_invitation(target_group,accept); $$;
 
--- Invitations sent by someone who leaves the group are withdrawn with them.
+-- Leaving withdraws invitations the member sent and any left over for them.
 create or replace function private.leave_group(target_group uuid) returns void language plpgsql security definer set search_path='' as $$
 declare next_owner uuid;
 begin
@@ -93,7 +93,7 @@ begin
  perform 1 from public.friend_groups where id=target_group for update;
  delete from public.group_memberships where group_id=target_group and user_id=auth.uid();
  delete from private.group_invites where group_id=target_group and owner_id=auth.uid();
- delete from private.group_member_invitations where group_id=target_group and invited_by=auth.uid();
+ delete from private.group_member_invitations where group_id=target_group and (invited_by=auth.uid() or user_id=auth.uid());
  select user_id into next_owner from public.group_memberships where group_id=target_group order by joined_at,user_id limit 1;
  if next_owner is null then delete from public.friend_groups where id=target_group;
  else update public.friend_groups set owner_id=next_owner where id=target_group and owner_id=auth.uid(); end if;
