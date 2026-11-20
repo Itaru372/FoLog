@@ -26,7 +26,7 @@ do $$ declare g uuid; extra uuid; bad text; code text; begin
  g:=public.create_group('放課後','🫶',array['11000000-0000-0000-0000-000000000002'::uuid]);
  perform set_config('test.group',g::text,true);
  if (select count(*) from public.group_list())<>1 then raise exception 'missing group'; end if;
- if (select count(*) from public.group_members(g))<>2 then raise exception 'missing members'; end if;
+ if (select count(*) from public.group_members(g))<>1 then raise exception 'invitee added without consent'; end if;
  begin
   perform public.create_group('forged','🌱',array['11000000-0000-0000-0000-000000000004'::uuid]);
   raise exception 'stranger added';
@@ -38,10 +38,22 @@ do $$ declare g uuid; extra uuid; bad text; code text; begin
  code:=public.create_group_invite(g); perform set_config('test.invite',code,true);
 end; $$;
 reset role;
+select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000002',true);
+set local role authenticated;
+do $$ declare g uuid:=current_setting('test.group')::uuid; begin
+ if exists(select 1 from public.group_list()) then raise exception 'pending group listed'; end if;
+ if (select count(*) from public.group_invitations() where group_id=g)<>1 then raise exception 'invitation missing'; end if;
+ if not public.respond_group_invitation(g,true) then raise exception 'accept failed'; end if;
+ if (select count(*) from public.group_members(g))<>2 then raise exception 'missing members'; end if;
+ if exists(select 1 from public.group_invitations()) then raise exception 'accepted invitation retained'; end if;
+end $$;
+reset role;
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000004',true);
 set local role authenticated;
 do $$ begin
  if exists(select 1 from public.group_list()) then raise exception 'stranger group exposed'; end if;
+ if exists(select 1 from public.group_invitations()) then raise exception 'stranger invitation exposed'; end if;
+ if public.respond_group_invitation(current_setting('test.group')::uuid,true) then raise exception 'uninvited accept'; end if;
  if exists(select 1 from public.group_members(current_setting('test.group')::uuid)) then raise exception 'stranger members exposed'; end if;
  begin
   perform public.create_group_invite(current_setting('test.group')::uuid); raise exception 'stranger invite minted';
