@@ -123,6 +123,7 @@ struct RootView: View {
             scheduleService.onOpen = { id in incomingSchedule = schedules.first { $0.id == id } }
             scheduleService.onOpenFocus = { id in tab = 0; focus.openFocus(sessionID: id) }
             while !Task.isCancelled {
+                await social.refreshProfile()
                 await social.presence(activity: focus.sharedActivity)
                 await social.flush(context)
                 try? await Task.sleep(for: .seconds(60))

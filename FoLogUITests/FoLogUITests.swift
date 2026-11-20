@@ -488,6 +488,52 @@ final class FoLogUITests: XCTestCase {
         capture("continuous-duration-released", app)
     }
 
+    func testHomeHighlightsCustomDurationAndStartsThatGoal() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls", "-preferredFocusMinutes", "40"]
+        app.launch()
+        let custom = app.buttons["focusDuration40"]
+        XCTAssertTrue(custom.waitForExistence(timeout: 15))
+        XCTAssertTrue(custom.isSelected)
+        XCTAssertFalse(app.buttons["focusDuration25"].isSelected)
+        let start = app.buttons["startFocus"]
+        XCTAssertTrue(start.label.contains("40分"))
+        capture("home-custom-40", app)
+        start.tap()
+        XCTAssertTrue(app.staticTexts["focusTimer"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["40分"].exists)
+    }
+
+    func testFocusRoomShowsGoalReachedAndKeepsRecordingTime() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls", "--design-focus", "--design-focus-target"]
+        app.launch()
+        let timer = app.staticTexts["focusTimer"]
+        XCTAssertTrue(timer.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "focusTargetReached").firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["時間のみ記録"].exists)
+        XCTAssertTrue(app.buttons["一時停止"].isEnabled)
+        let reachedTime = timer.label
+        expectation(for: NSPredicate(format: "label != %@", reachedTime), evaluatedWith: timer)
+        waitForExpectations(timeout: 5)
+        capture("focus-keeps-going", app)
+    }
+
+    func testSchedulesSortByMinuteWithinTheSameHour() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls", "--design-schedules"]
+        app.launch()
+        let schedules = app.buttons["予定"]
+        XCTAssertTrue(schedules.waitForExistence(timeout: 15))
+        schedules.tap()
+        let early = app.staticTexts["19:00"]
+        let late = app.staticTexts["19:30"]
+        XCTAssertTrue(early.waitForExistence(timeout: 5))
+        XCTAssertTrue(late.exists)
+        XCTAssertLessThan(early.frame.minY, late.frame.minY)
+        capture("schedules-by-minute", app)
+    }
+
     func testDurationSelectionAndGoalWheelsPersistIndependentDrafts() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]
@@ -567,6 +613,23 @@ final class FoLogUITests: XCTestCase {
         XCTAssertEqual(app.buttons["chooseGroupEmoji"].value as? String, "🐳")
         XCTAssertFalse(app.buttons["submitCreateGroup"].isEnabled) // Preview never writes to the service.
         capture("group-custom-emoji", app)
+    }
+
+    func testGroupCreationOffersOnlySupportedEmojiOnLegacyBackend() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "--design-preview", "--design-friends", "--design-legacy-group-emoji"]
+        app.launch()
+        XCTAssertTrue(app.buttons["createGroup"].waitForExistence(timeout: 15))
+        app.buttons["createGroup"].tap()
+        let icon = app.buttons["chooseGroupEmoji"]
+        XCTAssertTrue(icon.waitForExistence(timeout: 5))
+        XCTAssertEqual(icon.value as? String, "🌱")
+        icon.tap()
+        XCTAssertTrue(app.buttons["🌱"].waitForExistence(timeout: 5))
+        for emoji in ["📚", "☀️", "🎨", "🚀", "🎧"] { XCTAssertTrue(app.buttons[emoji].exists) }
+        XCTAssertFalse(app.buttons["enterCustomGroupEmoji"].exists)
+        XCTAssertFalse(app.buttons["📐"].exists)
+        capture("group-production-emoji", app)
     }
 
     func testFriendCodeUsesSeparateCenteredPage() {

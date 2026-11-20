@@ -37,6 +37,12 @@ import SwiftData
                 }
                 container.mainContext.insert(session)
             }
+            if ProcessInfo.processInfo.arguments.contains("--design-schedules") {
+                for minute in [30, 0] {
+                    container.mainContext.insert(FocusSchedule(title: "放課後", hour: 19, minute: minute,
+                                                               weekdays: [2, 4], durationMinutes: 25, subject: .unknown))
+                }
+            }
             try container.mainContext.save()
         }
         return container

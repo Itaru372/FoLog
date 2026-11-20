@@ -316,10 +316,12 @@ struct LocalProfile: Equatable {
         LocalProfile(name: String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30)), avatar: max(0, min(3, avatar)))
     }
     static func key(_ userID: UUID?) -> String { "folog.profile." + (userID?.uuidString ?? "local") }
+    static func hasSavedProfile(userID: UUID, defaults: UserDefaults) -> Bool {
+        defaults.string(forKey: key(userID) + ".name") != nil
+    }
     static func load(userID: UUID?, defaults: UserDefaults = .standard) -> LocalProfile {
-        let key = key(userID)
-        return LocalProfile(name: defaults.string(forKey: key + ".name") ?? defaults.string(forKey: "folog.profile.local.name") ?? "",
-                            avatar: defaults.integer(forKey: key + ".avatar"))
+        let key = userID.flatMap { hasSavedProfile(userID: $0, defaults: defaults) ? Self.key($0) : nil } ?? Self.key(nil)
+        return LocalProfile(name: defaults.string(forKey: key + ".name") ?? "", avatar: defaults.integer(forKey: key + ".avatar"))
     }
     func save(userID: UUID?, defaults: UserDefaults = .standard) {
         let key = Self.key(userID)
@@ -455,11 +457,11 @@ struct MinuteSlider: View {
 }
 
 enum DurationDragPosition {
-    static func offset(start: Int, translation: CGFloat, segmentWidth: CGFloat) -> CGFloat {
-        min(segmentWidth * 2, max(0, CGFloat(start) * segmentWidth + translation))
+    static func offset(start: Int, translation: CGFloat, segmentWidth: CGFloat, count: Int = 3) -> CGFloat {
+        min(segmentWidth * CGFloat(count - 1), max(0, CGFloat(start) * segmentWidth + translation))
     }
-    static func index(offset: CGFloat, segmentWidth: CGFloat) -> Int {
-        min(2, max(0, Int((offset / max(1, segmentWidth)).rounded())))
+    static func index(offset: CGFloat, segmentWidth: CGFloat, count: Int = 3) -> Int {
+        min(count - 1, max(0, Int((offset / max(1, segmentWidth)).rounded())))
     }
 }
 
@@ -468,16 +470,22 @@ struct FocusDurationPicker: View {
     @Binding var minutes: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @GestureState private var dragOffset: CGFloat? = nil
-    private let choices = [15, 25, 50]
+    @State private var customMinutes: Int?
+    private let presets = [15, 25, 50]
+    private var choices: [Int] {
+        let custom = presets.contains(minutes) ? customMinutes : minutes
+        return (presets + (custom.map { [$0] } ?? [])).sorted()
+    }
 
     var body: some View {
         GeometryReader { geometry in
-            let width = max(1, (geometry.size.width - 8) / 3)
-            let selected = choices.firstIndex(of: minutes) ?? 1
+            let choices = self.choices
+            let width = max(1, (geometry.size.width - 8) / CGFloat(choices.count))
+            let selected = choices.firstIndex(of: minutes) ?? 0
             // Keep an absolute position until GestureState resets. Committing minutes
             // must not apply the final translation again from the newly selected stop.
             let offset = dragOffset ?? CGFloat(selected) * width
-            let preview = DurationDragPosition.index(offset: offset, segmentWidth: width)
+            let preview = DurationDragPosition.index(offset: offset, segmentWidth: width, count: choices.count)
             ZStack(alignment: .leading) {
                 Capsule().fill(Palette.yellow).frame(width: width, height: 48)
                     .offset(x: offset).accessibilityHidden(true)
@@ -512,19 +520,22 @@ struct FocusDurationPicker: View {
                         guard abs(gesture.translation.width) > abs(gesture.translation.height) else { return }
                         transaction.animation = nil
                         state = DurationDragPosition.offset(start: selected,
-                            translation: gesture.translation.width, segmentWidth: width)
+                            translation: gesture.translation.width, segmentWidth: width, count: choices.count)
                     }
                     .onEnded { gesture in
                         guard abs(gesture.translation.width) > abs(gesture.translation.height) else { return }
                         let finalOffset = DurationDragPosition.offset(start: selected,
-                            translation: gesture.translation.width, segmentWidth: width)
+                            translation: gesture.translation.width, segmentWidth: width, count: choices.count)
                         withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85)) {
-                            minutes = choices[DurationDragPosition.index(offset: finalOffset, segmentWidth: width)]
+                            minutes = choices[DurationDragPosition.index(offset: finalOffset, segmentWidth: width, count: choices.count)]
                         }
                     })
                 .animation(dragOffset == nil && !reduceMotion ? .spring(response: 0.28, dampingFraction: 0.85) : nil, value: offset)
                 .sensoryFeedback(.selection, trigger: preview)
         }.frame(height: 56)
+            .onChange(of: minutes, initial: true) {
+                if !presets.contains(minutes) { customMinutes = minutes }
+            }
     }
     private func durationLabel(_ value: Int, width: CGFloat) -> some View {
         Text("\(value)分").font(.system(.body, design: .rounded, weight: .bold))

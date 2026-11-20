@@ -7,7 +7,7 @@
 ## 使い方
 
 1. ホームで今日の集中時間・目標の進捗（`TodayFocusProgress`）を確認し、時間を選んで「撮る」から開始。「動画を残す」は任意です（オン/オフに関わらず、現在の実装では開始前にAI自動分類の準備が必要です）。
-2. 集中中は、ロック画面やDynamic IslandのLive Activity（`FoLogWidgets`）で残り時間を表示し、アプリを離れると戻る通知（オフ/控えめ/こまめ）に対応します。また、Siri・ショートカット（App Intents：`FoLogIntents.swift`）から集中準備・ログ表示・今日の集中時間確認ができます。
+2. 集中画面では目標に達したことが分かり、記録はそのまま続きます。発熱で撮影とAIが休止しても、時間は記録します。ロック画面やDynamic IslandのLive Activity（`FoLogWidgets`）では残り時間を表示し、アプリを離れると戻る通知（オフ/控えめ/こまめ）に対応します。Siri・ショートカット（App Intents：`FoLogIntents.swift`）からも集中準備・ログ表示・今日の集中時間確認ができます。
 3. 終了後は振り返り（自己評価・集中スコア）を経て1回の動画を再生。ホームの「今日の動画」や「ログ」タブから、同じ日の動画をまとめて見返せます。
 4. 動画のダブルタップでいいね。ハートで取り消し、教科とメモも変更できます。
 5. BGMの「曲を選ぶ」からApple Musicの日本の人気曲・検索で曲を選び、使う範囲を指定。音楽はFoLog内で動画と一緒に再生します。ファイル音源を使う場合は「ファイルから」を選択できます。
@@ -27,6 +27,7 @@
 - QRには`folog://invite/friend?code=…`または`folog://invite/group?code=…`を格納。リンクを開くだけでは追加されず、確認画面で追加・参加します。
 - 招待は24時間・1回限り。新しいQRの作成時は同じ発行者の古い招待を無効にします。参加は1分5回まで。
 - グループは最大30人、自分が参加するグループは最大20個。グループ参加は友だち追加とは別です。
+- 友だちの共有ログには1人1件のリアクションを付けられます。選び直し・取り消しもでき、自分のログでは件数だけを確認できます。
 - グループメンバーには、自分で共有したログと、共有をオンにした活動のみが見えます。
 - 活動は✏️勉強、💻作業、📖読書、🚶離席、🎨取り組み中、⏱️集中、☕️休憩。AIが不明・古い場合は具体的な活動を表示しません。
 - 一時停止・終了・共有オフで活動を消去。通信切断時は150秒で失効。ブロックはグループ内でも双方向に適用。
@@ -41,7 +42,7 @@
 xcodegen generate
 ```
 
-Supabaseの接続先は`FoLog/Resources/Backend.json`の公開用設定。サービスロールキーはアプリに入れません。現在はAppleの有料開発者登録を使わず、`FriendsView`では`ASWebAuthenticationSession`からWebのパスキー認証へ接続します（なお、現在の`InviteAcceptView`には未移行の`SignInWithAppleButton`が残っており、`FoLog.entitlements`は空のため修正対象として`CODEX_HANDOFF.md`に整理しています）。設定・検証・公開待ち事項・リリース時のApple移行は[Web認証の資料](docs/web-auth.md)を参照してください。
+Supabaseの接続先は`FoLog/Resources/Backend.json`の公開用設定。サービスロールキーはアプリに入れません。友だち画面と招待の受け取りは、どちらも`ASWebAuthenticationSession`からWebのパスキー認証へ接続します。はじめにで設定したプロフィールは、サーバー側にまだプロフィール設定がないときにログイン後に同期します。設定・検証・公開待ち事項・リリース時のApple移行は[Web認証の資料](docs/web-auth.md)を参照してください。
 
 - データモデル: `FoLog/Models/`
 - AIとダウンロード: `FoLog/Services/LFMService.swift`, `AIModelInstaller.swift`
@@ -49,10 +50,10 @@ Supabaseの接続先は`FoLog/Resources/Backend.json`の公開用設定。サー
 - Live Activity / Siri: `FoLogWidgets/FoLogFocusWidget.swift`, `FoLog/App/FoLogIntents.swift`
 - DB変更: `supabase/migrations/`
 - DB権限・招待テスト: `supabase/tests/access.sql`, `groups.sql`（一時fixtureをrollback）
-- 最新の整理・検証: [2026-10-29](docs/verification-2026-10-29-repository.md)
-- UI実装記録（2026-10-29〜11-01）: [操作改善](docs/design-implementation/2026-10-29-controls/README.md) / [時間スライド調整](docs/design-implementation/2026-11-01-duration-slide/README.md) / [友だち・グループモーダル](docs/design-implementation/2026-11-01-friends-dialogs/README.md) / [設定画面](docs/design-implementation/2026-11-01-settings/README.md)
+- 現在のUIと検証: [ビューファインダー（2026-11-19）](docs/design-implementation/2026-11-19-viewfinder/README.md) / [2回目の作り直し（2026-11-20）](docs/design-implementation/2026-11-20-second-pass/README.md)
+- 現在の開発手順: [AGENTS.md](AGENTS.md) / [引き継ぎ](docs/CODEX_HANDOFF.md)
 - 実機カメラの検証: [2026-10-28](docs/verification-2026-10-28-physical.md)
 - DB反映の記録: [2026-10-27](docs/verification-2026-10-27-backend.md)
-- 正本設計・監査・引き継ぎ資料（2026-11-18整理）: [アプリ全体棚卸し](docs/APP_INVENTORY.md) / [デザインブリーフ](docs/DESIGN_BRIEF.md) / [デザインシステム](docs/DESIGN_SYSTEM.md) / [UI/UX監査](docs/UI_UX_AUDIT.md) / [再設計計画](docs/REDESIGN_PLAN.md) / [実装とドキュメント同期](docs/DOC_IMPLEMENTATION_SYNC.md) / [Codex引き継ぎ計画](docs/CODEX_HANDOFF.md)
+- 改修前の資料（2026-11-18）: [デザインブリーフ](docs/DESIGN_BRIEF.md) / [UI/UX監査](docs/UI_UX_AUDIT.md) / [再設計計画](docs/REDESIGN_PLAN.md)
 
 `Native/LFMBridge`と`scripts/build_runtime.sh`はGGUFモデルの実行に使用します。`docs/history/`内の旧FocusLog証跡も現在の実機動作の証明にはなりません。
