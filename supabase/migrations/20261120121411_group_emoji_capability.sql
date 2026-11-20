@@ -1,6 +1,6 @@
 begin;
 
--- Deploy after 20261120085000_group_custom_emojis.sql.
+-- Deploy after 20261120121409_group_custom_emojis.sql.
 create function public.supports_custom_group_emoji() returns boolean
 language sql stable security invoker set search_path = '' as $$
   select true;
