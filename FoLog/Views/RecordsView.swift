@@ -6,6 +6,7 @@ struct ReflectionView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     let session: FocusSession
     @State private var rating: Int?
     @State private var saveError: String?
@@ -19,28 +20,13 @@ struct ReflectionView: View {
                     ClipDetailView(sessions: [session])
                 } else {
                     VStack(alignment: .leading, spacing: Space.lg) {
-                        Text("\(step + 1) / 3").font(.caption.bold()).monospacedDigit().foregroundStyle(Palette.secondary)
+                        StepBars(count: hasClip ? 3 : 2, index: step)
                         StepContent {
                             VStack(alignment: .leading, spacing: Space.lg) {
-                                if step == 0 {
-                                    StageCard {
-                                        Text(session.title).font(.headline).foregroundStyle(.white.opacity(0.75))
-                                        Text(session.durationLabel).font(.display(72)).tracking(-2).monospacedDigit()
-                                            .lineLimit(1).minimumScaleFactor(0.5)
-                                        FocusMeter(progress: session.activeSeconds / (Double(max(1, session.targetMinutes)) * 60))
-                                    }.accessibilityElement(children: .combine)
-                                    Text("どれくらい集中できた？").font(.title.bold())
-                                        .fixedSize(horizontal: false, vertical: true)
-                                        .accessibilityAddTraits(.isHeader)
-                                    RatingPicker(rating: $rating)
-                                } else {
-                                    FocusReportView(session: session, rating: rating, showDetails: false, compact: true)
-                                    NavigationLink("詳しい記録を見る") { SessionDetailView(session: session, showsClip: false) }
-                                        .tapTarget()
-                                }
+                                if step == 0 { ratingStep } else { scoreStep }
                             }
                         }
-                    }.padding(Space.xl).readableContent()
+                    }.padding(.horizontal, Space.xl).padding(.top, Space.xs).readableContent()
                         .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: step)
                 }
             }
@@ -49,36 +35,78 @@ struct ReflectionView: View {
                     if step == 0 {
                         Button("スコアを見る") { advance(to: 1) }.buttonStyle(PrimaryButton())
                             .disabled(rating == nil).accessibilityIdentifier("showFocusScore")
-                        Button("評価せずに進む") { advance(to: 1) }.tapTarget()
+                        Button("スキップ") { advance(to: 1) }.tapTarget().accessibilityIdentifier("skipRating")
                     } else if step == 1 {
                         if hasClip {
-                            Button("動画を編集") { advance(to: 2) }.buttonStyle(PrimaryButton())
-                                .accessibilityIdentifier("editReflectionClip")
+                            Button { advance(to: 2) } label: { Label("動画を見る", systemImage: "play.fill") }
+                                .buttonStyle(PrimaryButton()).accessibilityIdentifier("editReflectionClip")
                         } else {
                             Button("完了") { finishReflection(rating) }.buttonStyle(PrimaryButton())
                         }
-                        Button("評価に戻る") { step = 0 }.tapTarget()
-                    } else {
-                        Button("完了") { finishReflection(session.selfRating) }.buttonStyle(PrimaryButton())
+                        Button("選びなおす") { step = 0 }.tapTarget().accessibilityIdentifier("backToRating")
                     }
-                }.padding(.horizontal, Space.xl).padding(.vertical, 10).readableContent()
+                }.padding(.horizontal, step < 2 ? Space.xl : 0).padding(.vertical, step < 2 ? 10 : 0).readableContent()
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    if step == 2 { Button("スコアに戻る") { step = 1 } }
+                    if step == 2 { Button("スコア", systemImage: "chevron.left") { step = 1 }.accessibilityIdentifier("backToScore") }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    // One "完了" at a time: the bar owns it once there is no video step left.
-                    if step == 0 || (step == 1 && hasClip) { Button("完了") { finishReflection(rating) } }
+                    // One "完了" at a time: the bottom button owns it when the score is the last step.
+                    if step != 1 || hasClip { Button("完了") { finishReflection(step == 2 ? session.selfRating : rating) } }
                 }
             }
         }.fologSheet().onAppear { rating = session.selfRating }
             .alert("保存について", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) { Button("OK") {} } message: { Text(saveError ?? "") }
     }
+
+    // What was just recorded, then one question answered with one drag.
+    @ViewBuilder private var ratingStep: some View {
+        StageCard(padding: Space.lg) {
+            HStack(alignment: .bottom, spacing: Space.md) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(session.title).font(.headline).foregroundStyle(.white.opacity(0.75))
+                    Text(session.durationLabel).font(.display(64)).tracking(-2).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                }
+                Spacer(minLength: 0)
+                if session.thumbnailURL != nil, !typeSize.isAccessibilitySize {
+                    ClipPrint(url: session.thumbnailURL, height: 112, showsPlay: false).padding(.trailing, 6).padding(.bottom, 2)
+                }
+            }
+            FocusMeter(progress: session.activeSeconds / (Double(max(1, session.targetMinutes)) * 60))
+        }.accessibilityElement(children: .combine)
+        VStack(spacing: Space.md) {
+            Text("どうだった？").font(.title.bold()).accessibilityAddTraits(.isHeader)
+            // At the largest sizes the track must stay on screen, so the big face gives way to a word.
+            if !typeSize.isAccessibilitySize { RatingFace(rating: rating) }
+            RatingPicker(rating: $rating)
+            if typeSize.isAccessibilitySize, let label = RatingScale.label(rating) {
+                Text(label).font(.headline).accessibilityHidden(true)
+            }
+        }.frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder private var scoreStep: some View {
+        FocusReportView(session: session, rating: rating, showDetails: false, compact: true, reveal: true)
+        NavigationLink { SessionDetailView(session: session, showsClip: false) } label: {
+            VStack(alignment: .leading, spacing: Space.sm) {
+                HStack {
+                    Text("集中のながれ").font(.headline).foregroundStyle(Palette.ink)
+                    Spacer()
+                    Text("くわしく").font(.subheadline.weight(.semibold))
+                    Image(systemName: "chevron.right").font(.caption.bold()).accessibilityHidden(true)
+                }
+                FocusTimeline(session: session).frame(height: 20)
+                FocusLegend()
+            }.padding(Space.md).background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
+        }.buttonStyle(TactileSelection()).accessibilityIdentifier("reflectionDetails")
+    }
+
     private func advance(to next: Int) {
         session.selfRating = rating
         do { try context.save(); step = next }
-        catch { saveError = "評価を保存できませんでした。もう一度お試しください。" }
+        catch { saveError = "保存できませんでした。もう一度ためしてください。" }
     }
     private func finishReflection(_ value: Int?) {
         session.selfRating = value
@@ -87,35 +115,73 @@ struct ReflectionView: View {
     }
 }
 
+enum RatingScale {
+    static let symbols = ["cloud.rain.fill", "cloud.fill", "cloud.sun.fill", "sun.max.fill", "sparkles"]
+    static let labels = ["ぜんぜん", "いまいち", "ふつう", "いい感じ", "最高"]
+    static func symbol(_ rating: Int?) -> String { rating.flatMap { (1...5).contains($0) ? symbols[$0 - 1] : nil } ?? "questionmark" }
+    static func label(_ rating: Int?) -> String? { rating.flatMap { (1...5).contains($0) ? labels[$0 - 1] : nil } }
+}
+
+// The chosen weather, large enough to feel like an answer.
+struct RatingFace: View {
+    let rating: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        VStack(spacing: Space.xs) {
+            Image(systemName: RatingScale.symbol(rating)).font(.system(size: 56, weight: .bold))
+                .foregroundStyle(rating == nil ? Palette.secondary.opacity(0.5) : Palette.onYellow)
+                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                .frame(width: 112, height: 112)
+                .background(rating == nil ? Palette.surface : Palette.yellow, in: Circle())
+                .scaleEffect(rating == nil || reduceMotion ? 1 : 1 + CGFloat(rating ?? 0) * 0.02)
+            Text(RatingScale.label(rating) ?? "なぞって選ぶ").font(.headline)
+                .foregroundStyle(rating == nil ? Palette.secondary : Palette.ink)
+                .contentTransition(.opacity)
+        }
+        .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.6), value: rating)
+        .accessibilityHidden(true)
+    }
+}
+
+// Five stops on one track; tap a stop or drag the yellow lens across.
 struct RatingPicker: View {
     @Binding var rating: Int?
-    var tile = Palette.surface
+    var track = Palette.surface
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let symbols = ["cloud.rain", "cloud", "cloud.sun", "sun.max", "sun.max.fill"]
-    private let labels = ["いまいち", "少し", "ふつう", "できた", "ばっちり"]
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { choices }
-            VStack(spacing: 8) { choices }
+        GeometryReader { proxy in
+            let width = proxy.size.width / 5
+            ZStack(alignment: .leading) {
+                if let rating {
+                    Capsule().fill(Palette.yellow).frame(width: max(0, width - 8), height: 52)
+                        .offset(x: CGFloat(rating - 1) * width + 4)
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                        .accessibilityHidden(true)
+                }
+                HStack(spacing: 0) {
+                    ForEach(1...5, id: \.self) { value in
+                        let selected = rating == value
+                        Button { rating = value } label: {
+                            Image(systemName: RatingScale.symbols[value - 1]).font(.system(size: 22, weight: .semibold))
+                                .foregroundStyle(selected ? Palette.onYellow : Palette.secondary)
+                                .frame(width: width, height: 60).contentShape(.rect)
+                        }.buttonStyle(.plain)
+                            .accessibilityLabel("集中の実感 \(value)、5段階中").accessibilityValue(RatingScale.labels[value - 1])
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
+            }
+            .background(track, in: Capsule())
+            .contentShape(.capsule)
+            .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { gesture in
+                guard abs(gesture.translation.width) > abs(gesture.translation.height) else { return }
+                let value = min(5, max(1, Int(gesture.location.x / max(1, width)) + 1))
+                if rating != value { rating = value }
+            })
         }
-        .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.62), value: rating)
+        .frame(height: 60)
+        .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.8), value: rating)
         .sensoryFeedback(.selection, trigger: rating)
-    }
-    private var choices: some View {
-        ForEach(1...5, id: \.self) { value in
-            let selected = rating == value
-            Button { rating = value } label: {
-                VStack(spacing: 12) {
-                    Image(systemName: symbols[value - 1]).font(.system(size: 28, weight: .semibold))
-                    Text(labels[value - 1]).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
-                }.frame(maxWidth: .infinity).padding(.vertical, 22).padding(.horizontal, 4)
-                    .foregroundStyle(selected ? Palette.onYellow : Palette.ink)
-                    .background(selected ? Palette.yellow : tile, in: .rect(cornerRadius: Radius.md))
-                    .scaleEffect(selected && !reduceMotion ? 1.06 : 1)
-                    .offset(y: selected && !reduceMotion ? -4 : 0)
-            }.buttonStyle(TactileSelection())
-                .accessibilityLabel("集中の実感 \(value)、5段階中").accessibilityAddTraits(selected ? .isSelected : [])
-        }
     }
 }
 
@@ -227,6 +293,8 @@ struct RecordsView: View {
                                         Text(clipDuration(day.reduce(0) { $0 + $1.activeSeconds }))
                                             .font(.system(.title3, design: .rounded, weight: .black))
                                     }
+                                    // The tile has a fixed width; its caption stops growing before it truncates.
+                                    .lineLimit(1).minimumScaleFactor(0.6).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                                     .foregroundStyle(.white).padding(14)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
@@ -268,24 +336,30 @@ struct SessionDetailView: View {
                     }.buttonStyle(TactileSelection()).accessibilityLabel("動画を再生")
                 }
                 FocusReportView(session: session, rating: session.selfRating)
-                Text("机に向かった時間 \(session.durationLabel)").font(.subheadline).foregroundStyle(Palette.secondary)
-                Card {
-                    Text("自己評価").font(.headline)
-                    RatingPicker(rating: $session.selfRating, tile: Palette.background).padding(.top, Space.xs)
+                                Card {
+                    HStack {
+                        Text("自分の実感").font(.headline)
+                        Spacer()
+                        Text(RatingScale.label(session.selfRating) ?? "まだ").font(.subheadline.weight(.semibold))
+                            .foregroundStyle(session.selfRating == nil ? Palette.secondary : Palette.interactive)
+                    }
+                    RatingPicker(rating: $session.selfRating, track: Palette.background).padding(.top, Space.xs)
                 }
                 if social.userID != nil {
                     Card {
-                        Text("友だちに共有").font(.headline)
-                        Text("時間・教科を友だちとグループに共有").font(.caption).foregroundStyle(Palette.secondary)
+                        Text("友だちに見せる").font(.headline)
+                        Text("見えるのは時間と教科だけ。動画やスコアは送りません。").font(.caption).foregroundStyle(Palette.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                         if session.shared {
-                            Button("共有を取り消す") { Task { await social.unshare(session, context: context) } }.tapTarget()
+                            Label("共有中", systemImage: "checkmark.circle.fill").font(.subheadline.bold()).foregroundStyle(Palette.interactive)
+                            Button("共有をやめる") { Task { await social.unshare(session, context: context) } }.tapTarget()
                         } else {
-                            Button("この記録を共有する") { social.enqueue(session, context: context) }.buttonStyle(PrimaryButton())
+                            Button("このログを共有") { social.enqueue(session, context: context) }.buttonStyle(SolidButton())
                         }
                     }
                 }
-                Text("判定の記録").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-                if session.observations.isEmpty { Text("AIの判定はありません").font(.subheadline).foregroundStyle(Palette.secondary) }
+                Text("AIの判定").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                if session.observations.isEmpty { Text("判定はありません").font(.subheadline).foregroundStyle(Palette.secondary) }
                 ForEach(session.observations.sorted { $0.offset < $1.offset }) { observation in
                     Button { selected = observation } label: {
                         HStack(spacing: Space.sm) {
@@ -350,8 +424,14 @@ struct FocusReportView: View {
     var showScore = true
     var showDetails = true
     var compact = false
-    @ScaledMetric(relativeTo: .largeTitle) private var scoreSize: CGFloat = 96
+    // Count the score up once, the first time it is shown after a session.
+    var reveal = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .largeTitle) private var scoreSize: CGFloat = 104
+    @State private var counted: Int?
+    @State private var beat = 0
     private var summary: FocusSummary { session.focusSummary }
+    private var score: Int? { summary.score(rating: rating) }
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xl) {
             if showScore { scoreCard }
@@ -377,39 +457,63 @@ struct FocusReportView: View {
                 durationRow("別のこと・離席", seconds: summary.distracted + summary.away, symbol: "arrow.turn.up.right.circle.fill", color: FocusState.away.color)
                 durationRow("未判定", seconds: summary.unknown, symbol: "circle.dotted", color: Palette.secondary)
             }
-            Text("停滞は動きの少なさからの推定です。タップして修正できます。")
+            Text("停滞は、動きの少なさからの推定です。下の記録をタップすると直せます。")
                 .font(.caption).foregroundStyle(Palette.secondary).lineSpacing(3)
         }
     }
     private var scoreCard: some View {
-        StageCard {
-            Text("集中スコア").font(.headline).foregroundStyle(.white.opacity(0.75))
+        StageCard(padding: Space.lg) {
+            HStack {
+                Text("集中スコア").font(.headline).foregroundStyle(.white.opacity(0.75))
+                Spacer()
+                if let label = RatingScale.label(rating) {
+                    Label(label, systemImage: RatingScale.symbol(rating)).font(.caption.bold()).foregroundStyle(Palette.onYellow)
+                        .lineLimit(1).fixedSize().dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .padding(.horizontal, 10).padding(.vertical, 6).background(Palette.yellow, in: Capsule())
+                        .accessibilityLabel("実感 \(label)")
+                }
+            }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(summary.score(rating: rating).map(String.init) ?? "—")
-                    .font(.display(compact ? 88 : min(scoreSize, 132))).tracking(-4).monospacedDigit()
+                Text((counted ?? score).map(String.init) ?? "—")
+                    .font(.display(compact ? 96 : min(scoreSize, 132))).tracking(-4).monospacedDigit()
                     .contentTransition(.numericText()).minimumScaleFactor(0.5).lineLimit(1)
+                    .accessibilityLabel(score.map(String.init) ?? "スコアなし")
                     .accessibilityIdentifier("focusScore")
                 Text("/ 100").font(.title3.bold()).foregroundStyle(.white.opacity(0.7))
             }.accessibilityElement(children: .combine).accessibilityIdentifier("focusScoreGroup")
-            Text(!summary.canScore ? "判定データ不足" : rating == nil ? "自己評価を選択" : "AI判定・自己評価から算出")
+            FocusMeter(progress: Double(counted ?? score ?? 0) / 100)
+            Text(!summary.canScore ? "AIの判定が足りず、スコアは出せません" : rating == nil ? "実感を選ぶとスコアが出ます" : "AIの推定と、自分の実感から")
                 .font(.subheadline).foregroundStyle(.white.opacity(0.75))
-            Rectangle().fill(.white.opacity(0.22)).frame(height: 1).padding(.vertical, 4)
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(summary.focusPercent.map { "\($0)%" } ?? "—")
-                    .font(.system(.largeTitle, design: .rounded, weight: .black)).monospacedDigit().accessibilityIdentifier("focusPercent")
-                Text("集中（推定）").font(.headline)
+            Rectangle().fill(.white.opacity(0.22)).frame(height: 1).padding(.vertical, 2)
+            HStack(alignment: .top, spacing: Space.md) {
+                stat(summary.focusPercent.map { "\($0)%" } ?? "—", "集中（推定）", id: "focusPercent")
+                stat(session.durationLabel, "記録した時間", id: "focusDuration")
             }
             if !compact {
-                Text("記録全体に対する推定 · \(session.durationLabel)のうち\(duration(summary.focused))")
+                Text(summary.judged == 0 ? "AIの判定はありません"
+                     : "判定できた時間の集中率 \(summary.assessedPercent ?? 0)% · 集中 \(duration(summary.focused))")
                     .font(.caption).foregroundStyle(.white.opacity(0.75))
-                if summary.judged == 0 {
-                    Text("AI判定なし").font(.caption).foregroundStyle(.white.opacity(0.75))
-                } else {
-                    Text("判定できた時間の集中率 \(summary.assessedPercent ?? 0)% · 自己評価 \(rating.map { "\($0)/5" } ?? "未入力")")
-                        .font(.caption).foregroundStyle(.white.opacity(0.75))
-                }
             }
         }
+        .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: beat)
+        .task(id: score) {
+            guard reveal, !reduceMotion, let score, score > 0 else { counted = nil; return }
+            counted = 0
+            let beats = 6
+            for step in 1...beats {
+                guard (try? await Task.sleep(for: .milliseconds(step == 1 ? 250 : 80))) != nil else { return }
+                withAnimation(.easeOut(duration: 0.14)) { counted = score * step / beats }
+                beat += 1
+            }
+            counted = nil
+        }
+    }
+    private func stat(_ value: String, _ label: String, id: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(.system(.title, design: .rounded, weight: .black)).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.6).accessibilityIdentifier(id)
+            Text(label).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.75))
+        }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
     private func durationRow(_ title: String, seconds: Double, symbol: String, color: Color) -> some View {
         HStack(spacing: Space.sm) {
@@ -422,6 +526,24 @@ struct FocusReportView: View {
     private func duration(_ seconds: Double) -> String {
         let value = max(0, Int(seconds.rounded(.down)))
         return value < 60 ? "\(value)秒" : "\(value / 60)分\(value % 60)秒"
+    }
+}
+
+// The colours of the timeline, named once.
+struct FocusLegend: View {
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.sm) { items }
+            VStack(alignment: .leading, spacing: 6) { items }
+        }.font(.caption2.weight(.semibold)).foregroundStyle(Palette.secondary)
+    }
+    @ViewBuilder private var items: some View {
+        item("集中", FocusState.focused.color)
+        item("停滞", FocusState.still.color)
+        item("別のこと・離席", FocusState.away.color)
+    }
+    private func item(_ label: String, _ color: Color) -> some View {
+        HStack(spacing: 4) { Circle().fill(color).frame(width: 8, height: 8); Text(label).lineLimit(1) }
     }
 }
 

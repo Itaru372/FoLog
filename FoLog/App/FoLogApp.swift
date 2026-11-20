@@ -106,6 +106,15 @@ struct RootView: View {
                     focus.completed = (try? context.fetch(FetchDescriptor<FocusSession>(sortBy: [SortDescriptor(\.startedAt)])))?.first
                 }
                 if ProcessInfo.processInfo.arguments.contains("--design-friends") { tab = 2 }
+                if ProcessInfo.processInfo.arguments.contains("--design-invite") {
+                    social.incomingInvite = SocialInvite(kind: .friend, code: "A123456789BC")
+                }
+                if ProcessInfo.processInfo.arguments.contains("--design-cards") {
+                    social.cards = [
+                        FriendCard(id: UUID(), user_id: social.friends[0].id, display_name: "あお", avatar: 0, duration_seconds: 1500, subject: "english", completed_at: .now.addingTimeInterval(-900), reactions: 3),
+                        FriendCard(id: UUID(), user_id: social.friends[1].id, display_name: "はる", avatar: 3, duration_seconds: 3000, subject: "math", completed_at: .now.addingTimeInterval(-7200), reactions: 0)
+                    ]
+                }
                 if ProcessInfo.processInfo.arguments.contains("--design-focus") {
                     await focus.start(minutes: 25, subject: .english, cameraEnabled: false)
                 }
@@ -127,7 +136,7 @@ struct RootView: View {
             guard let invite = SocialInvite.parse(url.absoluteString) else { return }
             tab = 2; social.incomingInvite = invite
         }
-        .sheet(item: Binding(get: { onboarded && focus.active == nil && focus.completed == nil && incomingSchedule == nil && !focus.showSetup ? social.incomingInvite : nil }, set: { social.incomingInvite = $0 })) { invite in InviteAcceptView(invite: invite).fologSheet() }
+        .sheet(item: Binding(get: { onboarded && focus.active == nil && focus.completed == nil && incomingSchedule == nil && !focus.showSetup ? social.incomingInvite : nil }, set: { social.incomingInvite = $0 })) { invite in InviteAcceptView(invite: invite).presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Palette.background) }
         .onChange(of: focus.sharedActivity) { _, activity in Task { await social.presence(activity: activity) } }
         .onChange(of: social.sharePresence) { _, _ in Task { await social.presence(activity: focus.sharedActivity) } }
         .onChange(of: phase) { _, phase in

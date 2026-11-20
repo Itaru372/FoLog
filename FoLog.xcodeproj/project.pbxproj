@@ -16,6 +16,7 @@
 		1568829FA79D92921E3FDD40 /* ClipUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49F41202354F4AA684C78C3D /* ClipUITests.swift */; };
 		1D974A5A5D942F2D2859538A /* FriendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 487205F0EA8A4811E62FB35A /* FriendsView.swift */; };
 		23D0437970EA13C7FF1A7A81 /* ClipAudioSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52E3C926F23F86689A6610E2 /* ClipAudioSession.swift */; };
+		296433CBA7184411CB20EA02 /* DesignCaptureUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49E58D83577DF3A3A2FE7D0E /* DesignCaptureUITests.swift */; };
 		2AA7F1517CF8C158D5FB433A /* ClipTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9E73CC195CCFB5B7634DEF4 /* ClipTests.swift */; };
 		31D65CFF7D1688A576E5CF7F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 2A32A8422C0CD61078B4C902 /* PrivacyInfo.xcprivacy */; };
 		35E746CEF2451342FDBDD649 /* ClipViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BD9881B1308544B47A9DE3D /* ClipViews.swift */; };
@@ -139,6 +140,7 @@
 		44925F152ECB2EE94436AA7B /* GroupViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupViews.swift; sourceTree = "<group>"; };
 		487205F0EA8A4811E62FB35A /* FriendsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FriendsView.swift; sourceTree = "<group>"; };
 		48BC6EE7C2B09FAF4DEAEDA7 /* FoLogFocusWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoLogFocusWidget.swift; sourceTree = "<group>"; };
+		49E58D83577DF3A3A2FE7D0E /* DesignCaptureUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignCaptureUITests.swift; sourceTree = "<group>"; };
 		49F41202354F4AA684C78C3D /* ClipUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipUITests.swift; sourceTree = "<group>"; };
 		4E7F52967CEC806978158C63 /* FocusCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusCoordinator.swift; sourceTree = "<group>"; };
 		50B432DE4DAC9D60BDB288B2 /* Accelerate.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Accelerate.framework; path = System/Library/Frameworks/Accelerate.framework; sourceTree = SDKROOT; };
@@ -362,6 +364,7 @@
 			children = (
 				92B6EB9BD62F930FE20DA189 /* AppleMusicUITests.swift */,
 				49F41202354F4AA684C78C3D /* ClipUITests.swift */,
+				49E58D83577DF3A3A2FE7D0E /* DesignCaptureUITests.swift */,
 				6B401194FAB944434C750294 /* FoLogUITests.swift */,
 			);
 			path = FoLogUITests;
@@ -605,6 +608,7 @@
 			files = (
 				B0724A6D6262A5BF0E59E4ED /* AppleMusicUITests.swift in Sources */,
 				1568829FA79D92921E3FDD40 /* ClipUITests.swift in Sources */,
+				296433CBA7184411CB20EA02 /* DesignCaptureUITests.swift in Sources */,
 				FA16038219B2E53E6F790199 /* FoLogUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

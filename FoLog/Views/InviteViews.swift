@@ -69,6 +69,22 @@ struct SocialDialogRow: View {
     }
 }
 
+// A large choice: the symbol says what happens, the label confirms it.
+struct SocialDialogTile: View {
+    let title: String
+    let symbol: String
+    var body: some View {
+        VStack(spacing: Space.sm) {
+            Image(systemName: symbol).font(.system(size: 30, weight: .semibold)).foregroundStyle(Palette.onYellow)
+                .frame(width: 68, height: 68).background(Palette.yellow, in: Circle())
+            Text(title).font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, Space.md)
+        .background(Palette.surface.opacity(0.7), in: .rect(cornerRadius: Radius.lg))
+        .contentShape(.rect(cornerRadius: Radius.lg))
+    }
+}
+
 // A solid action stays legible inside the single glass dialog surface.
 typealias SocialDialogAction = SolidButton
 
@@ -107,34 +123,42 @@ struct InviteQRCode: View {
         }
     }
 }
+// Opened from an invite link: who it is from stays unknown until accepted, so say what accepting does.
 struct InviteAcceptView: View {
     let invite: SocialInvite
     @Environment(SocialService.self) private var social
     @Environment(\.dismiss) private var dismiss
     @State private var working = false
+    private var friend: Bool { invite.kind == .friend }
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: Space.xl) {
-                    Image(systemName: invite.kind == .friend ? "person.2.fill" : "person.3.fill").font(.largeTitle.bold())
-                        .foregroundStyle(Palette.onYellow).frame(width: 96, height: 96).background(Palette.yellow, in: Circle())
-                        .accessibilityHidden(true)
-                    Text(invite.kind == .friend ? "友だちを追加" : "グループに参加").font(.title.bold()).multilineTextAlignment(.center)
-                    Text(invite.kind == .friend ? "追加すると、お互いに共有したログと活動が見られます。" : "参加すると、グループのみんなと共有したログ・活動を見られます。友だちには自動で追加されません。")
-                        .foregroundStyle(Palette.secondary).multilineTextAlignment(.center)
+                VStack(alignment: .leading, spacing: Space.lg) {
+                    StageCard(padding: Space.lg) {
+                        Image(systemName: friend ? "person.2.fill" : "person.3.fill").font(.title.bold())
+                            .foregroundStyle(Palette.onYellow).frame(width: 72, height: 72).background(Palette.yellow, in: Circle())
+                            .accessibilityHidden(true)
+                        Text(friend ? "友だちになる？" : "グループに入る？").font(.title.bold()).padding(.top, Space.xs)
+                        Text(friend ? "おたがいが共有したログと、いまの活動が見えるようになります。"
+                                    : "グループのみんなと、共有したログといまの活動を見せあえます。友だちには自動で追加されません。")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.8))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if social.userID == nil {
                         Text("ログインして続ける").font(.headline)
                         Button { Task { await social.signInWithPasskey() } } label: {
                             Label(social.busy ? "ログイン中…" : "パスキーでログイン", systemImage: "person.badge.key.fill")
                         }.buttonStyle(PrimaryButton()).disabled(social.busy)
+                        Text("はじめてなら、メールを確認してパスキーをつくります。").font(.footnote).foregroundStyle(Palette.secondary)
                     } else {
-                        Button(working ? "確認しています…" : invite.kind == .friend ? "友だちを追加" : "グループに参加") {
+                        Button(working ? "確認中…" : friend ? "友だちになる" : "グループに入る") {
                             working = true
                             Task { let accepted = await social.accept(invite); working = false; if accepted { dismiss() } }
-                        }.buttonStyle(PrimaryButton()).disabled(working)
+                        }.buttonStyle(PrimaryButton()).disabled(working).accessibilityIdentifier("acceptInvite")
+                        Button("やめておく") { dismiss() }.frame(maxWidth: .infinity, minHeight: 44)
                     }
-                }.padding(Space.xl).padding(.top, Space.md).readableContent()
-            }.background(Palette.background)
+                }.padding(.horizontal, Space.lg).padding(.bottom, Space.lg).readableContent()
+            }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
         }.alert("招待を確認してください", isPresented: Binding(get: { social.errorMessage != nil }, set: { if !$0 { social.errorMessage = nil } })) {
             Button("OK") { social.errorMessage = nil }
@@ -154,14 +178,14 @@ struct QRScannerSheet: View {
                 } else if permission == .authorized && DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
                     QRScanner { text in
                         if let invite = SocialInvite.parse(text) { dismiss(); onInvite(invite) }
-                        else { error = "FoLogの招待QRを読み取ってください。" }
+                        else { error = "FoLogの招待QRを読んでください。" }
                     } onError: { error = $0 }
                     .clipShape(.rect(cornerRadius: Radius.xl)).padding(.horizontal, Space.lg)
                 } else {
                     ContentUnavailableView("カメラを使えません", systemImage: "camera", description: Text("設定でカメラへのアクセスを許可してください。"))
                 }
                 if let error { Text(error).font(.subheadline).foregroundStyle(Palette.secondary).padding() }
-            }.padding(.vertical, 24).background(Palette.background).navigationTitle("QRを読み取る")
+            }.padding(.vertical, 24).background(Palette.background).navigationTitle("QRを読む")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
         }.task {
