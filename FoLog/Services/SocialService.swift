@@ -58,6 +58,7 @@ enum SocialError: LocalizedError {
     var friends: [FriendProfile] = []
     var cards: [FriendCard] = []
     var groups: [FriendGroup] = []
+    var groupInvitations: [GroupInvitation] = []
     var incomingInvite: SocialInvite?
     private(set) var refreshFailed = false
     private(set) var hasLoadedFeed = false
@@ -226,9 +227,11 @@ enum SocialError: LocalizedError {
                 for row in try decoder.decode([OwnReaction].self, from: data) { newReactions[row.card_id] = row.emoji }
             }
             let groupData = try await request("/rest/v1/rpc/group_list", method: "POST", object: [:])
+            let invitationData = try? await request("/rest/v1/rpc/group_invitations", method: "POST", object: [:])
             guard userID == account, refreshVersion == version, !Task.isCancelled else { return }
             friends = try decoder.decode([FriendProfile].self, from: friendData)
             groups = try decoder.decode([FriendGroup].self, from: groupData)
+            groupInvitations = invitationData.flatMap { try? decoder.decode([GroupInvitation].self, from: $0) } ?? []
             if reactionVersion == reactionSnapshot, reactingCardIDs.isEmpty {
                 cards = newCards
                 ownReactions = newReactions
@@ -365,6 +368,14 @@ enum SocialError: LocalizedError {
             await refresh(); return true
         } catch { errorMessage = error.localizedDescription; return false }
     }
+    func respond(to invitation: GroupInvitation, accept: Bool) async -> Bool {
+        errorMessage = nil
+        do {
+            let data = try await request("/rest/v1/rpc/respond_group_invitation", method: "POST", object: ["target_group": invitation.group_id.uuidString, "accept": accept])
+            guard try decoder.decode(Bool.self, from: data) else { throw SocialError.failed(409) }
+            await refresh(); return true
+        } catch { errorMessage = error.localizedDescription; await refresh(); return false }
+    }
     func leaveGroup(_ id: UUID) async -> Bool {
         do {
             _ = try await request("/rest/v1/rpc/leave_group", method: "POST", object: ["target_group": id.uuidString])
@@ -452,7 +463,7 @@ enum SocialError: LocalizedError {
     func signOut(context: ModelContext) async {
         await presence(focusing: false)
         _ = try? await request("/auth/v1/logout?scope=local", method: "POST", object: [:])
-        SecureStore.delete(); session = nil; userID = nil; friends = []; cards = []; groups = []; ownReactions = [:]; inviteCode = nil; incomingInvite = nil; sharePresence = false
+        SecureStore.delete(); session = nil; userID = nil; friends = []; cards = []; groups = []; groupInvitations = []; ownReactions = [:]; inviteCode = nil; incomingInvite = nil; sharePresence = false
         refreshFailed = false; hasLoadedFeed = false; profileSyncFailed = false
         (try? context.fetch(FetchDescriptor<ShareJob>()))?.forEach { context.delete($0) }; try? context.save()
     }
