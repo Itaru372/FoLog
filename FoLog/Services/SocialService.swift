@@ -59,6 +59,7 @@ enum SocialError: LocalizedError {
     var cards: [FriendCard] = []
     var groups: [FriendGroup] = []
     var groupInvitations: [GroupInvitation] = []
+    private var invitationsLoaded = false
     var incomingInvite: SocialInvite?
     private(set) var refreshFailed = false
     private(set) var hasLoadedFeed = false
@@ -231,7 +232,7 @@ enum SocialError: LocalizedError {
             guard userID == account, refreshVersion == version, !Task.isCancelled else { return }
             friends = try decoder.decode([FriendProfile].self, from: friendData)
             groups = try decoder.decode([FriendGroup].self, from: groupData)
-            if let invitations = invitationData.flatMap({ try? decoder.decode([GroupInvitation].self, from: $0) }) { groupInvitations = invitations }
+            if let invitations = invitationData.flatMap({ try? decoder.decode([GroupInvitation].self, from: $0) }) { groupInvitations = invitations; invitationsLoaded = true }
             if reactionVersion == reactionSnapshot, reactingCardIDs.isEmpty {
                 cards = newCards
                 ownReactions = newReactions
@@ -373,11 +374,10 @@ enum SocialError: LocalizedError {
         do {
             let data = try await request("/rest/v1/rpc/respond_group_invitation", method: "POST", object: ["target_group": invitation.group_id.uuidString, "accept": accept])
             guard try decoder.decode(Bool.self, from: data) else {
-                let listData = try? await request("/rest/v1/rpc/group_invitations", method: "POST", object: [:])
-                let listed = listData.flatMap { try? decoder.decode([GroupInvitation].self, from: $0) }
+                invitationsLoaded = false
                 await refresh()
-                if let listed {
-                    errorMessage = listed.contains(where: { $0.group_id == invitation.group_id })
+                if invitationsLoaded {
+                    errorMessage = groupInvitations.contains(where: { $0.group_id == invitation.group_id })
                         ? "グループの人数か参加できる数が上限です。" : "この招待は使えなくなりました。"
                 } else { errorMessage = SocialError.failed(0).localizedDescription }
                 return false
