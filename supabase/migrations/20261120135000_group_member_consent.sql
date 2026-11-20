@@ -36,7 +36,7 @@ begin
  return new_id;
 end; $$;
 
--- Only invitations from a current member who is still an unblocked friend are offered.
+-- Only invitations from a current member who is still a friend, to a group without a blocked member, are offered.
 create function private.group_invitations() returns table(group_id uuid,name text,emoji text,invited_by uuid,inviter_name text,inviter_avatar integer,member_count bigint)
  language sql stable security definer set search_path='' as $$
  select g.id,g.name,g.emoji,i.invited_by,p.display_name,p.avatar,(select count(*) from public.group_memberships m where m.group_id=g.id)
@@ -47,7 +47,8 @@ create function private.group_invitations() returns table(group_id uuid,name tex
   and not exists(select 1 from public.group_memberships m where m.group_id=i.group_id and m.user_id=auth.uid())
   and exists(select 1 from public.group_memberships m where m.group_id=i.group_id and m.user_id=i.invited_by)
   and exists(select 1 from public.friendships where user_a=least(auth.uid(),i.invited_by) and user_b=greatest(auth.uid(),i.invited_by))
-  and not exists(select 1 from public.blocks where (user_id=auth.uid() and target_id=i.invited_by) or (user_id=i.invited_by and target_id=auth.uid()))
+  and not exists(select 1 from public.group_memberships m join public.blocks b on
+   (b.user_id=auth.uid() and b.target_id=m.user_id) or (b.target_id=auth.uid() and b.user_id=m.user_id) where m.group_id=i.group_id)
  order by i.created_at desc;
 $$;
 create function public.group_invitations() returns table(group_id uuid,name text,emoji text,invited_by uuid,inviter_name text,inviter_avatar integer,member_count bigint)
