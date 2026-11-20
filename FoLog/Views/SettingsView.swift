@@ -5,96 +5,89 @@ import AuthenticationServices
 struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @Environment(SocialService.self) private var social
+    @Environment(AIModelInstaller.self) private var installer
+    @Query private var sessions: [FocusSession]
     @AppStorage("dailyGoal") private var dailyGoal = 60
     @AppStorage("weeklyGoal") private var weeklyGoal = 300
+    @AppStorage("preferredFocusMinutes") private var minutes = 25
+    @AppStorage("preferredCameraEnabled") private var cameraEnabled = true
+    @AppStorage("focusReminderMode") private var reminderMode = FocusReminderMode.frequent
     @State private var editingProfile = false
     @State private var deleting = false
     @State private var signingOut = false
     @State private var showingWelcome = false
-    @State private var profileName = ""
-    @State private var profileAvatar = 0
-
-    private func loadProfile() {
-        let key = "folog.profile." + (social.userID?.uuidString ?? "local")
-        profileName = UserDefaults.standard.string(forKey: key + ".name") ?? UserDefaults.standard.string(forKey: "folog.profile.local.name") ?? ""
-        profileAvatar = UserDefaults.standard.integer(forKey: key + ".avatar")
-    }
+    @State private var profile = LocalProfile()
 
     var body: some View {
         @Bindable var social = social
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: Space.xl) {
                     HStack {
                         Text("設定").font(.largeTitle.bold()).tracking(-1)
                             .accessibilityAddTraits(.isHeader)
                         Spacer()
                         SheetCloseButton(floating: true)
                     }
-                    settingsSection("プロフィール") {
-                        settingsGroup {
-                            Button { editingProfile = true } label: {
-                                HStack(spacing: 16) {
-                                    ProfileAvatar(name: profileName.isEmpty ? "自分" : profileName, style: profileAvatar, size: 44)
-                                        .accessibilityHidden(true)
-                                    Text("プロフィールを編集").font(.headline)
-                                    Spacer(minLength: 4)
-                                    chevron
-                                }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                                    .contentShape(Rectangle())
-                            }.buttonStyle(.plain)
-                        }
-                    }
+                    profileCard
                     settingsSection("目標") {
                         SettingsGoalEditor(dailyGoal: $dailyGoal, weeklyGoal: $weeklyGoal)
                     }
-                    settingsSection("アプリ") {
+                    settingsSection("記録") {
                         settingsGroup {
-                            NavigationLink { RecordingPreferencesView() } label: { settingsRow("撮影の設定") }
-                                .accessibilityIdentifier("recordingSettings")
+                            NavigationLink { RecordingPreferencesView() } label: {
+                                settingsRow("撮影", symbol: "video.fill", value: "\(minutes)分 · " + (cameraEnabled ? "動画あり" : "時間だけ"))
+                            }.accessibilityLabel("撮影").accessibilityIdentifier("recordingSettings")
                             rowDivider
-                            NavigationLink { NotificationPreferencesView() } label: { settingsRow("通知") }
-                                .accessibilityIdentifier("notificationSettings")
+                            NavigationLink { NotificationPreferencesView() } label: {
+                                settingsRow("通知", symbol: "bell.fill", value: reminderMode.label)
+                            }.accessibilityLabel("通知").accessibilityValue(reminderMode.label).accessibilityIdentifier("notificationSettings")
                             rowDivider
-                            NavigationLink { AIModelView() } label: { settingsRow("AI自動分類") }
+                            NavigationLink { AIModelView() } label: {
+                                settingsRow("AI自動分類", symbol: "sparkles", value: installer.installed ? "準備OK" : "未インストール")
+                            }.accessibilityLabel("AI自動分類").accessibilityValue(installer.installed ? "準備OK" : "未インストール")
                         }
                     }
                     settingsSection("友だち") {
                         settingsGroup {
-                            Toggle("活動を共有", isOn: $social.sharePresence)
-                                .padding(.horizontal, 20).padding(.vertical, 14)
+                            Toggle(isOn: $social.sharePresence) {
+                                HStack(spacing: Space.sm) { rowIcon("dot.radiowaves.left.and.right"); Text("活動を共有").font(.body.weight(.medium)) }
+                            }
+                                .padding(.horizontal, Space.md).padding(.vertical, 12)
                                 .accessibilityIdentifier("sharePresenceSetting")
                         }
+                        Text("オンにすると、集中しているあいだ「勉強してる」などが友だちに見えます。").font(.footnote).foregroundStyle(Palette.secondary)
+                            .padding(.horizontal, 4).fixedSize(horizontal: false, vertical: true)
                     }
                     settingsSection("FoLogについて") {
                         settingsGroup {
-                            Button { showingWelcome = true } label: { settingsRow("使い方を見る") }
+                            Button { showingWelcome = true } label: { settingsRow("使い方を見る", symbol: "play.circle.fill") }
                             rowDivider
-                            NavigationLink { PrivacyDetailsView() } label: { settingsRow("プライバシー") }
+                            NavigationLink { PrivacyDetailsView() } label: { settingsRow("プライバシー", symbol: "hand.raised.fill") }
                             rowDivider
-                            NavigationLink { LicenseView() } label: { settingsRow("ライセンス") }
+                            NavigationLink { LicenseView() } label: { settingsRow("ライセンス", symbol: "doc.text.fill") }
                         }
                         Text("FoLog 0.1 · 開発版").font(.footnote).foregroundStyle(Palette.secondary)
                             .padding(.horizontal, 4)
                     }
                     if social.userID != nil {
                         settingsGroup {
-                            Button { signingOut = true } label: { settingsRow("ログアウト", chevron: false) }
+                            Button { signingOut = true } label: { settingsRow("ログアウト", symbol: "rectangle.portrait.and.arrow.right", chevron: false) }
                             rowDivider
                             Button(role: .destructive) { deleting = true } label: {
-                                settingsRow("アカウントを削除", chevron: false).foregroundStyle(.red)
+                                settingsRow("アカウントを削除", symbol: "trash.fill", chevron: false, destructive: true)
                             }
                         }
                     }
-                }.padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 28).readableContent()
+                }.padding(.horizontal, Space.lg).padding(.top, Space.xs).padding(.bottom, 28).readableContent()
             }
             .background(Palette.background)
             .toolbar(.hidden, for: .navigationBar)
         }.tint(Palette.interactive)
-        .onAppear { loadProfile() }
-        .sheet(isPresented: $editingProfile, onDismiss: { loadProfile() }) { ProfileEditorView().fologSheet() }
+        .onAppear { profile = .load(userID: social.userID) }
+        .sheet(isPresented: $editingProfile, onDismiss: { profile = .load(userID: social.userID) }) { ProfileEditorView().fologSheet() }
         .fullScreenCover(isPresented: $showingWelcome) { WelcomeView { showingWelcome = false } }
-        .confirmationDialog("ログアウトしますか？", isPresented: $signingOut, titleVisibility: .visible) {
+        .confirmationDialog("ログアウトする？", isPresented: $signingOut, titleVisibility: .visible) {
             Button("ログアウト") { Task { await social.signOut(context: context) } }
         } message: { Text("このiPhoneのログは残ります。") }
         .sheet(isPresented: $deleting) { AccountDeletionView().fologSheet() }
@@ -103,9 +96,44 @@ struct SettingsView: View {
         } message: { Text(social.errorMessage ?? "") }
     }
 
+    // Your own page: who you are here, and everything recorded so far.
+    private var profileCard: some View {
+        let finished = sessions.filter { $0.endedAt != nil }
+        let total = finished.reduce(0) { $0 + $1.activeSeconds }
+        return StageCard(padding: Space.lg) {
+            Button { editingProfile = true } label: {
+                HStack(spacing: Space.md) {
+                    ProfileAvatar(name: profile.name.isEmpty ? "自分" : profile.name, style: profile.avatar, size: 64)
+                        .environment(\.colorScheme, .light)
+                        .overlay(Circle().strokeBorder(.white, lineWidth: 3))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(profile.name.isEmpty ? "名前をつける" : profile.name).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.7)
+                        Text("プロフィールを編集").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.75))
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    }
+                    Spacer(minLength: 4)
+                    Image(systemName: "pencil").font(.body.bold()).frame(width: 40, height: 40).background(.white.opacity(0.18), in: Circle())
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                }.contentShape(.rect)
+            }.buttonStyle(TactileSelection()).accessibilityLabel("プロフィールを編集").accessibilityValue(profile.name)
+            Rectangle().fill(.white.opacity(0.22)).frame(height: 1).padding(.vertical, 4)
+            HStack(alignment: .top, spacing: Space.sm) {
+                stat(clipDuration(total), "これまで")
+                stat("\(finished.count)回", "記録")
+                stat("\(finished.filter { $0.videoURL != nil }.count)本", "動画")
+            }
+        }
+    }
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(.system(.title3, design: .rounded, weight: .black)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.6)
+        }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+    }
+
     private func settingsSection<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.subheadline).foregroundStyle(Palette.secondary)
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Text(title).font(.headline)
                 .padding(.horizontal, 4).accessibilityAddTraits(.isHeader)
             content()
         }
@@ -115,17 +143,23 @@ struct SettingsView: View {
             .buttonStyle(.plain)
             .background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
     }
-    private var rowDivider: some View { Divider().padding(.horizontal, 20) }
-    private var chevron: some View {
-        Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
-            .foregroundStyle(Palette.secondary).accessibilityHidden(true)
+    private var rowDivider: some View { Divider().padding(.leading, 60).padding(.trailing, Space.md) }
+    private func rowIcon(_ symbol: String, destructive: Bool = false) -> some View {
+        Image(systemName: symbol).font(.footnote.bold()).foregroundStyle(destructive ? Color.red : Palette.interactive)
+            .frame(width: 32, height: 32).background(Palette.background, in: .rect(cornerRadius: 10))
+            .accessibilityHidden(true)
     }
-    private func settingsRow(_ title: String, chevron: Bool = true) -> some View {
-        HStack(spacing: 12) {
-            Text(title).font(.body.weight(.medium))
+    private func settingsRow(_ title: String, symbol: String, value: String? = nil, chevron: Bool = true, destructive: Bool = false) -> some View {
+        HStack(spacing: Space.sm) {
+            rowIcon(symbol, destructive: destructive)
+            Text(title).font(.body.weight(.medium)).foregroundStyle(destructive ? Color.red : Palette.ink)
             Spacer(minLength: 4)
-            if chevron { self.chevron }
-        }.padding(.horizontal, 20).padding(.vertical, 17)
+            if let value { Text(value).font(.subheadline).foregroundStyle(Palette.secondary).lineLimit(1) }
+            if chevron {
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.secondary).accessibilityHidden(true)
+            }
+        }.padding(.horizontal, Space.md).padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
             .contentShape(Rectangle())
     }
@@ -196,7 +230,7 @@ private struct SettingsGoalEditor: View {
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             HStack {
                 Spacer()
-                Button("完了") {
+                Button("保存") {
                     // Commit both drafts so switching periods never silently drops an edit.
                     dailyGoal = dailyDraft
                     weeklyGoal = weeklyDraft
@@ -275,45 +309,55 @@ struct PrivacyDetailsView: View {
 struct ProfileEditorView: View {
     @Environment(SocialService.self) private var social
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var name = ""
     @State private var avatar = 0
     @State private var saving = false
-    private var profileKey: String { "folog.profile." + (social.userID?.uuidString ?? "local") }
     private let colors = ["コーラル", "みどり", "イエロー", "あお"]
+    private var trimmed: String { String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30)) }
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Text("プロフィール").font(.largeTitle.bold())
-                    ProfileAvatar(name: name.isEmpty ? "自分" : name, style: avatar, size: 96).frame(maxWidth: .infinity).padding(.vertical, 12)
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("名前").font(.headline)
-                        TextField("名前", text: $name).textContentType(.nickname).autocorrectionDisabled().padding(Space.lg).background(Palette.surface, in: .rect(cornerRadius: Radius.md))
+                VStack(alignment: .leading, spacing: Space.lg) {
+                    // The avatar on the stage is what friends will see.
+                    StageCard(padding: Space.lg) {
+                        VStack(spacing: Space.sm) {
+                            ProfileAvatar(name: trimmed.isEmpty ? "自分" : trimmed, style: avatar, size: 112)
+                                .environment(\.colorScheme, .light)
+                                .overlay(Circle().strokeBorder(.white, lineWidth: 4))
+                                .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: avatar)
+                            Text(trimmed.isEmpty ? "名前" : trimmed).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.6)
+                                .foregroundStyle(.white.opacity(trimmed.isEmpty ? 0.5 : 1))
+                        }.frame(maxWidth: .infinity).accessibilityHidden(true)
                     }
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("色").font(.headline)
-                        HStack(spacing: 16) {
-                            ForEach(0..<4, id: \.self) { index in
-                                Button { avatar = index } label: {
-                                    Circle().fill(Palette.avatar(index)).frame(width: 44, height: 44)
-                                        .overlay { if avatar == index { Image(systemName: "checkmark").font(.headline).foregroundStyle(Palette.onTint) } }
-                                        .padding(5).overlay(Circle().stroke(avatar == index ? Palette.ink : .clear, lineWidth: 2))
-                                }.buttonStyle(.plain).accessibilityLabel(colors[index]).accessibilityAddTraits(avatar == index ? .isSelected : [])
-                            }
-                        }.frame(maxWidth: .infinity).padding(.vertical, 16).background(Palette.surface, in: Capsule())
-                    }
-                    Button(saving ? "保存しています…" : "保存") {
-                        saving = true; social.errorMessage = nil
-                        Task {
-                            let trimmed = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30))
-                            if social.userID != nil { await social.updateProfile(name: trimmed, avatar: avatar) }
-                            saving = false
-                            if social.errorMessage == nil { UserDefaults.standard.set(trimmed, forKey: profileKey + ".name"); UserDefaults.standard.set(avatar, forKey: profileKey + ".avatar"); dismiss() }
+                    TextField("名前", text: $name).font(.title3.weight(.semibold)).textContentType(.nickname).autocorrectionDisabled()
+                        .submitLabel(.done)
+                        .padding(Space.md).background(Palette.surface, in: .rect(cornerRadius: Radius.md))
+                        .disabled(saving)
+                    HStack(spacing: Space.sm) {
+                        ForEach(0..<4, id: \.self) { index in
+                            Button { avatar = index } label: {
+                                Circle().fill(Palette.avatar(index)).frame(maxWidth: .infinity).frame(height: 56)
+                                    .overlay { if avatar == index { Image(systemName: "checkmark").font(.headline.bold()).foregroundStyle(Palette.onTint) } }
+                                    .padding(5).overlay(Circle().strokeBorder(avatar == index ? Palette.ink : .clear, lineWidth: 3))
+                            }.buttonStyle(TactileSelection()).accessibilityLabel(colors[index]).accessibilityAddTraits(avatar == index ? .isSelected : [])
                         }
-                    }.buttonStyle(PrimaryButton()).disabled(saving || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }.padding(Space.xl).readableContent()
-            }.toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
-        }.onAppear { name = UserDefaults.standard.string(forKey: profileKey + ".name") ?? UserDefaults.standard.string(forKey: "folog.profile.local.name") ?? ""; avatar = UserDefaults.standard.integer(forKey: profileKey + ".avatar") }
+                    }.sensoryFeedback(.selection, trigger: avatar).disabled(saving)
+                    Button(saving ? "保存しています…" : "保存") {
+                        let submitted = LocalProfile(name: trimmed, avatar: avatar)
+                        saving = true
+                        Task {
+                            let saved = await social.saveProfile(submitted)
+                            saving = false
+                            if saved { dismiss() }
+                        }
+                    }.buttonStyle(PrimaryButton()).disabled(saving || trimmed.isEmpty)
+                }.padding(.horizontal, Space.lg).padding(.bottom, Space.lg).readableContent()
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle("プロフィール").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
+        }.onAppear { let profile = LocalProfile.load(userID: social.userID); name = profile.name; avatar = profile.avatar }
         .alert("保存できませんでした", isPresented: Binding(get: { social.errorMessage != nil }, set: { if !$0 { social.errorMessage = nil } })) { Button("OK") { social.errorMessage = nil } } message: { Text(social.errorMessage ?? "") }
     }
 }
@@ -325,10 +369,14 @@ struct AccountDeletionView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: Space.lg) {
                     Text("アカウントを削除").font(.largeTitle.bold())
-                    Text("友だち関係と共有したログを削除します。この操作は取り消せません。このiPhoneの個人のログは残ります。").foregroundStyle(Palette.secondary)
-                    Text("本人確認のあと、アカウントを削除します。").font(.headline)
+                    Card {
+                        deletionPoint("person.2.slash", "友だちとグループのつながりが消えます")
+                        deletionPoint("tray", "共有したログが消えます")
+                        deletionPoint("iphone", "このiPhoneの自分のログは残ります")
+                    }
+                    Text("取り消せません。").font(.headline)
                     Button(deleting ? "本人確認中…" : "本人確認して削除") {
                         deleting = true
                         Task {
@@ -336,11 +384,15 @@ struct AccountDeletionView: View {
                             deleting = false
                             if deleted { dismiss() }
                         }
-                    }.buttonStyle(PrimaryButton()).disabled(deleting || social.busy)
+                    }.buttonStyle(SolidButton(tint: .red)).disabled(deleting || social.busy)
                 }.padding(Space.xl).readableContent()
             }.toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
         }.interactiveDismissDisabled(deleting)
         .alert("削除できませんでした", isPresented: Binding(get: { social.errorMessage != nil }, set: { if !$0 { social.errorMessage = nil } })) { Button("OK") { social.errorMessage = nil } } message: { Text(social.errorMessage ?? "") }
+    }
+    private func deletionPoint(_ symbol: String, _ text: String) -> some View {
+        Label { Text(text).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: symbol).foregroundStyle(Palette.secondary) }
+            .font(.subheadline.weight(.medium))
     }
 }
 struct LicenseView: View {

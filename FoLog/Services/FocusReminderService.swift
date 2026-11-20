@@ -76,8 +76,8 @@ enum FocusNotificationPermission { case notDetermined, allowed, denied }
         let episode = UUID().uuidString
         let requests = mode.delays.enumerated().map { index, delay in
             let content = UNMutableNotificationContent()
-            content.title = index == 0 ? "勉強に戻ろう" : "勉強は一時停止中です"
-            content.body = "あと\(max(1, Int(ceil(Double(remainingSeconds) / 60))))分。タップして続きを始めよう。"
+            content.title = index == 0 ? "つづきから始めよう" : "記録は止まっています"
+            content.body = "あと\(max(1, Int(ceil(Double(remainingSeconds) / 60))))分。タップで戻れます。"
             content.sound = .default
             content.threadIdentifier = "folog.return"
             content.userInfo = ["focusSessionID": sessionID.uuidString]

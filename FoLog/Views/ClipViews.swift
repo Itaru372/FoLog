@@ -37,6 +37,7 @@ struct ClipPrint: View {
     let url: URL?
     var height: CGFloat = 176
     var stacked = false
+    var showsPlay = true
     var body: some View {
         let width = height * 0.75
         ZStack {
@@ -49,8 +50,10 @@ struct ClipPrint: View {
                 .clipShape(.rect(cornerRadius: 12))
                 .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.white, lineWidth: 4) }
                 .overlay {
-                    Image(systemName: "play.fill").font(.body.bold()).foregroundStyle(Palette.onYellow)
-                        .frame(width: 44, height: 44).background(Palette.yellow, in: Circle())
+                    if showsPlay {
+                        Image(systemName: "play.fill").font(.body.bold()).foregroundStyle(Palette.onYellow)
+                            .frame(width: 44, height: 44).background(Palette.yellow, in: Circle())
+                    }
                 }
                 .rotationEffect(.degrees(4))
                 .shadow(color: .black.opacity(0.3), radius: 16, y: 8)
@@ -71,13 +74,15 @@ struct DayClipView: View {
     var body: some View { ClipDetailView(sessions: started.filter { $0.endedAt != nil }, isDay: true) }
 }
 
-struct ClipPlayerSurface: View {
+struct ClipPlayerSurface<Rail: View>: View {
     let url: URL
     var liked = false
     var title = ""
     var appleMusic: ClipMusicSelection?
     var pauseToken: UUID?
     var onLike: () -> Bool = { true }
+    // Actions that float on the video's trailing edge.
+    @ViewBuilder let rail: Rail
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
     @State private var player: AVPlayer?
@@ -103,6 +108,7 @@ struct ClipPlayerSurface: View {
                 screen
                 transport
             }
+            .overlay(alignment: .bottomTrailing) { rail.padding(.trailing, Space.sm).padding(.bottom, 76) }
             .frame(maxWidth: .infinity).aspectRatio(0.7, contentMode: .fit).frame(maxHeight: 620)
             if let playbackError { Text(playbackError).font(.footnote).foregroundStyle(Palette.secondary) }
             if let error = soundtrack.error { Text(error).font(.footnote).foregroundStyle(Palette.secondary) }
@@ -182,7 +188,7 @@ struct ClipPlayerSurface: View {
 
     // Playback controls float on the video as one glass bar.
     private var transport: some View {
-        VStack(alignment: .trailing, spacing: Space.xs) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             if appleMusic != nil {
                 Button { soundtrack.stop(); skipSoundtrack = true } label: {
                     Label("曲をスキップ", systemImage: "forward.end.fill").font(.caption.bold())
@@ -300,7 +306,6 @@ struct ClipDetailView: View {
     @State private var error: String?
     @State private var share: ClipShareItem?
     @State private var temporaryFiles: [URL] = []
-    @State private var editingSubject = false
     @State private var confirmDelete = false
     @State private var preparation: Task<Void, Never>?
     @State private var audioImport: Task<Void, Never>?
@@ -311,6 +316,11 @@ struct ClipDetailView: View {
     private var likeAnchor: FocusSession? { sessions.min { $0.startedAt < $1.startedAt } }
     private var liked: Bool { isDay ? likeAnchor?.dayClipLiked == true : sessions.first?.clipLiked == true }
     private var creationState: String? { sessions.first?.clipState }
+    private var title: String {
+        guard let date = sessions.first?.startedAt else { return "動画" }
+        if Calendar.current.isDateInToday(date) { return isDay ? "今日の動画" : "今日" }
+        return date.formatted(.dateTime.month().day().weekday().locale(Locale(identifier: "ja_JP")))
+    }
     private var storedCaption: String {
         isDay ? likeAnchor?.dayCaption ?? ClipCaption.day(subjects: sessions.map(\.clipSubject)) : sessions.first?.displayCaption ?? ""
     }
@@ -322,17 +332,25 @@ struct ClipDetailView: View {
                     Text(clipDuration(seconds)).font(.display(44)).tracking(-1)
                         .lineLimit(1).minimumScaleFactor(0.6)
                     Spacer()
-                    if let date = sessions.first?.startedAt { Text(date, format: .dateTime.month().day()).font(.subheadline).foregroundStyle(Palette.secondary) }
+                    if !isDay, !clips.isEmpty { subjectMenu }
                 }
                 if let previewURL {
                     ClipPlayerSurface(url: previewURL, liked: liked, title: isDay ? "" : caption,
-                        appleMusic: appleMusic, pauseToken: pauseToken) { setLiked(true) }
+                                      appleMusic: appleMusic, pauseToken: pauseToken, onLike: { setLiked(true) }) { rail }
                 } else {
                     ZStack {
                         ClipThumbnail(url: clips.first?.thumbnailURL)
-                        if working || creationState == "creating" { ProgressView().tint(Palette.interactive) }
-                        else { Text(!clips.isEmpty ? "動画を開けませんでした" : creationState == "failed" ? "動画を保存できませんでした" : "動画なし").font(.subheadline.bold()).padding(.horizontal, Space.md).frame(minHeight: 44).glass() }
+                        if working || creationState == "creating" {
+                            VStack(spacing: Space.sm) {
+                                ProgressView().tint(.white)
+                                Text("動画をつくっています").font(.subheadline.bold()).foregroundStyle(.white)
+                            }.padding(Space.lg).glass(in: RoundedRectangle(cornerRadius: Radius.lg)).environment(\.colorScheme, .dark)
+                        } else {
+                            Text(!clips.isEmpty ? "動画を開けませんでした" : creationState == "failed" ? "動画を保存できませんでした" : "動画なし")
+                                .font(.subheadline.bold()).padding(.horizontal, Space.md).frame(minHeight: 44).glass()
+                        }
                     }.frame(height: 320).clipShape(.rect(cornerRadius: Radius.xl))
+                        .overlay(alignment: .bottomTrailing) { if !clips.isEmpty { rail.padding(Space.sm) } }
                 }
                 if !clips.isEmpty {
                     if isDay {
@@ -350,44 +368,14 @@ struct ClipDetailView: View {
                             }
                         }.scrollIndicators(.hidden).scrollClipDisabled()
                     }
-                    HStack(spacing: Space.sm) {
-                        if !isDay {
-                            let subject = sessions.first?.clipSubject ?? .unknown
-                            Button { editingSubject = true } label: {
-                                Label(subject == .unknown ? "教科を選ぶ" : subject.label, systemImage: "tag")
-                                    .font(.subheadline.bold()).padding(.horizontal, Space.md).frame(minHeight: 44)
-                                    .background(Palette.surface, in: Capsule())
-                            }.buttonStyle(TactileSelection()).accessibilityHint("教科を変更")
-                                .accessibilityIdentifier("editClipSubject")
-                        }
-                        Spacer()
-                        Button {
-                            if setLiked(!liked) { heartFeedback += 1 }
-                        } label: {
-                            Image(systemName: liked ? "heart.fill" : "heart")
-                                .font(.title3.bold()).foregroundStyle(liked ? Palette.onYellow : Palette.ink)
-                                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
-                                .frame(width: 48, height: 48).background(liked ? Palette.yellow : Palette.surface, in: Circle())
-                                .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: liked)
-                        }.buttonStyle(.plain).sensoryFeedback(.impact(weight: .light), trigger: heartFeedback)
-                            .accessibilityLabel(liked ? "いいねを取り消す" : "いいね").accessibilityIdentifier("clipLike")
-                            .accessibilityValue(liked ? "オン" : "オフ")
-                    }
-                    VStack(alignment: .trailing, spacing: 6) {
-                        TextField("メモ", text: $caption, axis: .vertical).font(.body.weight(.medium))
-                            .padding(Space.md).background(Palette.surface, in: .rect(cornerRadius: Radius.md))
-                            .accessibilityIdentifier("clipCaption")
-                        if caption.count >= 140 {
-                            Text("\(caption.count) / 160").font(.caption2).monospacedDigit().foregroundStyle(Palette.secondary)
-                        }
-                    }
-                    soundtrackCard
+                    captionField
+                    if music != nil || appleMusic != nil { soundtrackRow }
                     if appleMusic == nil {
                         Button { prepareShare() } label: {
                             Label(working ? "準備中…" : "共有", systemImage: "square.and.arrow.up")
                         }.buttonStyle(PrimaryButton()).disabled(working || previewURL == nil).accessibilityIdentifier("shareClip")
                     } else {
-                        Text("Apple Musicの曲を付けた動画は共有できません。曲を外すと共有できます。")
+                        Label("Apple Musicの曲つきは共有できません。曲を外すと共有できます。", systemImage: "square.and.arrow.up.trianglebadge.exclamationmark")
                             .font(.footnote).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -395,19 +383,11 @@ struct ClipDetailView: View {
                     Text(error).font(.footnote).foregroundStyle(Palette.secondary)
                     if !clips.isEmpty { Button("もう一度") { preparePreview() }.font(.subheadline.bold()).tapTarget() }
                 }
-                if !isDay, let session = sessions.first {
-                    DisclosureGroup("記録の詳細") {
-                        VStack(alignment: .leading, spacing: Space.md) {
-                            RatingPicker(rating: Binding(get: { session.selfRating }, set: { session.selfRating = $0; persist() }))
-                            FocusReportView(session: session, rating: session.selfRating)
-                            NavigationLink("判定を直す") { SessionDetailView(session: session, showsClip: false) }.tapTarget()
-                        }.padding(.top, Space.md)
-                    }.font(.subheadline)
-                }
+                if !isDay, let session = sessions.first { recordStrip(session) }
             }.padding(.horizontal, Space.lg).padding(.bottom, Space.xl).readableContent()
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(Palette.background).navigationTitle(isDay ? "今日の動画" : "動画")
+        .background(Palette.background).navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if !isDay, sessions.first?.clipState != nil {
@@ -467,27 +447,6 @@ struct ClipDetailView: View {
             } onChooseFile: { chooseFileAfterPicker = true; choosingAppleMusic = false }
         }
         .sheet(item: $share) { item in ClipShareSheet(url: item.url, caption: caption) }
-        .sheet(isPresented: $editingSubject) {
-            NavigationStack {
-                List(Subject.allCases, id: \.self) { subject in
-                    Button {
-                        sessions.first?.plannedSubject = subject.rawValue
-                        sessions.first?.clipCaption = nil
-                        caption = sessions.first?.suggestedCaption ?? ""
-                        persist(); editingSubject = false
-                    } label: {
-                        HStack {
-                            Text(subject == .unknown ? "未指定" : subject.label).foregroundStyle(Palette.ink)
-                            Spacer()
-                            if sessions.first?.plannedSubject == subject.rawValue {
-                                Image(systemName: "checkmark").font(.body.weight(.semibold)).accessibilityHidden(true)
-                            }
-                        }
-                    }.accessibilityAddTraits(sessions.first?.plannedSubject == subject.rawValue ? .isSelected : [])
-                }.navigationTitle("教科").navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
-            }.presentationDetents([.medium, .large])
-        }
         .confirmationDialog("動画を削除？", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("動画を削除", role: .destructive) { deleteClip() }
         } message: { Text("時間と教科の記録は残ります。") }
@@ -500,34 +459,123 @@ struct ClipDetailView: View {
         }
     }
 
-    private var soundtrackCard: some View {
-        VStack(alignment: .leading, spacing: Space.sm) {
-            HStack(spacing: Space.xs) {
-                Label("BGM", systemImage: "music.note").font(.headline)
-                Spacer()
-                if music != nil || appleMusic != nil {
-                    Button("外す") { changeSoundtrack(file: nil, selection: nil) }.font(.subheadline).tapTarget()
-                        .accessibilityIdentifier("removeClipMusic")
+    // Like, music and subject sit on the video, where a thumb already is.
+    private var rail: some View {
+        GlassEffectContainer {
+            VStack(spacing: 10) {
+                Button {
+                    if setLiked(!liked) { heartFeedback += 1 }
+                } label: {
+                    railIcon(liked ? "heart.fill" : "heart", active: liked)
+                }.buttonStyle(.plain).sensoryFeedback(.impact(weight: .light), trigger: heartFeedback)
+                    .accessibilityLabel(liked ? "いいねを取り消す" : "いいね").accessibilityIdentifier("clipLike")
+                    .accessibilityValue(liked ? "オン" : "オフ")
+                Button { pauseToken = UUID(); choosingAppleMusic = true } label: {
+                    railIcon("music.note", active: music != nil || appleMusic != nil)
+                }.buttonStyle(.plain)
+                    .accessibilityLabel(music == nil && appleMusic == nil ? "曲を選ぶ" : "曲を変更").accessibilityIdentifier("chooseClipMusic")
+            }
+        }.environment(\.colorScheme, .dark)
+    }
+    private var subjectMenu: some View {
+        let current = sessions.first?.clipSubject ?? .unknown
+        return Menu {
+            ForEach(Subject.allCases, id: \.self) { subject in
+                Button {
+                    sessions.first?.plannedSubject = subject.rawValue
+                    sessions.first?.clipCaption = nil
+                    caption = sessions.first?.suggestedCaption ?? ""
+                    persist()
+                } label: {
+                    if sessions.first?.plannedSubject == subject.rawValue { Label(subject == .unknown ? "未指定" : subject.label, systemImage: "checkmark") }
+                    else { Text(subject == .unknown ? "未指定" : subject.label) }
                 }
-                Button(music == nil && appleMusic == nil ? "曲を選ぶ" : "変更") {
-                    pauseToken = UUID(); choosingAppleMusic = true
-                }.font(.subheadline.bold()).tapTarget().accessibilityIdentifier("chooseClipMusic")
             }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: current.symbol).font(.footnote.bold())
+                Text(current == .unknown ? "教科" : current.label).font(.subheadline.bold())
+                Image(systemName: "chevron.down").font(.caption2.bold()).foregroundStyle(Palette.onTint.opacity(0.6))
+            }
+            .foregroundStyle(Palette.onTint).padding(.horizontal, 14).frame(minHeight: 44)
+            .background(Palette.subject(current), in: Capsule())
+        }
+        .accessibilityLabel("教科、" + (current == .unknown ? "未指定" : current.label)).accessibilityHint("教科を変更")
+        .accessibilityIdentifier("editClipSubject")
+    }
+
+    private func railIcon(_ symbol: String, active: Bool) -> some View {
+        Image(systemName: symbol).font(.body.bold())
+            .foregroundStyle(active ? Palette.onYellow : .white)
+            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+            .frame(width: 48, height: 48).contentShape(.circle)
+            .glass(tint: active ? Palette.yellow : nil, interactive: true, in: Circle())
+            .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: active)
+    }
+
+    // On a single video the memo is the yellow sticker, so the field wears the same colour.
+    private var captionField: some View {
+        VStack(alignment: .trailing, spacing: 6) {
+            HStack(alignment: .top, spacing: Space.sm) {
+                Image(systemName: isDay ? "text.bubble" : "character.textbox").font(.body.weight(.semibold))
+                    .foregroundStyle(isDay ? Palette.secondary : Palette.onYellow)
+                    .frame(width: 32, height: 32).background(isDay ? Palette.background : Palette.yellow, in: .rect(cornerRadius: 10))
+                    .accessibilityHidden(true)
+                TextField(isDay ? "メモ" : "ステッカーの文字", text: $caption, axis: .vertical).font(.body.weight(.medium))
+                    .padding(.vertical, 5)
+                    .accessibilityIdentifier("clipCaption")
+            }.padding(Space.sm).background(Palette.surface, in: .rect(cornerRadius: Radius.md))
+            if caption.count >= 140 {
+                Text("\(caption.count) / 160").font(.caption2).monospacedDigit().foregroundStyle(Palette.secondary)
+            }
+        }
+    }
+
+    private var soundtrackRow: some View {
+        HStack(spacing: Space.sm) {
             if let appleMusic {
-                HStack(spacing: Space.sm) {
-                    MusicArtwork(track: appleMusic.track, size: 48)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(appleMusic.track.title).font(.subheadline.bold())
-                        Text(appleMusic.track.artist).font(.caption).foregroundStyle(Palette.secondary)
-                        Text(appleMusic.rangeLabel).font(.caption.monospacedDigit()).foregroundStyle(Palette.secondary)
-                            .accessibilityIdentifier("savedMusicRange")
-                    }
+                MusicArtwork(track: appleMusic.track, size: 48)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(appleMusic.track.title).font(.subheadline.bold()).lineLimit(1)
+                    Text(appleMusic.track.artist).font(.caption).foregroundStyle(Palette.secondary).lineLimit(1)
+                    Text(appleMusic.rangeLabel).font(.caption.monospacedDigit()).foregroundStyle(Palette.secondary)
+                        .accessibilityIdentifier("savedMusicRange")
                 }.accessibilityElement(children: .contain)
-            } else if music != nil {
-                Label("音声ファイルを設定中", systemImage: "waveform").font(.subheadline).foregroundStyle(Palette.secondary)
+            } else {
+                Image(systemName: "waveform").font(.body.bold()).foregroundStyle(Palette.interactive)
+                    .frame(width: 48, height: 48).background(Palette.background, in: .rect(cornerRadius: Radius.sm))
+                    .accessibilityHidden(true)
+                Text("音声ファイル").font(.subheadline.bold())
             }
-        }.padding(.horizontal, Space.md).padding(.vertical, Space.xs)
-            .background(Palette.surface, in: .rect(cornerRadius: Radius.md))
+            Spacer(minLength: Space.xs)
+            Button("外す") { changeSoundtrack(file: nil, selection: nil) }.font(.subheadline.weight(.semibold)).tapTarget()
+                .accessibilityIdentifier("removeClipMusic")
+        }.padding(Space.sm).background(Palette.surface, in: .rect(cornerRadius: Radius.md))
+    }
+
+    // The written record behind this video: score, flow, and a way in to fix it.
+    private func recordStrip(_ session: FocusSession) -> some View {
+        let summary = session.focusSummary
+        let score = summary.score(rating: session.selfRating)
+        return NavigationLink { SessionDetailView(session: session, showsClip: false) } label: {
+            HStack(spacing: Space.md) {
+                VStack(spacing: 0) {
+                    Text(score.map(String.init) ?? "--").font(.display(34)).monospacedDigit()
+                        .foregroundStyle(score == nil ? Palette.secondary : Palette.ink)
+                    Text("スコア").font(.caption2.weight(.semibold)).foregroundStyle(Palette.secondary)
+                }.frame(minWidth: 56)
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    FocusTimeline(session: session).frame(height: 14)
+                    Text([summary.focusPercent.map { "集中 \($0)%（推定）" }, RatingScale.label(session.selfRating).map { "実感 " + $0 }]
+                        .compactMap { $0 }.joined(separator: " · ").ifEmpty("記録を見る"))
+                        .font(.caption.weight(.semibold)).foregroundStyle(Palette.secondary)
+                }
+                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Palette.secondary)
+            }.padding(Space.md).background(Palette.surface, in: .rect(cornerRadius: Radius.md))
+                .foregroundStyle(Palette.ink)
+        }.buttonStyle(TactileSelection())
+            .accessibilityElement(children: .ignore).accessibilityLabel("記録の詳細")
+            .accessibilityValue(score.map { "スコア \($0)" } ?? "スコアなし")
     }
 
     private func persist() { do { try context.save() } catch { self.error = "保存できませんでした。" } }
@@ -609,4 +657,8 @@ struct ClipDetailView: View {
             self.error = "削除できませんでした。"
         }
     }
+}
+
+private extension String {
+    func ifEmpty(_ fallback: String) -> String { isEmpty ? fallback : self }
 }
