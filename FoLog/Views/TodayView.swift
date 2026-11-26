@@ -26,6 +26,8 @@ struct TodayView: View {
     let pendingSessionID: UUID?
     let revealProgress: Bool
     let shutter: Namespace.ID
+    // Where the shutter sits on screen, for what folds into it.
+    @Binding var shutterFrame: CGRect
     let onProgressRevealed: (UUID) -> Void
 
     private var verb: String { cameraEnabled ? "撮る" : "始める" }
@@ -98,6 +100,7 @@ struct TodayView: View {
                     }
                 }.buttonStyle(ShutterButton())
                     .matchedTransitionSource(id: "shutter", in: shutter)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { shutterFrame = $0 }
                     .disabled(starting)
                     .accessibilityLabel("\(verb) · \(minutes)分").accessibilityIdentifier("startFocus")
             }

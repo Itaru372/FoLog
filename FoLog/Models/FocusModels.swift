@@ -58,6 +58,7 @@ struct TokenChoiceConstraint {
     var plannedSubject: String
     var state: String
     var selfRating: Int?
+    // Kept for existing stores. Sharing is now resolved for the signed-in account.
     var shared: Bool
     var videoFile: String?
     var thumbnailFile: String?
@@ -136,10 +137,15 @@ struct TokenChoiceConstraint {
     }
 }
 @Model final class ShareJob {
+    // Legacy jobs used the focus session ID here. New jobs use the account's card ID.
     @Attribute(.unique) var sessionID: UUID
     var payload: Data
     var createdAt: Date
     init(sessionID: UUID, payload: Data) { self.sessionID = sessionID; self.payload = payload; createdAt = .now }
+}
+
+enum SessionShareStatus: Equatable {
+    case checking, unavailable, unshared, pending, shared
 }
 
 // The sampled image describes only the following minute, never an unobserved gap.

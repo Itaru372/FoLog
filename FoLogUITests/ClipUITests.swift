@@ -102,34 +102,61 @@ final class SetupFlowUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = name; shot.lifetime = .keepAlways; add(shot)
     }
-    func testOptionalSetupAndLocalProfileWithoutDownload() {
+    func testSetupKeepsNameAndGoalWithoutDownload() {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-test"]
+        app.launchArguments = ["--ui-test", "--reset-controls"]
         app.launch()
         XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 10))
         app.buttons["finishOnboarding"].tap()
-        XCTAssertTrue(app.buttons["onboardingSkip"].waitForExistence(timeout: 5))
+        // The name is typed in place. A name kept from an earlier run is cleared from its end first.
+        let name = app.textFields["onboardingName"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        if let old = name.value as? String, old != "ニックネーム" { name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count)) }
+        // With nothing entered, the step can be left for later.
+        name.typeText("\n")
+        XCTAssertTrue(app.buttons["onboardingSkip"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["onboardingSkip"].isHittable)
-        XCTAssertFalse(app.scrollViews.allElementsBoundByIndex.contains { $0.isHittable })
+        name.tap()
+        name.typeText("あお\n")
+        let next = app.buttons["onboardingNext"]
+        XCTAssertTrue(next.waitForExistence(timeout: 3))
+        XCTAssertTrue(next.isHittable)
+        capture("setup-name", app)
+        next.tap()
+        // The AI is fetched only when asked for.
+        XCTAssertTrue(app.buttons["onboardingDownload"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["onboardingSkip"].isHittable)
+        XCTAssertFalse(app.buttons["onboardingNext"].exists)
         capture("setup-optional-ai", app)
         app.buttons["onboardingSkip"].tap()
-        app.buttons["onboardingProfile"].tap()
-        let name = app.textFields["名前"]
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
-        name.tap()
-        if let old = name.value as? String, old != "名前" { name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count)) }
-        name.typeText("あお")
-        let save = app.buttons["保存"]
-        if !save.isHittable { app.swipeUp() }
-        save.tap()
-        XCTAssertTrue(app.buttons["onboardingNext"].waitForExistence(timeout: 5))
-        capture("setup-optional-profile", app)
-        app.buttons["onboardingNext"].tap()
+        let goal = app.descendants(matching: .any)["onboardingGoal"]
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        XCTAssertEqual(goal.value as? String, "1時間")
+        goal.swipeLeft()
+        let chosen = goal.value as? String
+        XCTAssertNotEqual(chosen, "1時間")
+        capture("setup-goal", app)
+        next.tap()
+        XCTAssertTrue(app.buttons["onboardingStart"].waitForExistence(timeout: 5))
+        capture("setup-ready", app)
+        // Going back keeps what was entered.
+        app.buttons["onboardingBack"].tap()
+        XCTAssertEqual(goal.value as? String, chosen)
+        next.tap()
+        app.buttons["onboardingStart"].tap()
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["startFocus"].isHittable)
+        // The goal chosen on the way in is the one on the home screen.
+        let spoken = (chosen ?? "").replacingOccurrences(of: "分", with: "").components(separatedBy: "時間")
+        let minutes = spoken.count == 2 ? (Int(spoken[0]) ?? 0) * 60 + (Int(spoken[1]) ?? 0) : Int(spoken[0]) ?? 0
+        XCTAssertGreaterThan(minutes, 60)
+        XCTAssertEqual(app.descendants(matching: .any)["todayFocusProgress"].value as? String, "0分、目標 \(minutes)分")
         app.buttons["設定"].tap()
         app.buttons["プロフィールを編集"].tap()
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
-        XCTAssertEqual(name.value as? String, "あお")
+        let saved = app.textFields["名前"]
+        XCTAssertTrue(saved.waitForExistence(timeout: 5))
+        XCTAssertEqual(saved.value as? String, "あお")
     }
     func testRecordingSettingsPersistAndHomeStartsDirectly() {
         let app = XCUIApplication()
@@ -192,10 +219,19 @@ final class SetupFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["finishOnboarding"].isHittable)
         app.buttons["finishOnboarding"].tap()
-        XCTAssertTrue(app.buttons["onboardingSkip"].isHittable)
-        app.buttons["onboardingSkip"].tap()
-        XCTAssertTrue(app.buttons["onboardingNext"].isHittable)
-        app.buttons["onboardingNext"].tap()
+        XCTAssertTrue(app.textFields["onboardingName"].waitForExistence(timeout: 5))
+        // A step is put off when nothing is entered, and moved on from when a name was kept from an earlier run.
+        let skip = app.buttons["onboardingSkip"], next = app.buttons["onboardingNext"]
+        for _ in 0..<2 {
+            let forward = skip.exists ? skip : next
+            XCTAssertTrue(forward.isHittable)
+            forward.tap()
+        }
+        for step in ["onboardingNext", "onboardingStart"] {
+            XCTAssertTrue(app.buttons[step].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons[step].isHittable)
+            app.buttons[step].tap()
+        }
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 5))
         app.buttons["startFocus"].tap()
         XCTAssertTrue(app.staticTexts["focusTimer"].waitForExistence(timeout: 10))

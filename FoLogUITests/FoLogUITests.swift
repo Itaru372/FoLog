@@ -86,7 +86,7 @@ final class FoLogUITests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 10))
         rotate(.landscapeLeft, app: app)
         XCTAssertTrue(start.isHittable)
-        XCTAssertTrue(app.staticTexts["手元を撮る"].exists)
+        XCTAssertTrue(app.staticTexts["introHeadline"].exists)
         XCTAssertFalse(app.scrollViews.allElementsBoundByIndex.contains { $0.isHittable })
         capture(largeText ? "adaptive-welcome-landscape-largest-text" : "adaptive-welcome-landscape", app)
         start.tap(); skipOptionalSetup(in: app)
@@ -110,16 +110,22 @@ final class FoLogUITests: XCTestCase {
         let start = app.buttons["finishOnboarding"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
         XCTAssertTrue(start.isHittable)
-        XCTAssertTrue(app.staticTexts["手元を撮る"].exists)
         XCTAssertFalse(app.scrollViews.allElementsBoundByIndex.contains { $0.isHittable })
 
+        // Held, the introduction stops moving on by itself; the sample still steps through all three.
         let motion = app.buttons["welcomeMotion"]
         motion.tap()
         XCTAssertEqual(motion.label, "アニメーションを再生")
-        app.buttons["welcomeFeature1"].tap()
-        XCTAssertTrue(app.staticTexts["あとで見返す"].waitForExistence(timeout: 3))
-        app.buttons["welcomeFeature2"].tap()
-        XCTAssertTrue(app.staticTexts["友だちといっしょに"].waitForExistence(timeout: 3))
+        let headlines = ["置いて、撮るだけ。", "25分が、10秒の動画に。", "友だちの「いま」が見える。"]
+        let sample = app.buttons["introHero"], headline = app.staticTexts["introHeadline"]
+        var index = Int((sample.value as? String)?.prefix(1) ?? "") ?? 0
+        XCTAssertTrue((1...3).contains(index))
+        for _ in 0..<3 {
+            XCTAssertEqual(headline.label, headlines[index - 1])
+            sample.tap()
+            index = index % 3 + 1
+            XCTAssertEqual(sample.value as? String, "\(index) / 3")
+        }
         XCTAssertTrue(start.isHittable)
         XCTAssertFalse(app.scrollViews.allElementsBoundByIndex.contains { $0.isHittable })
 
@@ -762,11 +768,15 @@ final class FoLogUITests: XCTestCase {
         details.tap()
     }
 
+    // On the first run the name and the AI are left as they are, and the goal keeps its value.
+    // Replayed from settings, the tour has no setup after it.
     private func skipOptionalSetup(in app: XCUIApplication) {
-        if app.buttons["onboardingSkip"].waitForExistence(timeout: 1) {
-            app.buttons["onboardingSkip"].tap()
-            app.buttons["onboardingNext"].tap()
-        }
+        guard app.textFields["onboardingName"].waitForExistence(timeout: 2) else { return }
+        // A step is put off when nothing is entered, and moved on from when a name was kept from an earlier run.
+        let skip = app.buttons["onboardingSkip"], next = app.buttons["onboardingNext"]
+        for _ in 0..<2 { (skip.exists ? skip : next).tap() }
+        next.tap()
+        app.buttons["onboardingStart"].tap()
     }
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
         if !element.exists, app.buttons["sessionSetupNext"].exists {

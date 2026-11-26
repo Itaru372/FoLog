@@ -86,7 +86,7 @@ struct SettingsView: View {
         }.tint(Palette.interactive)
         .onAppear { profile = .load(userID: social.userID) }
         .sheet(isPresented: $editingProfile, onDismiss: { profile = .load(userID: social.userID) }) { ProfileEditorView().fologSheet() }
-        .fullScreenCover(isPresented: $showingWelcome) { WelcomeView { showingWelcome = false } }
+        .fullScreenCover(isPresented: $showingWelcome) { OnboardingView { showingWelcome = false } }
         .confirmationDialog("ログアウトする？", isPresented: $signingOut, titleVisibility: .visible) {
             Button("ログアウト") { Task { await social.signOut(context: context) } }
         } message: { Text("このiPhoneのログは残ります。") }

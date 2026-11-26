@@ -310,31 +310,18 @@ struct RecordsView: View {
     }
 }
 
-enum SessionShareStatus: Equatable {
-    case unshared, pending, shared
-    init(shared: Bool, hasPendingJob: Bool) {
-        if !shared { self = .unshared }
-        else if hasPendingJob { self = .pending }
-        else { self = .shared }
-    }
-}
-
 struct SessionDetailView: View {
     @Environment(\.modelContext) private var context
     @Environment(SocialService.self) private var social
     @Bindable var session: FocusSession
     var showsClip: Bool
-    @Query private var pendingJobs: [ShareJob]
     @State private var selected: DeskObservation?
     @State private var errorMessage: String?
-    @State private var unsharing = false
     @Namespace private var zoom
 
     init(session: FocusSession, showsClip: Bool = true) {
         self.session = session
         self.showsClip = showsClip
-        let sessionID = session.id
-        _pendingJobs = Query(filter: #Predicate<ShareJob> { $0.sessionID == sessionID })
     }
 
     var body: some View {
@@ -364,27 +351,9 @@ struct SessionDetailView: View {
                     }
                     RatingPicker(rating: $session.selfRating, track: Palette.background).padding(.top, Space.xs)
                 }
-                if social.userID != nil {
-                    Card {
-                        Text("友だちに見せる").font(.headline)
-                        Text("見えるのは時間と教科だけ。動画やスコアは送りません。").font(.caption).foregroundStyle(Palette.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        switch SessionShareStatus(shared: session.shared, hasPendingJob: !pendingJobs.isEmpty) {
-                        case .unshared:
-                            Button("このログを共有") {
-                                social.errorMessage = nil
-                                social.enqueue(session, context: context)
-                            }.buttonStyle(SolidButton())
-                        case .pending, .shared:
-                            let pending = !pendingJobs.isEmpty
-                            Label(pending ? "送信待ち" : "共有中", systemImage: pending ? "clock.fill" : "checkmark.circle.fill")
-                                .font(.subheadline.bold()).foregroundStyle(pending ? Palette.secondary : Palette.interactive)
-                            Button(unsharing ? "取り消し中…" : "共有をやめる") {
-                                unsharing = true; social.errorMessage = nil
-                                Task { await social.unshare(session, context: context); unsharing = false }
-                            }.tapTarget().disabled(unsharing)
-                        }
-                    }
+                if let account = social.userID, social.available {
+                    let identity = ShareIdentity(sessionID: session.id, account: account)
+                    SessionSharingCard(session: session, identity: identity).id(identity)
                 }
                 Text("AIの判定").font(.title3.bold()).accessibilityAddTraits(.isHeader)
                 if session.observations.isEmpty { Text("判定はありません").font(.subheadline).foregroundStyle(Palette.secondary) }
@@ -411,6 +380,53 @@ struct SessionDetailView: View {
         .alert("お知らせ", isPresented: Binding(get: { social.errorMessage != nil && errorMessage == nil }, set: { if !$0 { social.errorMessage = nil } })) {
             Button("OK") { social.errorMessage = nil }
         } message: { Text(social.errorMessage ?? "") }
+    }
+}
+
+private struct SessionSharingCard: View {
+    @Environment(\.modelContext) private var context
+    @Environment(SocialService.self) private var social
+    let session: FocusSession
+    let identity: ShareIdentity
+    @Query private var pendingJobs: [ShareJob]
+    @State private var unsharing = false
+    @State private var refreshID = UUID()
+
+    init(session: FocusSession, identity: ShareIdentity) {
+        self.session = session
+        self.identity = identity
+        let sessionID = identity.sessionID, cardID = identity.cardID
+        _pendingJobs = Query(filter: #Predicate<ShareJob> { $0.sessionID == sessionID || $0.sessionID == cardID })
+    }
+
+    var body: some View {
+        let status = social.shareStatus(identity, jobs: pendingJobs)
+        Card {
+            Text("友だちに見せる").font(.headline)
+            Text("見えるのは時間と教科だけ。動画やスコアは送りません。").font(.caption).foregroundStyle(Palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            switch status {
+            case .checking:
+                ProgressView("共有状況を確認中").font(.subheadline)
+            case .unavailable, .unshared:
+                if status == .unavailable {
+                    Text("共有状況を確認できませんでした。").font(.caption).foregroundStyle(Palette.secondary)
+                    Button("もう一度確認") { refreshID = UUID() }.tapTarget()
+                }
+                Button("このログを共有") {
+                    social.errorMessage = nil
+                    social.enqueue(session, identity: identity, context: context)
+                }.buttonStyle(SolidButton()).disabled(unsharing)
+            case .pending, .shared:
+                let pending = status == .pending
+                Label(pending ? "送信待ち" : "共有中", systemImage: pending ? "clock.fill" : "checkmark.circle.fill")
+                    .font(.subheadline.bold()).foregroundStyle(pending ? Palette.secondary : Palette.interactive)
+                Button(unsharing ? "取り消し中…" : "共有をやめる") {
+                    unsharing = true; social.errorMessage = nil
+                    Task { await social.unshare(identity, context: context); unsharing = false }
+                }.tapTarget().disabled(unsharing)
+            }
+        }.task(id: refreshID) { await social.checkShareStatus(identity) }
     }
 }
 
