@@ -20,7 +20,16 @@ import Observation
         #endif
     }
     var readyForFocus: Bool { installed || Self.allowsTestSession }
-    init(choice: AIModelChoice = .current) { self.choice = choice; installed = choice.installed }
+    init(choice: AIModelChoice = .current) {
+        self.choice = choice; installed = choice.installed
+        #if DEBUG
+        // Design review shows these states without fetching the weights.
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains("--ui-test") else { return }
+        if arguments.contains("--design-ai-downloading") { downloading = true; progress = 0.38 }
+        if arguments.contains("--design-ai-installed") { installed = true }
+        #endif
+    }
     func install() {
         let hasObsoleteCache = AIModelChoice.obsoleteDirectories().contains { FileManager.default.fileExists(atPath: $0.path) }
         guard !downloading, !installed || hasObsoleteCache else { return }
