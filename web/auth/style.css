@@ -60,7 +60,7 @@ main {
 .right { translate: -12px 0; }
 .check { rotate: -8deg; }
 .mail { rotate: -5deg; }
-:is([data-view=signin], [data-view=enroll], [data-view=complete]) .me,
+:is([data-view=signin], [data-view=verifying], [data-view=enroll], [data-view=complete]) .me,
 :is([data-view=signin], [data-view=complete]) .friend,
 [data-view=enroll] .key,
 [data-view=complete] .check,
