@@ -135,11 +135,13 @@ input:autofill, input:-webkit-autofill { -webkit-text-fill-color: #fff; box-shad
 
 .notice { display: flex; gap: 10px; padding: 12px 16px; border-radius: 18px; background: rgb(5 13 69 / .6); color: var(--ink); text-align: left; }
 .notice::before { content: ''; flex: none; width: 8px; height: 8px; margin-top: .55em; border-radius: 50%; background: #ffb45c; }
-.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+main:not([data-view=verifying]) #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[data-view=verifying] #status { color: var(--ink); font-size: 1.25rem; font-weight: 700; }
 
 @media (max-height: 620px) {
   .hero { display: none; }
   .view { margin-top: 20px; }
+  [data-view=verifying] #status { margin-top: 20px; }
 }
 @media (min-width: 600px) and (min-height: 720px) {
   main { min-height: 0; padding-top: max(56px, 12dvh); }
