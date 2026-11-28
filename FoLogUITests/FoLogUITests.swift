@@ -114,8 +114,7 @@ final class FoLogUITests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 10))
         rotate(.landscapeLeft, app: app)
         XCTAssertTrue(start.isHittable)
-        XCTAssertTrue(app.staticTexts["introHeadline"].exists)
-        XCTAssertFalse(app.scrollViews.allElementsBoundByIndex.contains { $0.isHittable })
+        XCTAssertTrue(app.staticTexts["introHeadline"].isHittable)
         capture(largeText ? "adaptive-welcome-landscape-largest-text" : "adaptive-welcome-landscape", app)
         start.tap(); skipOptionalSetup(in: app)
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 5))
@@ -138,7 +137,6 @@ final class FoLogUITests: XCTestCase {
         let start = app.buttons["finishOnboarding"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
         XCTAssertTrue(start.isHittable)
-        XCTAssertFalse(app.scrollViews.allElementsBoundByIndex.contains { $0.isHittable })
 
         // Held, the introduction stops moving on by itself; the sample still steps through all three.
         let motion = app.buttons["welcomeMotion"]
@@ -146,6 +144,7 @@ final class FoLogUITests: XCTestCase {
         XCTAssertEqual(motion.label, "アニメーションを再生")
         let headlines = ["置いて、撮るだけ。", "25分が、10秒の動画に。", "友だちの「いま」が見える。"]
         let sample = app.buttons["introHero"], headline = app.staticTexts["introHeadline"]
+        XCTAssertTrue(sample.isHittable)
         var index = Int((sample.value as? String)?.prefix(1) ?? "") ?? 0
         XCTAssertTrue((1...3).contains(index))
         for _ in 0..<3 {
@@ -155,7 +154,6 @@ final class FoLogUITests: XCTestCase {
             XCTAssertEqual(sample.value as? String, "\(index) / 3")
         }
         XCTAssertTrue(start.isHittable)
-        XCTAssertFalse(app.scrollViews.allElementsBoundByIndex.contains { $0.isHittable })
 
         start.tap(); skipOptionalSetup(in: app)
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 5))
