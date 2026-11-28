@@ -95,7 +95,9 @@ final class FoLogUITests: XCTestCase {
         for _ in headlines {
             next.tap()
             index = (index + 1) % headlines.count
-            XCTAssertEqual(headline.label, headlines[index])
+            let updated = NSPredicate(format: "label == %@", headlines[index])
+            expectation(for: updated, evaluatedWith: headline)
+            waitForExpectations(timeout: 3)
             XCTAssertEqual(next.value as? String, "\(index + 1) / \(headlines.count)")
         }
         XCTAssertTrue(app.buttons["finishOnboarding"].isHittable)
@@ -153,6 +155,12 @@ final class FoLogUITests: XCTestCase {
             index = index % 3 + 1
             XCTAssertEqual(sample.value as? String, "\(index) / 3")
         }
+        // Pulled sideways, the film moves one beat at a time and stops at its ends.
+        for _ in 0..<3 { sample.swipeLeft() }
+        XCTAssertEqual(sample.value as? String, "3 / 3")
+        sample.swipeRight()
+        XCTAssertEqual(sample.value as? String, "2 / 3")
+        XCTAssertEqual(headline.label, headlines[1])
         XCTAssertTrue(start.isHittable)
 
         start.tap(); skipOptionalSetup(in: app)
