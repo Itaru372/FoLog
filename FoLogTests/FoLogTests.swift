@@ -12,6 +12,34 @@ final class FoLogTests: XCTestCase {
         XCTAssertEqual(GoalPeriod.weekly.minuteChoices(hour: 5, preserving: 15), [0, 15, 30])
     }
 
+    func testOnboardingGoalStopsKeepAnExistingGoalAndStayInsideSettingsBounds() {
+        let stops = OnboardingGoal.stops(including: 60)
+        XCTAssertEqual(stops.first, 30)
+        XCTAssertEqual(stops.last, GoalPeriod.daily.bounds.upperBound)
+        XCTAssertEqual(stops.count, 20)
+        // A goal set earlier in settings stays selectable instead of snapping to a half hour.
+        XCTAssertEqual(Array(OnboardingGoal.stops(including: 50).prefix(3)), [30, 50, 60])
+        XCTAssertTrue(OnboardingGoal.stops(including: 10).allSatisfy { GoalPeriod.daily.bounds.contains($0) })
+        XCTAssertEqual(OnboardingGoal.spoken(30), "30分")
+        XCTAssertEqual(OnboardingGoal.spoken(120), "2時間")
+        XCTAssertEqual(OnboardingGoal.spoken(390), "6時間30分")
+    }
+    func testIntroductionPlayheadHoldsAndShowsABeatFinishedWhenNothingMoves() {
+        var playhead = Playhead()
+        let start = Date.now
+        XCTAssertEqual(playhead.time(at: start.addingTimeInterval(3)), 0)
+        playhead.run()
+        XCTAssertGreaterThan(playhead.time(at: Date.now.addingTimeInterval(2)), 1.9)
+        playhead.hold()
+        let held = playhead.time()
+        XCTAssertEqual(playhead.time(at: Date.now.addingTimeInterval(60)), held)
+        playhead.restart(running: false)
+        XCTAssertEqual(playhead.time(at: Date.now.addingTimeInterval(60)), IntroBeat.length)
+        playhead.restart(running: true)
+        XCTAssertLessThan(playhead.time(), 0.5)
+        XCTAssertEqual(IntroBeat.friends.next, .shoot)
+        XCTAssertEqual(IntroBeat.shoot.previous, .friends)
+    }
     func testGroupEmojiChoicesFollowRecentSubjectsWithoutRepeats() {
         let values = GroupEmojiChoices.values(subjects: [.english, .math, .english, .unknown, .science])
         XCTAssertEqual(Array(values.prefix(3)), ["🔤", "📐", "🔬"])
@@ -517,10 +545,16 @@ final class FoLogTests: XCTestCase {
         let context = container.mainContext
         let userID = UUID()
         var online = false
+        var uploadedIDs: [UUID] = []
         let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
         let social = SocialService(config: config) { request in
             guard online, let url = request.url else { throw URLError(.notConnectedToInternet) }
-            let code = request.httpMethod == "POST" && url.path.hasSuffix("/shared_cards") ? 201 : 200
+            let uploading = request.httpMethod == "POST" && url.path.hasSuffix("/shared_cards")
+            if uploading {
+                let card = try JSONDecoder.fixtureDecoder.decode(SharedCard.self, from: XCTUnwrap(request.httpBody))
+                uploadedIDs.append(card.id)
+            }
+            let code = uploading ? 201 : 200
             return (Data("[]".utf8), HTTPURLResponse(url: url, statusCode: code, httpVersion: nil, headerFields: nil)!)
         }
         social.authenticateForTesting(userID: userID)
@@ -531,24 +565,103 @@ final class FoLogTests: XCTestCase {
         context.insert(session)
         try context.save()
 
-        func hasPendingJob() throws -> Bool {
-            try context.fetch(FetchDescriptor<ShareJob>()).contains { $0.sessionID == session.id }
+        let identity = ShareIdentity(sessionID: session.id, account: userID)
+        func jobs() throws -> [ShareJob] {
+            try context.fetch(FetchDescriptor<ShareJob>())
         }
+        await social.checkShareStatus(identity)
+        XCTAssertEqual(social.shareStatus(identity, jobs: try jobs()), .unavailable)
 
-        XCTAssertEqual(SessionShareStatus(shared: session.shared, hasPendingJob: try hasPendingJob()), .unshared)
-
-        social.enqueue(session, context: context)
+        social.enqueue(session, identity: identity, context: context)
         await social.flush(context)
-        XCTAssertTrue(session.shared)
-        XCTAssertTrue(try hasPendingJob())
-        XCTAssertEqual(SessionShareStatus(shared: session.shared, hasPendingJob: try hasPendingJob()), .pending)
+        XCTAssertEqual(try jobs().map(\.sessionID), [identity.cardID])
+        XCTAssertEqual(social.shareStatus(identity, jobs: try jobs()), .pending)
         XCTAssertNil(social.errorMessage)
 
         online = true
         await social.flush(context)
-        XCTAssertTrue(session.shared)
-        XCTAssertFalse(try hasPendingJob())
-        XCTAssertEqual(SessionShareStatus(shared: session.shared, hasPendingJob: try hasPendingJob()), .shared)
+        XCTAssertTrue(try jobs().isEmpty)
+        XCTAssertEqual(uploadedIDs, [identity.cardID])
+        XCTAssertEqual(social.shareStatus(identity, jobs: try jobs()), .shared)
     }
 
+    @MainActor func testAccountSwitchDoesNotAdoptAnotherAccountsLegacyShare() async throws {
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self, ShareJob.self,
+            configurations: .init(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let session = FocusSession(targetMinutes: 25)
+        session.endedAt = .now
+        session.shared = true
+        context.insert(session)
+        try context.save()
+        let first = ShareIdentity(sessionID: session.id, account: UUID())
+        let second = ShareIdentity(sessionID: session.id, account: UUID())
+        var cloud = [session.id: first.account]
+        var allowDelete = true
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+        let social = SocialService(config: config) { request in
+            let url = try XCTUnwrap(request.url)
+            let ok = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            guard url.path == "/rest/v1/shared_cards" else { return (Data("[]".utf8), ok) }
+            if request.httpMethod == "POST" {
+                let card = try JSONDecoder.fixtureDecoder.decode(SharedCard.self, from: XCTUnwrap(request.httpBody))
+                XCTAssertNil(cloud[card.id])
+                cloud[card.id] = card.user_id
+                return (Data("[]".utf8), ok)
+            }
+            let filters = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+            let owner = try XCTUnwrap(filters.first { $0.name == "user_id" }?.value)
+            let ids = try XCTUnwrap(filters.first { $0.name == "id" }?.value)
+            let matching = cloud.keys.filter { id in
+                cloud[id].map { owner == "eq.\($0)" } == true && ids.contains(id.uuidString)
+            }
+            if request.httpMethod == "DELETE", allowDelete { matching.forEach { cloud.removeValue(forKey: $0) } }
+            return (try JSONSerialization.data(withJSONObject: matching.map { ["id": $0.uuidString] }), ok)
+        }
+
+        social.authenticateForTesting(userID: first.account)
+        await social.checkShareStatus(first)
+        XCTAssertEqual(social.shareStatus(first, jobs: []), .shared)
+
+        let legacyPayload = SharedCard(id: session.id, user_id: first.account, duration_seconds: 60,
+                                       subject: Subject.math.rawValue, completed_at: .now)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let legacyJob = ShareJob(sessionID: session.id, payload: try encoder.encode(legacyPayload))
+        context.insert(legacyJob)
+        try context.save()
+
+        social.authenticateForTesting(userID: second.account)
+        await social.checkShareStatus(second)
+        XCTAssertEqual(social.shareStatus(second, jobs: [legacyJob]), .unshared)
+        social.enqueue(session, identity: second, context: context)
+        await social.flush(context)
+        XCTAssertEqual(cloud, [session.id: first.account, second.cardID: second.account])
+
+        allowDelete = false
+        await social.unshare(second, context: context)
+        XCTAssertEqual(social.shareStatus(second, jobs: []), .shared)
+        XCTAssertNotNil(social.errorMessage)
+        allowDelete = true
+        await social.unshare(second, context: context)
+        XCTAssertEqual(social.shareStatus(second, jobs: []), .unshared)
+        XCTAssertEqual(cloud, [session.id: first.account])
+        XCTAssertEqual(try context.fetch(FetchDescriptor<ShareJob>()).map(\.sessionID), [session.id])
+
+        social.authenticateForTesting(userID: first.account)
+        await social.checkShareStatus(first)
+        XCTAssertEqual(social.shareStatus(first, jobs: [legacyJob]), .pending)
+        await social.unshare(first, context: context)
+        XCTAssertTrue(cloud.isEmpty)
+        XCTAssertEqual(social.shareStatus(first, jobs: []), .unshared)
+        XCTAssertTrue(try context.fetch(FetchDescriptor<ShareJob>()).isEmpty)
+    }
+}
+
+private extension JSONDecoder {
+    static var fixtureDecoder: JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }
 }

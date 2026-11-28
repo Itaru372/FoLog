@@ -128,7 +128,7 @@ final class DesignCaptureUITests: XCTestCase {
     func testSignIn() {
         let app = launch(["--ui-test", "-onboarded", "YES"])
         if app.buttons["finishOnboarding"].waitForExistence(timeout: 8) {
-            app.buttons["finishOnboarding"].tap(); app.buttons["onboardingSkip"].tap(); app.buttons["onboardingNext"].tap()
+            for step in ["finishOnboarding", "onboardingSkip", "onboardingSkip", "onboardingNext", "onboardingStart"] { app.buttons[step].tap() }
         }
         app.tabBars.buttons["友だち"].tap()
         sleep(2); shot("signin-1")
@@ -151,17 +151,81 @@ final class DesignCaptureUITests: XCTestCase {
     }
 
     func testWelcome() {
-        let app = launch(["--ui-test"])
+        let app = launch(["--ui-test", "--reset-controls"])
         XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 15))
-        sleep(1); shot("welcome-1")
-        app.buttons["welcomeFeature1"].tap(); sleep(1); shot("welcome-2-records")
-        app.buttons["welcomeFeature2"].tap(); sleep(1); shot("welcome-3-friends")
-        app.buttons["finishOnboarding"].tap(); sleep(1); shot("welcome-4-ai")
-        app.buttons["onboardingSkip"].tap(); sleep(1); shot("welcome-5-profile")
-        app.buttons["onboardingNext"].tap(); sleep(2); shot("welcome-6-home")
+        // Held still, each beat shows how its small story ends and stays there to be captured.
+        app.buttons["welcomeMotion"].tap()
+        let sample = app.buttons["introHero"]
+        for _ in 0..<3 where sample.value as? String != "1 / 3" { sample.tap() }
+        sleep(1); shot("welcome-1-shoot")
+        sample.tap(); sleep(1); shot("welcome-2-keep")
+        sample.tap(); sleep(1); shot("welcome-3-friends")
+        app.buttons["finishOnboarding"].tap(); sleep(1); shot("welcome-4-name")
+        // A name kept from an earlier run is cleared from its end before typing.
+        let name = app.textFields["onboardingName"]
+        name.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        if let old = name.value as? String, old != "ニックネーム" { name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count)) }
+        name.typeText("あお"); sleep(1); shot("welcome-5-name-typing")
+        name.typeText("\n"); sleep(1)
+        app.buttons["みどり"].tap(); sleep(1); shot("welcome-6-name-colour")
+        app.buttons["onboardingNext"].tap(); sleep(2); shot("welcome-7-ai")
+        app.buttons["onboardingSkip"].tap(); sleep(1); shot("welcome-8-goal")
+        app.descendants(matching: .any)["onboardingGoal"].swipeLeft(); sleep(1); shot("welcome-9-goal-turned")
+        app.buttons["onboardingNext"].tap(); sleep(2); shot("welcome-10-ready")
+        app.buttons["onboardingStart"].tap(); sleep(2); shot("welcome-11-home")
+    }
+
+    // The states of the AI step that only a download would reach, and the tour replayed from settings.
+    func testWelcomeStates() {
+        var app = launch(["--ui-test", "--onboarding-step", "model", "--design-ai-downloading"])
+        XCTAssertTrue(app.buttons["onboardingNext"].waitForExistence(timeout: 15))
+        sleep(2); shot("welcome-state-1-ai-downloading")
+        app.buttons["onboardingNext"].tap(); sleep(1); shot("welcome-state-2-goal-while-downloading")
+        app.buttons["onboardingNext"].tap(); sleep(2); shot("welcome-state-3-ready-while-downloading")
+        app.terminate()
+        app = launch(["--ui-test", "--onboarding-step", "model", "--design-ai-installed"])
+        XCTAssertTrue(app.buttons["onboardingNext"].waitForExistence(timeout: 15))
+        sleep(2); shot("welcome-state-4-ai-ready")
+        app.terminate()
+        app = launch(["--ui-test", "--design-preview", "--reset-controls"])
+        XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 15))
         app.buttons["設定"].tap(); app.swipeUp()
-        app.buttons["使い方を見る"].tap(); sleep(1)
-        app.buttons["finishOnboarding"].tap(); sleep(2); shot("welcome-7-back-in-settings")
+        app.buttons["使い方を見る"].tap()
+        XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 5))
+        sleep(3); shot("welcome-state-5-replay")
+        app.buttons["finishOnboarding"].tap(); sleep(2); shot("welcome-state-6-back-in-settings")
+    }
+
+    func testWelcomeLargestText() {
+        let app = launch(["--ui-test", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 15))
+        // A step is put off when nothing is entered yet, and moved on from when a name was kept from an earlier run.
+        let skip = app.buttons["onboardingSkip"], next = app.buttons["onboardingNext"]
+        sleep(3); shot("welcome-large-1-intro")
+        app.buttons["finishOnboarding"].tap(); sleep(1); shot("welcome-large-2-name")
+        app.swipeUp(); sleep(1); shot("welcome-large-3-name-lower")
+        (skip.exists ? skip : next).tap(); sleep(2); shot("welcome-large-4-ai")
+        app.swipeUp(); sleep(1); shot("welcome-large-5-ai-lower")
+        (skip.exists ? skip : next).tap(); sleep(1); shot("welcome-large-6-goal")
+        next.tap(); sleep(2); shot("welcome-large-7-ready")
+    }
+
+    func testWelcomeLandscape() {
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = launch(["--ui-test", "--reset-controls"])
+        XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 15))
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let skip = app.buttons["onboardingSkip"], next = app.buttons["onboardingNext"]
+        app.buttons["welcomeMotion"].tap()
+        let sample = app.buttons["introHero"]
+        for _ in 0..<3 where sample.value as? String != "1 / 3" { sample.tap() }
+        sleep(1); shot("welcome-landscape-1-shoot")
+        sample.tap(); sleep(1); shot("welcome-landscape-2-keep")
+        sample.tap(); sleep(1); shot("welcome-landscape-3-friends")
+        app.buttons["finishOnboarding"].tap(); sleep(1); shot("welcome-landscape-4-name")
+        (skip.exists ? skip : next).tap(); sleep(2); shot("welcome-landscape-5-ai")
+        (skip.exists ? skip : next).tap(); sleep(1); shot("welcome-landscape-6-goal")
+        next.tap(); sleep(2); shot("welcome-landscape-7-ready")
     }
 
     // MARK: Live Activity

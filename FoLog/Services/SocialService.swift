@@ -54,6 +54,26 @@ enum SocialError: LocalizedError {
     } }
 }
 
+// Old cards used the session ID directly. Look up both IDs under the signed-in
+// owner so older cards remain manageable and different accounts can share independently.
+struct ShareIdentity: Hashable {
+    let sessionID: UUID
+    let account: UUID
+    let cardID: UUID
+
+    init(sessionID: UUID, account: UUID) {
+        self.sessionID = sessionID
+        self.account = account
+        var bytes = Array(SHA256.hash(data: Data("FoLog shared card \(account)/\(sessionID)".utf8)).prefix(16))
+        bytes[6] = (bytes[6] & 0x0f) | 0x80
+        bytes[8] = (bytes[8] & 0x3f) | 0x80
+        cardID = UUID(uuid: (bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+                            bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]))
+    }
+
+    var cardPath: String { "/rest/v1/shared_cards?user_id=eq.\(account)&id=in.(\(sessionID),\(cardID))" }
+}
+
 @Observable @MainActor final class SocialService {
     var friends: [FriendProfile] = []
     var cards: [FriendCard] = []
@@ -86,7 +106,10 @@ enum SocialError: LocalizedError {
     private var flushing: Task<Void, Never>?
     private var flushVersion = UUID()
     private var refreshingToken: Task<Data, Error>?
-    private var withdrawing = Set<UUID>()
+    private var withdrawing = Set<ShareIdentity>()
+    private var shareStatusCache: [ShareIdentity: SessionShareStatus] = [:]
+    private var shareChecks: [ShareIdentity: UUID] = [:]
+    private var signingOut = false
     private let config: BackendConfig?
     private let transport: (URLRequest) async throws -> (Data, URLResponse)
     var available: Bool {
@@ -197,13 +220,19 @@ enum SocialError: LocalizedError {
         guard let current = self.session else { throw SocialError.expired }
         return current.access_token
     }
-    private func request(_ path: String, method: String = "GET", object: [String: Any]? = nil, data: Data? = nil, authorized: Bool = true) async throws -> Data {
+    private func request(_ path: String, method: String = "GET", object: [String: Any]? = nil, data: Data? = nil,
+                         authorized: Bool = true, account: UUID? = nil) async throws -> Data {
         guard available, let config, let url = URL(string: config.url + path) else { throw SocialError.unavailable }
         var request = URLRequest(url: url); request.httpMethod = method; request.timeoutInterval = 20
         request.setValue(config.publishableKey, forHTTPHeaderField: "apikey")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("resolution=merge-duplicates", forHTTPHeaderField: "Prefer")
-        if authorized { request.setValue("Bearer \(try await accessToken())", forHTTPHeaderField: "Authorization") }
+        if authorized {
+            if let account, session?.user.id != account { throw SocialError.expired }
+            let token = try await accessToken()
+            if let account, session?.user.id != account { throw SocialError.expired }
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
         if let data { request.httpBody = data } else if let object { request.httpBody = try JSONSerialization.data(withJSONObject: object) }
         let (body, response) = try await transport(request)
         guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else { throw SocialError.failed((response as? HTTPURLResponse)?.statusCode ?? 0) }
@@ -392,52 +421,109 @@ enum SocialError: LocalizedError {
             await refresh(); return true
         } catch { errorMessage = error.localizedDescription; return false }
     }
-    func enqueue(_ session: FocusSession, context: ModelContext) {
-        guard available, let userID, session.endedAt != nil else { return }
+    private func queuedCard(_ job: ShareJob) -> SharedCard? {
+        try? decoder.decode(SharedCard.self, from: job.payload)
+    }
+    private func matches(_ job: ShareJob, identity: ShareIdentity) -> Bool {
+        guard let card = queuedCard(job) else { return false }
+        return card.user_id == identity.account && card.id == identity.sessionID
+    }
+    func shareStatus(_ identity: ShareIdentity, jobs: [ShareJob]) -> SessionShareStatus {
+        if jobs.contains(where: { matches($0, identity: identity) }) { return .pending }
+        return shareStatusCache[identity] ?? .checking
+    }
+    private func remoteCardIDs(_ identity: ShareIdentity) async throws -> [UUID] {
+        struct CardRow: Decodable { let id: UUID }
+        let data = try await request(identity.cardPath + "&select=id", account: identity.account)
+        return try decoder.decode([CardRow].self, from: data).map(\.id)
+    }
+    private func setShareStatus(_ status: SessionShareStatus, for identity: ShareIdentity) {
+        shareChecks.removeValue(forKey: identity)
+        shareStatusCache[identity] = status
+    }
+    func checkShareStatus(_ identity: ShareIdentity) async {
+        guard userID == identity.account, !signingOut else { return }
+        let revision = UUID()
+        shareChecks[identity] = revision
+        shareStatusCache[identity] = .checking
+        let status: SessionShareStatus
+        do { status = try await remoteCardIDs(identity).isEmpty ? .unshared : .shared }
+        catch { status = .unavailable }
+        guard userID == identity.account, shareChecks[identity] == revision, !Task.isCancelled else { return }
+        setShareStatus(status, for: identity)
+    }
+    func enqueue(_ session: FocusSession, identity: ShareIdentity, context: ModelContext) {
+        guard available, userID == identity.account, session.id == identity.sessionID,
+              !signingOut, !withdrawing.contains(identity), let endedAt = session.endedAt else { return }
         do {
-            let card = SharedCard(id: session.id, user_id: userID, duration_seconds: Int(session.activeSeconds), subject: session.plannedSubject, completed_at: session.endedAt!)
             let jobs = try context.fetch(FetchDescriptor<ShareJob>())
-            if let job = jobs.first(where: { $0.sessionID == session.id }) { job.payload = try encoder.encode(card) }
-            else { context.insert(ShareJob(sessionID: session.id, payload: try encoder.encode(card))) }
-            session.shared = true; try context.save()
+            guard !jobs.contains(where: { matches($0, identity: identity) }) else { return }
+            let card = SharedCard(id: session.id, user_id: identity.account, duration_seconds: Int(session.activeSeconds),
+                                  subject: session.plannedSubject, completed_at: endedAt)
+            let job = ShareJob(sessionID: identity.cardID, payload: try encoder.encode(card))
+            context.insert(job)
+            do { try context.save() }
+            catch { context.delete(job); throw error }
             Task { await flush(context) }
         } catch { errorMessage = "共有の準備ができませんでした。" }
     }
     func flush(_ context: ModelContext) async {
-        guard available, userID != nil else { return }
+        guard available, let account = userID, !signingOut else { return }
         flushVersion = UUID()
         if let flushing { await flushing.value; return }
         let task = Task {
-            while userID != nil {
+            while userID == account && !signingOut {
                 let version = flushVersion
-                await performFlush(context)
+                await performFlush(context, account: account)
                 if version == flushVersion { break }
             }
         }
         flushing = task; await task.value; flushing = nil
     }
-    private func performFlush(_ context: ModelContext) async {
-        guard let userID else { return }
+    private func performFlush(_ context: ModelContext, account: UUID) async {
         let jobs = (try? context.fetch(FetchDescriptor<ShareJob>())) ?? []
         var sent = false
         for job in jobs {
-            guard !withdrawing.contains(job.sessionID) else { continue }
-            guard let card = try? decoder.decode(SharedCard.self, from: job.payload), card.user_id == userID else { continue }
-            do { _ = try await request("/rest/v1/shared_cards", method: "POST", data: job.payload); context.delete(job); try context.save(); sent = true }
+            guard userID == account, !signingOut else { return }
+            guard let card = queuedCard(job), card.user_id == account else { continue }
+            let identity = ShareIdentity(sessionID: card.id, account: account)
+            guard !withdrawing.contains(identity) else { continue }
+            do {
+                let existing = try await remoteCardIDs(identity)
+                guard userID == account, !signingOut else { return }
+                guard !withdrawing.contains(identity) else { continue }
+                if existing.isEmpty {
+                    let upload = SharedCard(id: identity.cardID, user_id: account, duration_seconds: card.duration_seconds,
+                                            subject: card.subject, completed_at: card.completed_at)
+                    _ = try await request("/rest/v1/shared_cards", method: "POST", data: try encoder.encode(upload), account: account)
+                }
+                guard userID == account else { return }
+                context.delete(job)
+                try context.save()
+                setShareStatus(.shared, for: identity)
+                sent = true
+            }
             catch { return } // Keep the job queued; the log displays its pending state.
         }
         if sent { await refresh() }
     }
-    func unshare(_ session: FocusSession, context: ModelContext) async {
-        withdrawing.insert(session.id)
-        defer { withdrawing.remove(session.id) }
+    func unshare(_ identity: ShareIdentity, context: ModelContext) async {
+        guard userID == identity.account, !signingOut, withdrawing.insert(identity).inserted else { return }
+        defer { withdrawing.remove(identity) }
         await flushing?.value
+        guard userID == identity.account, !signingOut else { return }
         do {
-            // Delete remote first; do not show a false success while offline.
-            _ = try await request("/rest/v1/shared_cards?id=eq.\(session.id)", method: "DELETE")
-            let jobs = try context.fetch(FetchDescriptor<ShareJob>()).filter { $0.sessionID == session.id }
-            jobs.forEach { context.delete($0) }; session.shared = false; try context.save(); await refresh()
-        } catch { errorMessage = "共有を取り消せませんでした。接続後にもう一度試してね。" }
+            let jobs = try context.fetch(FetchDescriptor<ShareJob>()).filter { matches($0, identity: identity) }
+            _ = try await request(identity.cardPath, method: "DELETE", account: identity.account)
+            guard try await remoteCardIDs(identity).isEmpty else { throw SocialError.failed(0) }
+            guard userID == identity.account, !signingOut else { return }
+            jobs.forEach { context.delete($0) }
+            try context.save()
+            setShareStatus(.unshared, for: identity)
+            await refresh()
+        } catch {
+            if userID == identity.account { errorMessage = "共有を取り消せませんでした。接続後にもう一度試してね。" }
+        }
     }
     @discardableResult
     func react(_ card: FriendCard, with reaction: CardReaction, toggling: Bool = true) async throws -> Bool {
@@ -471,11 +557,20 @@ enum SocialError: LocalizedError {
         catch { errorMessage = error.localizedDescription }
     }
     func signOut(context: ModelContext) async {
+        guard let account = userID, !signingOut else { return }
+        signingOut = true
+        defer { signingOut = false }
+        await flushing?.value
         await presence(focusing: false)
-        _ = try? await request("/auth/v1/logout?scope=local", method: "POST", object: [:])
+        _ = try? await request("/auth/v1/logout?scope=local", method: "POST", object: [:], account: account)
+        guard userID == account else { return }
         SecureStore.delete(); session = nil; userID = nil; friends = []; cards = []; groups = []; groupInvitations = []; ownReactions = [:]; inviteCode = nil; incomingInvite = nil; sharePresence = false
         refreshFailed = false; hasLoadedFeed = false; profileSyncFailed = false
-        (try? context.fetch(FetchDescriptor<ShareJob>()))?.forEach { context.delete($0) }; try? context.save()
+        shareChecks.removeAll(); shareStatusCache.removeAll()
+        (try? context.fetch(FetchDescriptor<ShareJob>()))?
+            .filter { queuedCard($0)?.user_id == account }
+            .forEach { context.delete($0) }
+        try? context.save()
     }
     func deleteAccount(context: ModelContext) async -> Bool {
         guard let expectedUserID = userID, !busy else { return false }

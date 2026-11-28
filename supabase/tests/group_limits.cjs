@@ -96,7 +96,7 @@ async function check(name, work) {
       });
     }
     // TEST_FILTER runs only the selected checks so they are reachable with BASELINE_ONLY.
-    const suites = process.env.TEST_FILTER ? [] : ['access.sql', 'groups.sql', 'group_consent.sql'];
+    const suites = process.env.TEST_FILTER ? [] : ['access.sql', 'groups.sql', 'group_consent.sql', 'account_deletion.sql'];
     for (const file of suites) {
       await db.query(fs.readFileSync(path.join(__dirname, file), 'utf8'));
       console.log(`PASS existing ${file}`);
