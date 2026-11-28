@@ -220,14 +220,16 @@ private struct ModelViewfinder: View {
                     .offset(x: 74, y: -4)
             }
             .overlay(alignment: .bottomLeading) {
-                GlassEffectContainer(spacing: Space.xs) {
-                    HStack(spacing: Space.xs) {
-                        chip(Subject.math.label, symbol: Subject.math.symbol)
-                        chip(Activity.study.label, symbol: Activity.study.symbol)
+                if locked {
+                    GlassEffectContainer(spacing: Space.xs) {
+                        HStack(spacing: Space.xs) {
+                            chip(Subject.math.label, symbol: Subject.math.symbol)
+                            chip(Activity.study.label, symbol: Activity.study.symbol)
+                        }
                     }
+                    .padding(Space.sm)
+                    .transition(reduceMotion ? .identity : .scale(scale: 0.7, anchor: .bottomLeading))
                 }
-                .padding(Space.sm)
-                .scaleEffect(locked ? 1 : 0.7, anchor: .bottomLeading).opacity(locked ? 1 : 0)
             }
             .clipShape(.rect(cornerRadius: Radius.xl))
             .dynamicTypeSize(.large)
