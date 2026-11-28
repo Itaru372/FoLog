@@ -50,7 +50,7 @@ Supabaseの接続先は`FoLog/Resources/Backend.json`の公開用設定。サー
 - Live Activity / Siri: `FoLogWidgets/FoLogFocusWidget.swift`, `FoLog/App/FoLogIntents.swift`
 - DB変更: `supabase/migrations/`
 - DB権限・招待テスト: `supabase/tests/access.sql`, `groups.sql`（一時fixtureをrollback）
-- 現在のUIと検証: [ビューファインダー（2026-11-19）](docs/design-implementation/2026-11-19-viewfinder/README.md) / [2回目の作り直し（2026-11-20）](docs/design-implementation/2026-11-20-second-pass/README.md)
+- 現在のUIと検証: [ビューファインダー（2026-11-19）](docs/design-implementation/2026-11-19-viewfinder/README.md) / [2回目の作り直し（2026-11-20）](docs/design-implementation/2026-11-20-second-pass/README.md) / [はじめにの作り直し（2026-11-21）](docs/design-implementation/2026-11-21-onboarding/README.md)
 - 現在の開発手順: [AGENTS.md](AGENTS.md) / [引き継ぎ](docs/CODEX_HANDOFF.md)
 - 実機カメラの検証: [2026-10-28](docs/verification-2026-10-28-physical.md)
 - DB反映の記録: [2026-10-27](docs/verification-2026-10-27-backend.md)

@@ -23,6 +23,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(FocusCoordinator.self) private var focus
     @Environment(SocialService.self) private var social
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var schedules: [FocusSchedule]
     @AppStorage("onboarded") private var onboarded = false
     @State private var scheduleService = ScheduleService()
@@ -32,6 +33,8 @@ struct RootView: View {
     @State private var homeProgressSessionID: UUID?
     @State private var homeProgressReady = false
     @State private var roomPresented = false
+    @State private var shutterFrame = CGRect.zero
+    @State private var folding = false
     @Namespace private var shutter
     var body: some View {
         @Bindable var focus = focus
@@ -41,7 +44,7 @@ struct RootView: View {
                     TodayView(scheduleService: scheduleService,
                               pendingSessionID: focus.completed?.id ?? homeProgressSessionID,
                               revealProgress: tab == 0 && homeProgressReady,
-                              shutter: shutter) { id in
+                              shutter: shutter, shutterFrame: $shutterFrame) { id in
                         if homeProgressSessionID == id { homeProgressSessionID = nil }
                     }
                 }
@@ -56,7 +59,18 @@ struct RootView: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         .tint(Palette.interactive)
         .foregroundStyle(Palette.ink)
-        .fullScreenCover(isPresented: Binding(get: { !onboarded }, set: { if !$0 { onboarded = true } })) { WelcomeView(includesSetup: true) { tab = 0; onboarded = true }.interactiveDismissDisabled() }
+        // The first launch sits on top from the first frame, so the home screen is not seen before it.
+        .accessibilityHidden(!onboarded)
+        .overlay {
+            ZStack {
+                if !onboarded { OnboardingView(includesSetup: true) { finishOnboarding() }.transition(.opacity) }
+            }
+            // Under the curtain the swap is instant; without it the first launch fades away.
+            .animation(folding ? nil : .easeOut(duration: 0.3), value: onboarded)
+        }
+        .overlay {
+            if folding { ShutterCurtain(target: shutterFrame) { folding = false } }
+        }
         .sheet(isPresented: $focus.showSetup) { SessionSetupView(scheduledMinutes: focus.setupMinutes, scheduledSubject: focus.setupSubject) }
         // The room opens out of the shutter. It closes only when the session ends.
         .fullScreenCover(isPresented: $roomPresented, onDismiss: { if focus.active != nil { roomPresented = true } }) {
@@ -148,6 +162,13 @@ struct RootView: View {
             if phase == .active { focus.foregrounded() }
         }
     }
+    // The last step has already filled the screen with yellow, so the swap underneath is not seen.
+    private func finishOnboarding() {
+        tab = 0
+        // A request waiting from Siri opens something else, so there is no shutter to fold into.
+        folding = !reduceMotion && !shutterFrame.isEmpty && systemRouter.pending == nil
+        onboarded = true
+    }
     private func handleSystemRequest() {
         guard onboarded, let request = systemRouter.pending else { return }
         systemRouter.pending = nil
@@ -167,4 +188,46 @@ struct RootView: View {
         }
     }
 
+}
+
+// The yellow that fills the last onboarding step folds into the shutter on the home screen.
+private struct ShutterCurtain: View {
+    let target: CGRect
+    let finished: () -> Void
+    @State private var fold = 0.0
+    @State private var landed = false
+
+    var body: some View {
+        CurtainShape(fold: fold, target: target)
+            .fill(Palette.yellow)
+            .opacity(landed ? 0 : 1)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .sensoryFeedback(.impact(weight: .medium, intensity: 0.9), trigger: landed)
+            .onAppear {
+                // Quick through the middle, soft onto the button. Then the real one shows through.
+                withAnimation(.timingCurve(0.4, 0, 0.2, 1, duration: 0.52)) { fold = 1 } completion: {
+                    withAnimation(.easeOut(duration: 0.16)) { landed = true } completion: { finished() }
+                }
+            }
+    }
+}
+
+// From the whole screen (0) to the shutter's own frame (1). The screen and the frame share one space.
+private struct CurtainShape: Shape {
+    var fold: Double
+    let target: CGRect
+
+    var animatableData: Double {
+        get { fold }
+        set { fold = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        func blend(_ from: CGFloat, _ to: CGFloat) -> CGFloat { from + (to - from) * fold }
+        let frame = CGRect(x: blend(rect.minX, target.minX), y: blend(rect.minY, target.minY),
+                           width: max(0, blend(rect.width, target.width)), height: max(0, blend(rect.height, target.height)))
+        return Path(roundedRect: frame, cornerRadius: min(blend(56, target.height / 2), frame.height / 2), style: .continuous)
+    }
 }
