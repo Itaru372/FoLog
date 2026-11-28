@@ -74,6 +74,34 @@ final class FoLogUITests: XCTestCase {
         checkLandscapeWelcome(largeText: true)
     }
 
+    func testLandscapeWelcomeWithLargestTextCanAdvanceWithoutSample() {
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let motion = app.buttons["welcomeMotion"]
+        XCTAssertTrue(motion.waitForExistence(timeout: 10))
+        motion.tap()
+        rotate(.landscapeLeft, app: app)
+
+        let next = app.buttons["introNextBeat"]
+        XCTAssertTrue(next.isHittable)
+        XCTAssertFalse(app.buttons["introHero"].isHittable)
+        let headlines = ["置いて、撮るだけ。", "25分が、10秒の動画に。", "友だちの「いま」が見える。"]
+        let headline = app.staticTexts["introHeadline"]
+        guard var index = headlines.firstIndex(of: headline.label) else {
+            return XCTFail("The current introduction scene must have a headline")
+        }
+        for _ in headlines {
+            next.tap()
+            index = (index + 1) % headlines.count
+            XCTAssertEqual(headline.label, headlines[index])
+            XCTAssertEqual(next.value as? String, "\(index + 1) / \(headlines.count)")
+        }
+        XCTAssertTrue(app.buttons["finishOnboarding"].isHittable)
+        capture("adaptive-welcome-compact-navigation", app)
+    }
+
     private func checkLandscapeWelcome(largeText: Bool) {
         defer { XCUIDevice.shared.orientation = .portrait }
         let app = XCUIApplication()
