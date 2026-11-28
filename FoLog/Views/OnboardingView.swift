@@ -76,16 +76,10 @@ struct OnboardingView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .safeAreaInset(edge: .top, spacing: 0) { topBar }
-        // The button keeps its place while the keyboard comes up over it; only its room is given back.
-        // The keyboard is glass too, so the button steps out instead of showing through.
-        .safeAreaInset(edge: .bottom, spacing: 0) { if !typing { dock.hidden() } }
-        .overlay {
-            VStack(spacing: 0) {
-                Spacer(minLength: 0)
-                dock.opacity(typing ? 0 : 1)
-                    .animation(.easeOut(duration: typing ? 0.12 : 0.3).delay(typing ? 0 : 0.12), value: typing)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !typing {
+                dock.transition(.identity)
             }
-            .ignoresSafeArea(.keyboard, edges: .bottom)
         }
         .background {
             // Starts as the launch colour, then the light comes up.
