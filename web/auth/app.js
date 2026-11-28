@@ -85,7 +85,10 @@ try {
   if (fragment.has('access_token')) {
     const access = fragment.get('access_token'), refresh = fragment.get('refresh_token');
     if (!refresh || fragment.get('token_type') !== 'bearer') throw new Error('invalid_session');
-    element('signin').hidden = true; stage.dataset.busy = ''; element('status').textContent = '確認中…';
+    element('signin').hidden = true;
+    stage.dataset.view = 'verifying';
+    stage.dataset.busy = '';
+    element('status').textContent = 'メールを確認中…';
     const response = await fetch(`${BASE}/auth/v1/user`, { headers: { apikey: PUBLIC_KEY, Authorization: `Bearer ${access}` }, cache: 'no-store', credentials: 'omit' });
     if (!response.ok) throw new Error('invalid_session');
     session = { access_token: access, refresh_token: refresh, expires_in: Number(fragment.get('expires_in')) || 3600, expires_at: Number(fragment.get('expires_at')) || Math.floor(Date.now()/1000)+3600, user: await response.json() };

@@ -21,5 +21,5 @@ kill -9 $REC 2>/dev/null
 # The recording has a variable frame rate, so frames are resampled before trimming.
 ffmpeg -loglevel error -y -i "$OUT/video.mov" \
   -vf "fps=$FPS:start_time=0,trim=start=${START:-1.2},setpts=PTS-STARTPTS,scale=156:-1,tile=10x4" \
-  -fps_mode passthrough "$OUT/sheet-%02d.png"
+  -fps_mode passthrough "$OUT/sheet-%02d.png" || exit $?
 ls "$OUT"

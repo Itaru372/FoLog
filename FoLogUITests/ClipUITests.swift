@@ -112,6 +112,9 @@ final class SetupFlowUITests: XCTestCase {
         let name = app.textFields["onboardingName"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["onboardingSkip"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["onboardingNext"].exists)
         if let old = name.value as? String, old != "ニックネーム" { name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count)) }
         // With nothing entered, the step can be left for later.
         name.typeText("\n")

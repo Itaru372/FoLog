@@ -83,7 +83,10 @@ struct OnboardingIntro: View {
             stack(hero: 260)
             stack(hero: 180)
             stack(hero: nil)
-            VStack(alignment: .leading, spacing: Space.sm) { bars; headline }
+            VStack(alignment: .leading, spacing: Space.sm) {
+                bars
+                HStack(spacing: Space.sm) { headline; Spacer(minLength: 0); nextBeatButton }
+            }
         }
         .padding(.horizontal, Space.xl)
         .readableContent(maxWidth: side ? 1080 : 640)
@@ -102,8 +105,13 @@ struct OnboardingIntro: View {
             if let height {
                 hero.frame(height: height).frame(maxWidth: .infinity)
                 Spacer(minLength: Space.md)
+                words.rise(shown, 2)
+            } else {
+                HStack(spacing: Space.sm) {
+                    words.rise(shown, 2)
+                    nextBeatButton
+                }
             }
-            words.rise(shown, 2)
             Spacer(minLength: Space.xs)
         }
     }
@@ -155,6 +163,20 @@ struct OnboardingIntro: View {
             .accessibilityLabel(beat.headline.replacingOccurrences(of: "\n", with: ""))
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("introHeadline")
+    }
+
+    private var nextBeatButton: some View {
+        Button { show(beat.next, touched: true) } label: {
+            Image(systemName: "chevron.right")
+                .font(.system(size: 17, weight: .semibold))
+                .frame(width: 44, height: 44)
+                .glass(interactive: true, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("次の紹介へ")
+        .accessibilityValue("\(beat.rawValue + 1) / \(IntroBeat.allCases.count)")
+        .accessibilityAdjustableAction { show($0 == .increment ? beat.next : beat.previous, touched: true) }
+        .accessibilityIdentifier("introNextBeat")
     }
 
     @ViewBuilder private var detail: some View {
@@ -271,7 +293,11 @@ private struct IntroHero: View {
 
     private var card: some View {
         photo
-            .overlay { viewfinder.opacity(printed ? 0 : 1) }
+            .overlay {
+                if !printed {
+                    viewfinder.transition(.identity)
+                }
+            }
             .clipShape(.rect(cornerRadius: printed ? 24 : 40))
             .overlay { RoundedRectangle(cornerRadius: printed ? 24 : 40).strokeBorder(.white, lineWidth: printed ? 8 : 0) }
             .overlay {
