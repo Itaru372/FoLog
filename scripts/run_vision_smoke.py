@@ -11,14 +11,10 @@ def outputs(runs):
 
 
 def compare_outputs(runs, baseline_runs):
-    actual, baseline = outputs(runs), outputs(baseline_runs)
-    run_counts_match = len(actual) == len(baseline)
-    if run_counts_match:
-        outputs_identical = actual == baseline
-    else:
-        outputs_identical = (all(run in baseline for run in actual)
-                             and all(run in actual for run in baseline))
-    return {"run_counts_match": run_counts_match, "outputs_identical": outputs_identical}
+    return {
+        "run_counts_match": len(runs) == len(baseline_runs),
+        "outputs_identical": all(actual == baseline for actual, baseline in zip(outputs(runs), outputs(baseline_runs))),
+    }
 
 
 def summarize(values):
