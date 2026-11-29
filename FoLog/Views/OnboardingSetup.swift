@@ -246,7 +246,7 @@ private struct ModelViewfinder: View {
     }
 
     private func chip(_ text: String, symbol: String) -> some View {
-        Label(text, systemImage: symbol).font(.subheadline.bold())
+        Label(text, systemImage: symbol).font(.subheadline.bold()).lineLimit(1).fixedSize()
             .padding(.horizontal, Space.sm).frame(height: 36)
             .glass()
     }
