@@ -48,9 +48,9 @@ struct FriendCard: Codable, Identifiable {
 enum SocialError: LocalizedError {
     case unavailable, expired, failed(Int)
     var errorDescription: String? { switch self {
-    case .unavailable: "友だち機能は接続準備中です。自分の記録はこのiPhoneで使えます。"
-    case .expired: "もう一度サインインしてください。"
-    case .failed(let code): code == 409 ? "この招待は使えません。新しいコードをもらってね。" : "接続できませんでした。少し待って再試行してね。"
+    case .unavailable: "友だち機能はまだ使えません。自分のログはこのiPhoneで使えます。"
+    case .expired: "もう一度ログインしてください。"
+    case .failed(let code): code == 409 ? "この招待は使えません。新しいコードをもらってください。" : "接続できませんでした。少し待ってもう一度試してください。"
     } }
 }
 
@@ -177,7 +177,7 @@ struct ShareIdentity: Hashable {
     }
     func prepareApple(_ request: ASAuthorizationAppleIDRequest) {
         var bytes = [UInt8](repeating: 0, count: 32)
-        guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { errorMessage = "サインインを準備できませんでした。"; return }
+        guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { errorMessage = "ログインを準備できませんでした。"; return }
         nonce = bytes.map { String(format: "%02x", $0) }.joined()
         request.nonce = SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined()
         request.requestedScopes = []
@@ -522,7 +522,7 @@ struct ShareIdentity: Hashable {
             setShareStatus(.unshared, for: identity)
             await refresh()
         } catch {
-            if userID == identity.account { errorMessage = "共有を取り消せませんでした。接続後にもう一度試してね。" }
+            if userID == identity.account { errorMessage = "共有を取り消せませんでした。接続してからもう一度試してください。" }
         }
     }
     @discardableResult
@@ -593,7 +593,7 @@ struct ShareIdentity: Hashable {
             guard let code = credential?.authorizationCode, let text = String(data: code, encoding: .utf8) else { throw SocialError.expired }
             _ = try await request("/functions/v1/delete-account", method: "POST", object: ["appleAuthorizationCode": text])
             await signOut(context: context)
-        } catch { errorMessage = "アカウントを削除できませんでした。接続を確認して再試行してください。" }
+        } catch { errorMessage = "アカウントを削除できませんでした。接続を確認してもう一度試してください。" }
     }
 }
 private enum SecureStore {

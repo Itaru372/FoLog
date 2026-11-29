@@ -7,7 +7,7 @@ struct AIModelView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
                 if requiredForStart && !installer.installed {
-                    Text("開始するにはインストールが必要です")
+                    Text("始めるにはダウンロードが必要です")
                         .font(.subheadline).foregroundStyle(Palette.secondary)
                 }
                 StageCard {
@@ -15,25 +15,25 @@ struct AIModelView: View {
                         Image(systemName: "sparkles").font(.system(size: 34, weight: .semibold)).foregroundStyle(Palette.yellow)
                             .accessibilityHidden(true)
                         Spacer()
-                        Text(installer.installed ? "インストール済み" : "未インストール")
+                        Text(installer.installed ? "ダウンロード済み" : "未ダウンロード")
                             .font(.caption.bold()).padding(.horizontal, Space.sm).padding(.vertical, Space.xs)
                             .background(.white.opacity(0.18), in: Capsule())
                     }
-                    Text("教科や活動を、自動で記録。").font(.title2.bold()).padding(.top, Space.xs)
+                    Text("教科や作業を自動で記録します").font(.title2.bold()).padding(.top, Space.xs)
                     Text("約" + ByteCountFormatter.string(fromByteCount: installer.choice.bytes, countStyle: .file))
                         .font(.subheadline).foregroundStyle(.white.opacity(0.75))
                 }
                 if installer.downloading {
                     ProgressView(value: installer.progress).tint(Palette.interactive)
                     Text(installer.status).font(.subheadline)
-                    Text("アプリを開いたままお待ちください").font(.footnote).foregroundStyle(Palette.secondary)
+                    Text("アプリを開いたままにしてください").font(.footnote).foregroundStyle(Palette.secondary)
                     Button("中断する") { installer.cancel() }.buttonStyle(SecondaryButton())
                 } else if installer.installed {
-                    Label("準備完了", systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(Palette.interactive)
+                    Label("準備OK", systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(Palette.interactive)
                 } else {
-                    Button(installer.errorMessage == nil ? "インストール" : "もう一度試す") { installer.install() }
+                    Button(installer.errorMessage == nil ? "ダウンロード" : "もう一度") { installer.install() }
                         .buttonStyle(PrimaryButton()).accessibilityIdentifier("installAI")
-                    Text("Wi-Fiでのダウンロードがおすすめです").font(.footnote).foregroundStyle(Palette.secondary)
+                    Text("Wi-Fiがおすすめです").font(.footnote).foregroundStyle(Palette.secondary)
                     if let error = installer.errorMessage { Text(error).font(.subheadline).foregroundStyle(Palette.secondary) }
                 }
             }.padding(Space.xl).readableContent()

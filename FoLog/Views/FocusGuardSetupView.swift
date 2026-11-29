@@ -51,7 +51,7 @@ struct RecordingPreferencesView: View {
                 }
                 Card {
                     Toggle("動画を残す", isOn: $cameraEnabled).font(.headline).tint(Palette.interactive)
-                    Text("オフにすると、時間だけを記録します。").font(.caption).foregroundStyle(Palette.secondary)
+                    Text("オフにすると時間だけを記録します").font(.caption).foregroundStyle(Palette.secondary)
                 }
             }.padding(Space.xl).readableContent()
         }.background(Palette.background).navigationTitle("撮影の設定").navigationBarTitleDisplayMode(.inline)
@@ -66,7 +66,7 @@ struct FocusReturnCard: View {
                 .frame(width: 44, height: 44).background(Palette.yellow, in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text("続きから始めよう").font(.headline)
+                Text("つづきから始めよう").font(.headline)
                 Text("離れていた時間は記録に含めません")
                     .font(.subheadline).foregroundStyle(.white.opacity(0.75))
             }.fixedSize(horizontal: false, vertical: true)

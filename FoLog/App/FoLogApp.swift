@@ -174,7 +174,7 @@ struct RootView: View {
         systemRouter.pending = nil
         guard focus.active == nil, focus.completed == nil, incomingSchedule == nil, !focus.showSetup,
               social.incomingInvite == nil else {
-            focus.errorMessage = "いま開いている集中や画面を終えてから、もう一度試してください。"
+            focus.errorMessage = "いまの集中や開いている画面を終えてからもう一度試してください。"
             return
         }
         switch request {

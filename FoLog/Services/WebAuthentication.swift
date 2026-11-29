@@ -6,10 +6,10 @@ enum WebAuthenticationError: LocalizedError {
     case invalidCallback, expired, wrongAccount, unavailable
     var errorDescription: String? {
         switch self {
-        case .invalidCallback: "ログインを確認できませんでした。もう一度試してね。"
-        case .expired: "ログインの時間が切れました。もう一度試してね。"
+        case .invalidCallback: "ログインを確認できませんでした。もう一度試してください。"
+        case .expired: "ログインの時間が切れました。もう一度試してください。"
         case .wrongAccount: "現在と同じアカウントで本人確認してください。"
-        case .unavailable: "ログイン画面を開けませんでした。もう一度試してね。"
+        case .unavailable: "ログイン画面を開けませんでした。もう一度試してください。"
         }
     }
 }

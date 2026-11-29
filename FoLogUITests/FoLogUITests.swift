@@ -87,7 +87,7 @@ final class FoLogUITests: XCTestCase {
         let next = app.buttons["introNextBeat"]
         XCTAssertTrue(next.isHittable)
         XCTAssertFalse(app.buttons["introHero"].isHittable)
-        let headlines = ["置いて、撮るだけ。", "25分が、10秒の動画に。", "友だちの「いま」が見える。"]
+        let headlines = ["勉強する手元を撮ろう", "25分の勉強が10秒の動画になる", "勉強中の友だちが見える"]
         let headline = app.staticTexts["introHeadline"]
         guard var index = headlines.firstIndex(of: headline.label) else {
             return XCTFail("The current introduction scene must have a headline")
@@ -144,7 +144,7 @@ final class FoLogUITests: XCTestCase {
         let motion = app.buttons["welcomeMotion"]
         motion.tap()
         XCTAssertEqual(motion.label, "アニメーションを再生")
-        let headlines = ["置いて、撮るだけ。", "25分が、10秒の動画に。", "友だちの「いま」が見える。"]
+        let headlines = ["勉強する手元を撮ろう", "25分の勉強が10秒の動画になる", "勉強中の友だちが見える"]
         let sample = app.buttons["introHero"], headline = app.staticTexts["introHeadline"]
         XCTAssertTrue(sample.isHittable)
         var index = Int((sample.value as? String)?.prefix(1) ?? "") ?? 0
@@ -390,8 +390,8 @@ final class FoLogUITests: XCTestCase {
         let modelSettings = app.buttons["AI自動分類"]
         XCTAssertTrue(modelSettings.waitForExistence(timeout: 5))
         scrollTo(modelSettings, in: app); modelSettings.tap()
-        XCTAssertTrue(app.staticTexts["未インストール"].waitForExistence(timeout: 5) || app.staticTexts["インストール済み"].exists)
-        XCTAssertTrue(app.buttons["installAI"].exists || app.staticTexts["準備完了"].exists)
+        XCTAssertTrue(app.staticTexts["未ダウンロード"].waitForExistence(timeout: 5) || app.staticTexts["ダウンロード済み"].exists)
+        XCTAssertTrue(app.buttons["installAI"].exists || app.staticTexts["準備OK"].exists)
         capture("model-install", app)
     }
     func testReflectionScoreRespondsToSelfRatingAndPersists() {
@@ -418,7 +418,7 @@ final class FoLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 15))
         app.buttons["startFocus"].tap()
         XCTAssertTrue(app.buttons["installAI"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["開始するにはインストールが必要です"].exists)
+        XCTAssertTrue(app.staticTexts["始めるにはダウンロードが必要です"].exists)
         XCTAssertFalse(app.buttons["startAfterAIInstall"].exists)
         XCTAssertFalse(app.staticTexts["端末内AI"].exists)
         XCTAssertFalse(app.staticTexts["LFM3-VL-2B"].exists)
@@ -551,7 +551,7 @@ final class FoLogUITests: XCTestCase {
         let timer = app.staticTexts["focusTimer"]
         XCTAssertTrue(timer.waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "focusTargetReached").firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["時間のみ記録"].exists)
+        XCTAssertTrue(app.staticTexts["時間だけ記録"].exists)
         XCTAssertTrue(app.buttons["一時停止"].isEnabled)
         let reachedTime = timer.label
         expectation(for: NSPredicate(format: "label != %@", reachedTime), evaluatedWith: timer)
