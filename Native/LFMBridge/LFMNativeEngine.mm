@@ -12,6 +12,25 @@
 #include <chrono>
 #include <vector>
 #include <string>
+#include <TargetConditionals.h>
+#if TARGET_OS_IOS
+#include <os/proc.h>
+#endif
+
+static bool hasVisionBatchHeadroom() {
+    constexpr size_t contextMiB = 256;
+    constexpr size_t extraBatchMiB = 24;
+    constexpr size_t reserveMiB = 256;
+    constexpr size_t requiredBytes = (contextMiB + extraBatchMiB + reserveMiB) * 1024 * 1024;
+#ifdef FOLOG_VISION_BENCHMARK
+    const size_t availableBytes = getenv("FOLOG_VISION_LOW_MEMORY") ? 0 : requiredBytes + 1;
+#elif TARGET_OS_IOS
+    const size_t availableBytes = os_proc_available_memory();
+#else
+    const size_t availableBytes = 0;
+#endif
+    return availableBytes > requiredBytes;
+}
 
 #ifdef FOLOG_VISION_BENCHMARK
 #include <cstdio>
@@ -96,23 +115,27 @@ static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv
     mp.n_gpu_layers = 99;
     _model = llama_model_load_from_file(model.UTF8String, mp);
     if (!_model) return [self fail:@"AIモデルを読み込めませんでした" error:error];
-    auto cp = llama_context_default_params();
-    cp.n_ctx = 4096; cp.n_batch = 576; cp.n_ubatch = 288;
-    cp.n_threads = 4; cp.n_threads_batch = 4;
-    cp.abort_callback = [](void *data) {
-        LFMNativeEngine *engine = (__bridge LFMNativeEngine *)data;
-        return engine->_cancelled.load() || std::chrono::steady_clock::now() > engine->_deadline;
-    };
-    cp.abort_callback_data = (__bridge void *)self;
-    _deadline = std::chrono::steady_clock::now() + std::chrono::minutes(3);
-    _context = llama_init_from_model(_model, cp);
     auto vp = mtmd_context_params_default();
     vp.use_gpu = true; vp.n_threads = 4; vp.print_timings = false;
     vp.image_max_tokens = 1024;
     _vision = mtmd_init_from_file(projector.UTF8String, _model, vp);
-    if (!_context || !_vision || !mtmd_support_vision(_vision)) {
+    if (_vision && mtmd_support_vision(_vision)) {
+        auto cp = llama_context_default_params();
+        auto largerBatch = hasVisionBatchHeadroom();
+        cp.n_ctx = 4096;
+        cp.n_batch = largerBatch ? 576 : 512;
+        cp.n_ubatch = largerBatch ? 288 : 256;
+        cp.n_threads = 4; cp.n_threads_batch = 4;
+        cp.abort_callback = [](void *data) {
+            LFMNativeEngine *engine = (__bridge LFMNativeEngine *)data;
+            return engine->_cancelled.load() || std::chrono::steady_clock::now() > engine->_deadline;
+        };
+        cp.abort_callback_data = (__bridge void *)self;
+        _deadline = std::chrono::steady_clock::now() + std::chrono::minutes(3);
+        _context = llama_init_from_model(_model, cp);
+    }
+    if (!_context) {
         if (_vision) { mtmd_free(_vision); _vision = nullptr; }
-        if (_context) { llama_free(_context); _context = nullptr; }
         llama_model_free(_model); _model = nullptr;
         return [self fail:@"画像AIを準備できませんでした" error:error];
     }
