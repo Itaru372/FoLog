@@ -196,7 +196,7 @@ enum FocusReason: String, Codable {
     var label: String {
         switch self {
         case .engaged: "学習・作業の様子を確認"
-        case .lowMotion: "30秒以上、手元の変化が小さい"
+        case .lowMotion: "手元の変化が30秒以上小さい"
         case .distraction: "別の活動の様子を確認"
         case .absent: "離席の様子を確認"
         case .unclear: "手元や活動がはっきりしない"

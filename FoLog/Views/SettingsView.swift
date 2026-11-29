@@ -44,8 +44,8 @@ struct SettingsView: View {
                             }.accessibilityLabel("通知").accessibilityValue(reminderMode.label).accessibilityIdentifier("notificationSettings")
                             rowDivider
                             NavigationLink { AIModelView() } label: {
-                                settingsRow("AI自動分類", symbol: "sparkles", value: installer.installed ? "準備OK" : "未インストール")
-                            }.accessibilityLabel("AI自動分類").accessibilityValue(installer.installed ? "準備OK" : "未インストール")
+                                settingsRow("AI自動分類", symbol: "sparkles", value: installer.installed ? "準備OK" : "未ダウンロード")
+                            }.accessibilityLabel("AI自動分類").accessibilityValue(installer.installed ? "準備OK" : "未ダウンロード")
                         }
                     }
                     settingsSection("友だち") {
@@ -56,7 +56,7 @@ struct SettingsView: View {
                                 .padding(.horizontal, Space.md).padding(.vertical, 12)
                                 .accessibilityIdentifier("sharePresenceSetting")
                         }
-                        Text("オンにすると、集中しているあいだ「勉強してる」などが友だちに見えます。").font(.footnote).foregroundStyle(Palette.secondary)
+                        Text("集中しているあいだ「勉強してる」などが友だちに見えます。").font(.footnote).foregroundStyle(Palette.secondary)
                             .padding(.horizontal, 4).fixedSize(horizontal: false, vertical: true)
                     }
                     settingsSection("FoLogについて") {
@@ -279,7 +279,7 @@ struct PrivacyDetailsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 Text("プライバシー").font(.largeTitle.bold())
-                Text("FoLogにおける情報の取り扱いについて説明します。利用する機能によって、端末内で扱う情報と、外部サービスに送信する情報が異なります。")
+                Text("FoLogが扱う情報について説明します。使う機能によって、このiPhoneの中で扱う情報と外部サービスへ送る情報が変わります。")
                 privacySection("動画とカメラ", text: "「動画を残す」をオンにすると、手元の動画と表紙をこのiPhoneに保存します。撮影中の画像は、iPhone内で教科や活動を推定するためにも使います。判定用の画像自体は保存しません。動画は共有を選ぶまで送信しません。動画だけの削除は、動画画面のメニューからできます。")
                 privacySection("端末に保存する情報", text: "集中の開始・終了日時、取り組んだ時間、予定、活動や教科の判定、集中・停滞の推定、自己評価、手動で修正した内容をアプリ内に保存します。目標時間やアプリの設定も端末に保存します。個人の記録をアプリから自動で外部に送信することはありません。ただし、iOSのバックアップ設定によってはアプリのデータがバックアップに含まれる場合があります。")
                 privacySection("AIによる推定", text: "カメラの確認は10秒ごとを目標に行いますが、処理速度や端末の発熱などによって間隔が長くなる場合があります。動きが少ない状態が30秒以上続くと停滞と推定するため、考え中や読書中の時間も停滞と判定されることがあります。判定できなかった時間は未判定として扱います。判定は集中力や理解度を測定するものではなく、記録から修正できます。アプリを離れたときは記録を一時停止します。")

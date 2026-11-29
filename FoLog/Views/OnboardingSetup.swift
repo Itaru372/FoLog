@@ -89,7 +89,7 @@ struct OnboardingNameStep: View {
 
     var body: some View {
         let short = verticalSizeClass == .compact
-        OnboardingStepLayout(title: "名前をおしえて", detail: "友だちに見える名前。あとで変えられる。") {
+        OnboardingStepLayout(title: "名前をおしえて", detail: "友だちに表示される名前です。あとで変えられます。") {
             GlassEffectContainer(spacing: Space.md) {
                 VStack(spacing: Space.md) {
                     // On a short screen the avatar sits beside the field instead of above it.
@@ -188,7 +188,7 @@ struct OnboardingModelStep: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
-        OnboardingStepLayout(title: "教科は、AIがメモ", detail: "撮っているあいだ、教科や作業を自動で記録。判定はこのiPhoneの中だけ。") {
+        OnboardingStepLayout(title: "教科はAIがメモする", detail: "撮っているあいだの教科や作業を自動で記録します。判定はこのiPhoneの中で行います。") {
             VStack(spacing: verticalSizeClass == .compact ? Space.sm : Space.lg) {
                 ModelViewfinder()
                 ModelDownloadControl()
@@ -242,7 +242,7 @@ private struct ModelViewfinder: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("サンプル。手元の映像に、数学、勉強とメモが付いている。")
+            .accessibilityLabel("サンプル。手元の映像に「数学」「勉強」のメモが付いている。")
     }
 
     private func chip(_ text: String, symbol: String) -> some View {
@@ -263,9 +263,9 @@ private struct ModelDownloadControl: View {
     private var percent: Int { Int((installer.progress * 100).rounded(.down)) }
     private var note: String {
         switch phase {
-        case .ready: "オフラインでも使える。"
-        case .loading: installer.progress >= 0.999 ? "仕上げ中…" : "アプリは開いたままで。"
-        case .idle: installer.errorMessage ?? (installer.progress > 0 ? "中断したところから再開できる。" : "最初の撮影までに必要。Wi-Fiがおすすめ。")
+        case .ready: "オフラインでも使えます"
+        case .loading: installer.progress >= 0.999 ? "仕上げ中…" : "アプリを開いたままにしてください"
+        case .idle: installer.errorMessage ?? (installer.progress > 0 ? "中断したところから再開できます" : "最初に撮るまでに必要です。Wi-Fiがおすすめです。")
         }
     }
 
@@ -355,11 +355,11 @@ struct OnboardingGoalStep: View {
     }
 
     var body: some View {
-        OnboardingStepLayout(title: "1日どれくらい？", detail: "あとで変えられる。") {
+        OnboardingStepLayout(title: "1日の目標を決めよう", detail: "あとで変えられます") {
             VStack(spacing: Space.lg) {
                 readout
                 GoalDial(minutes: $minutes, stops: stops)
-                Text("\(session)分を、約\(max(1, Int((Double(minutes) / Double(max(1, session))).rounded())))回ぶん。")
+                Text("\(session)分で約\(max(1, Int((Double(minutes) / Double(max(1, session))).rounded())))回ぶん")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.75))
                     .monospacedDigit().contentTransition(.numericText(value: Double(minutes)))
             }
@@ -469,7 +469,7 @@ struct OnboardingReadyStep: View {
     @GestureState private var pull = CGSize.zero
 
     var body: some View {
-        OnboardingStepLayout(title: "準備OK", detail: "まずは1本、撮ってみよう。", finale: true) {
+        OnboardingStepLayout(title: "準備OK", detail: "まずは1本撮ってみよう", finale: true) {
             keepsake
         } note: {
             model
@@ -552,7 +552,7 @@ struct OnboardingReadyStep: View {
                 Label("AIをダウンロード中 \(percent)%", systemImage: "arrow.down.circle")
                     .monospacedDigit().contentTransition(.numericText(value: Double(percent)))
             } else {
-                Label("AIは、最初に撮る前にダウンロード", systemImage: "arrow.down.circle")
+                Label("AIは最初に撮る前にダウンロード", systemImage: "arrow.down.circle")
             }
         }
         .font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.75))

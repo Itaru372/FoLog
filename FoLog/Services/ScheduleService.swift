@@ -14,8 +14,8 @@ import SwiftData
         for schedule in schedules where schedule.enabled {
             for weekday in schedule.weekdays {
                 let content = UNMutableNotificationContent()
-                content.title = "少しだけ、始めてみよう"
-                content.body = "\(schedule.title) · \(schedule.durationMinutes)分。準備できたらタップしてね。"
+                content.title = "少しだけ始めてみよう"
+                content.body = "\(schedule.title) · \(schedule.durationMinutes)分。準備できたらタップしてください。"
                 content.userInfo = ["scheduleID": schedule.id.uuidString]
                 var components = DateComponents(); components.hour = schedule.hour; components.minute = schedule.minute; components.weekday = weekday
                 try await center.add(UNNotificationRequest(identifier: "focus.\(schedule.id).\(weekday)", content: content, trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: true)))

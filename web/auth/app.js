@@ -5,13 +5,13 @@ const element = id => document.getElementById(id);
 const stage = document.querySelector('main'), notice = element('error');
 let attempt, session, busy = false;
 const messages = {
-  passkey_disabled: 'ログインの準備中です。少し待ってから、もう一度試してね。',
+  passkey_disabled: 'ログインの準備中です。少し待ってからもう一度試してください。',
   email_address_not_authorized: '現在、このメールアドレスへの送信を準備中です。',
-  over_email_send_rate_limit: 'メールの送信間隔をあけて、もう一度試してね。',
-  over_request_rate_limit: '少し待ってから、もう一度試してね。',
+  over_email_send_rate_limit: '少し時間をあけてからもう一度送ってください。',
+  over_request_rate_limit: '少し待ってからもう一度試してください。',
   webauthn_credential_not_found: 'パスキーが見つかりませんでした。メールでアカウントを確認できます。',
-  webauthn_challenge_expired: '確認の時間が切れました。もう一度試してね。',
-  webauthn_credential_exists: 'このパスキーは登録済みです。メール認証で続けるか、別の保存先を選んでね。'
+  webauthn_challenge_expired: '確認の時間が切れました。もう一度試してください。',
+  webauthn_credential_exists: 'このパスキーは登録済みです。メールで続けるか別の保存先を選んでください。'
 };
 function show(view, focus) {
   notice.hidden = true;
@@ -23,7 +23,7 @@ function show(view, focus) {
 function showError(error) {
   notice.textContent = error.name === 'NotAllowedError' || error.message === 'cancelled'
     ? '認証をキャンセルしました。もう一度試せます。'
-    : messages[error.name === 'InvalidStateError' ? 'webauthn_credential_exists' : error.code] ?? '認証できませんでした。接続を確認して、もう一度試してね。';
+    : messages[error.name === 'InvalidStateError' ? 'webauthn_credential_exists' : error.code] ?? '認証できませんでした。接続を確認してもう一度試してください。';
   notice.hidden = false;
 }
 async function action(button, work) {
@@ -80,7 +80,7 @@ try {
     element('to-mail').textContent = 'メールで本人確認する';
     element('mail-hint').hidden = true;
     element('mail-title').textContent = 'メールで本人確認';
-    element('mail-description').textContent = '登録したメールアドレスに、確認リンクを送ります。';
+    element('mail-description').textContent = '登録したメールアドレスに確認リンクを送ります。';
   }
   if (fragment.has('access_token')) {
     const access = fragment.get('access_token'), refresh = fragment.get('refresh_token');

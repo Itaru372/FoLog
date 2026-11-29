@@ -205,15 +205,15 @@ struct SocialSignIn: View {
                 }.accessibilityHidden(true).padding(.bottom, Space.xs)
                 if !compact { Text("友だちとつながる").font(.title.bold()) }
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    point("clock", "見えるのは、時間と教科")
-                    point("dot.radiowaves.left.and.right", "「いま集中してる」は、オンにしたときだけ")
+                    point("clock", "友だちに見えるのは時間と教科")
+                    point("dot.radiowaves.left.and.right", "「いま集中してる」はオンにしたときだけ見える")
                     point("video.slash", "動画は自分で送るまで見えません")
                 }
             }
             Button { Task { await social.signInWithPasskey() } } label: {
                 Label(social.busy ? "ログイン中…" : "パスキーでログイン", systemImage: "person.badge.key.fill")
             }.buttonStyle(PrimaryButton()).disabled(social.busy).accessibilityIdentifier("passkeySignIn")
-            Text("はじめてなら、メールを確認してパスキーをつくります。").font(.footnote).foregroundStyle(Palette.secondary)
+            Text("はじめての人はメールを確認してパスキーをつくります。").font(.footnote).foregroundStyle(Palette.secondary)
                 .frame(maxWidth: .infinity, alignment: .center).multilineTextAlignment(.center)
         }
     }

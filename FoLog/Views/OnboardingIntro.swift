@@ -9,23 +9,23 @@ enum IntroBeat: Int, CaseIterable {
 
     var headline: String {
         switch self {
-        case .shoot: "置いて、\n撮るだけ。"
-        case .keep: "25分が、\n10秒の動画に。"
-        case .friends: "友だちの「いま」が\n見える。"
+        case .shoot: "勉強する手元を\n撮ろう"
+        case .keep: "25分の勉強が\n10秒の動画になる"
+        case .friends: "勉強中の友だちが\n見える"
         }
     }
     var detail: String {
         switch self {
-        case .shoot: "時間をえらんで、スマホを手元に向ける。"
-        case .keep: "1回ぶんも、1日ぶんも、あとで見返せる。"
-        case .friends: "伝わるのは「勉強してる」まで。動画は自分で送るときだけ。"
+        case .shoot: "時間を決めてスマホを机に向けるだけです"
+        case .keep: "1回ごとの動画も1日のまとめも見返せます"
+        case .friends: "友だちに伝わるのは「勉強してる」までです。動画は自分で送ったときだけ届きます。"
         }
     }
     // What the sample shows, for VoiceOver.
     var sample: String {
         switch self {
         case .shoot: "サンプル。机の上を撮りながら25分を数えている。"
-        case .keep: "サンプル。撮った動画が、1回ぶんと1日ぶんで残っている。"
+        case .keep: "サンプル。撮った動画が1回ぶんと1日ぶんで残っている。"
         case .friends: "サンプル。あおは勉強してる。はるは読書してる。ゆいは作業してる。"
         }
     }

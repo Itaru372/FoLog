@@ -16,8 +16,8 @@ enum FocusReminderMode: String, CaseIterable, Identifiable {
     var explanation: String {
         switch self {
         case .off: "戻る通知は送りません"
-        case .gentle: "離れて30秒後から、最大3回。戻ると止まります。"
-        case .frequent: "離れて10秒後から、最大6回。戻ると止まります。"
+        case .gentle: "離れて30秒後から最大3回送ります。戻ると止まります。"
+        case .frequent: "離れて10秒後から最大6回送ります。戻ると止まります。"
         }
     }
 }

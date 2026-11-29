@@ -450,7 +450,7 @@ struct FocusRoomView: View {
     @ViewBuilder private var notices: some View {
         if focus.awaySince != nil { FocusReturnCard() }
         if focus.thermalPaused && !paused {
-            RoomNotice(text: "発熱のため撮影とAIを休止中。時間は記録しています。") { EmptyView() }
+            RoomNotice(text: "iPhoneが熱いため撮影とAIを休んでいます。時間は記録しています。") { EmptyView() }
         } else if focus.active?.clipState == "unavailable" && !paused {
             RoomNotice(text: "カメラを使えません。時間は記録しています。") {
                 Button("設定を開く") {
