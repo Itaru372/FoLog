@@ -36,11 +36,21 @@ struct DeskResult: Codable, Equatable {
 
 // A finite token grammar: generation can choose values, but cannot add prose,
 // invent a category, or end before a complete JSON object.
-struct TokenChoiceConstraint {
+struct TokenChoiceConstraint: Sendable {
     private var choices: [[Int]]
     private var offset = 0
     let endToken: Int
     init(choices: [[Int]], endToken: Int) { self.choices = choices; self.endToken = endToken }
+    static func deskChoices(endToken: Int, encode: (String) -> [Int]) -> Self {
+        let choices = Activity.allCases.flatMap { activity in
+            Subject.allCases.flatMap { subject in
+                VisualCue.allCases.map { cue in
+                    encode("{\"activity\":\"\(activity.rawValue)\",\"subject\":\"\(subject.rawValue)\",\"cue\":\"\(cue.rawValue)\"}")
+                }
+            }
+        }
+        return Self(choices: choices, endToken: endToken)
+    }
     var allowedTokens: Set<Int> { Set(choices.map { offset < $0.count ? $0[offset] : endToken }) }
     mutating func accept(_ token: Int) {
         choices = choices.filter { offset < $0.count ? $0[offset] == token : token == endToken }
