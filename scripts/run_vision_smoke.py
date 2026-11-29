@@ -21,9 +21,13 @@ def main():
     parser.add_argument("modeldir", type=pathlib.Path, help="directory of verified 2B GGUF weights")
     parser.add_argument("--runs", type=int, default=5, help="fresh processes, each classifying the same five fixtures")
     parser.add_argument("--compare", type=pathlib.Path, help="baseline JSON; fail if any token or output differs")
+    parser.add_argument("--profile", action="store_true", help="profile the second fixture and print phase timings to stderr")
+    parser.add_argument("--diagnostics", action="store_true", help="show the inference backend diagnostics on stderr")
     options = parser.parse_args()
     if options.runs < 2:
         parser.error("--runs must be at least 2")
+    if options.profile and options.compare:
+        parser.error("--profile cannot be combined with --compare")
 
     root = pathlib.Path(__file__).resolve().parents[1]
     expected = (root / "Native/llama-revision.txt").read_text().strip()
@@ -44,7 +48,13 @@ def main():
         args += ["-framework", framework]
     subprocess.run(args + ["-o", binary], check=True)
     weights = [options.modeldir / f for f in ("LFM3-VL-2B-QAD-Q4_0.gguf", "mmproj-LFM3-VL-2B-F16.gguf")]
-    env = {k: v for k, v in os.environ.items() if k != "FOLOG_DIAGNOSTICS"}
+    env = {k: v for k, v in os.environ.items() if k not in ("FOLOG_DIAGNOSTICS", "FOLOG_VISION_PROFILE")}
+    if options.diagnostics:
+        env["FOLOG_DIAGNOSTICS"] = "1"
+    if options.profile:
+        env["FOLOG_VISION_PROFILE"] = "1"
+        print(subprocess.check_output([binary, *weights], env=env, text=True), end="")
+        return 0
     runs = [json.loads(subprocess.check_output([binary, *weights], env=env)) for _ in range(options.runs)]
     report = {
         "runs": runs,

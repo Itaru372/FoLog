@@ -14,7 +14,54 @@
 #include <string>
 
 #ifdef FOLOG_VISION_BENCHMARK
+#include <cstdio>
+
 void recordVisionBenchmarkTokens(const std::vector<llama_token> &tokens);
+bool shouldProfileVisionBenchmark();
+
+using BenchmarkClock = std::chrono::steady_clock;
+struct VisionProfile {
+    double encode = 0, imagePrefill = 0, textPrefill = 0;
+    size_t imageTokens = 0, textTokens = 0;
+
+    static double milliseconds(BenchmarkClock::time_point start) {
+        return std::chrono::duration<double, std::milli>(BenchmarkClock::now() - start).count();
+    }
+
+    int prefill(mtmd_context *vision, llama_context *context, const mtmd_input_chunks *chunks,
+                int batch, llama_pos *past) {
+        const size_t count = mtmd_input_chunks_size(chunks);
+        for (size_t i = 0; i < count; ++i) {
+            const auto chunk = mtmd_input_chunks_get(chunks, i);
+            int status;
+            auto start = BenchmarkClock::now();
+            if (mtmd_input_chunk_get_type(chunk) == MTMD_INPUT_CHUNK_TYPE_IMAGE) {
+                imageTokens += mtmd_input_chunk_get_n_tokens(chunk);
+                status = mtmd_encode_chunk(vision, chunk);
+                encode += milliseconds(start);
+                if (status) return status;
+                start = BenchmarkClock::now();
+                status = mtmd_helper_decode_image_chunk(vision, context, chunk, mtmd_get_output_embd(vision),
+                                                        *past, 0, batch, past, nullptr, nullptr);
+                llama_synchronize(context);
+                imagePrefill += milliseconds(start);
+            } else {
+                textTokens += mtmd_input_chunk_get_n_tokens(chunk);
+                status = mtmd_helper_eval_chunk_single(vision, context, chunk, *past, 0, batch, i + 1 == count, past);
+                llama_synchronize(context);
+                textPrefill += milliseconds(start);
+            }
+            if (status) return status;
+        }
+        return 0;
+    }
+
+    void report(double generation, size_t generatedTokens) const {
+        std::fprintf(stderr, "profile: image_encode_ms=%.3f image_prefill_ms=%.3f image_tokens=%zu text_prefill_ms=%.3f text_tokens=%zu generation_ms=%.3f generated_tokens=%zu ms_per_token=%.3f\n",
+                     encode, imagePrefill, imageTokens, textPrefill, textTokens, generation, generatedTokens,
+                     generatedTokens ? generation / generatedTokens : 0);
+    }
+};
 #endif
 
 static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv("FOLOG_DIAGNOSTICS")) fputs(text, stderr); }
@@ -50,7 +97,7 @@ static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv
     _model = llama_model_load_from_file(model.UTF8String, mp);
     if (!_model) return [self fail:@"AIモデルを読み込めませんでした" error:error];
     auto cp = llama_context_default_params();
-    cp.n_ctx = 4096; cp.n_batch = 512; cp.n_ubatch = 256;
+    cp.n_ctx = 4096; cp.n_batch = 576; cp.n_ubatch = 288;
     cp.n_threads = 4; cp.n_threads_batch = 4;
     cp.abort_callback = [](void *data) {
         LFMNativeEngine *engine = (__bridge LFMNativeEngine *)data;
@@ -88,7 +135,14 @@ static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv
     const mtmd_bitmap *bitmaps[] = {bitmap};
     int status = mtmd_tokenize(_vision, chunks, &input, bitmaps, 1);
     llama_pos past = 0;
-    if (status == 0) status = mtmd_helper_eval_chunks(_vision, _context, chunks, 0, 0, 512, true, &past);
+    const auto batch = llama_n_batch(_context);
+#ifdef FOLOG_VISION_BENCHMARK
+    const bool profile = shouldProfileVisionBenchmark();
+    VisionProfile timings;
+    if (profile && status == 0) status = timings.prefill(_vision, _context, chunks, batch, &past);
+    else
+#endif
+    if (status == 0) status = mtmd_helper_eval_chunks(_vision, _context, chunks, 0, 0, batch, true, &past);
     mtmd_input_chunks_free(chunks);
     mtmd_bitmap_free(bitmap);
     std::string result;
@@ -105,6 +159,7 @@ ws ::= [ \t\n\r]*
 #ifdef FOLOG_VISION_BENCHMARK
     std::vector<llama_token> tokens;
     tokens.reserve(96);
+    auto generationStart = BenchmarkClock::now();
 #endif
     for (int i = 0; status == 0 && i < 96 && !_cancelled && std::chrono::steady_clock::now() < _deadline; ++i) {
         auto token = llama_sampler_sample(sampler, _context, -1);
@@ -120,6 +175,9 @@ ws ::= [ \t\n\r]*
         status = llama_decode(_context, batch);
     }
     llama_sampler_free(sampler);
+#ifdef FOLOG_VISION_BENCHMARK
+    if (profile) timings.report(VisionProfile::milliseconds(generationStart), tokens.size());
+#endif
     llama_memory_clear(llama_get_memory(_context), true);
 #ifdef FOLOG_VISION_BENCHMARK
     recordVisionBenchmarkTokens(tokens);

@@ -7,6 +7,9 @@
 using Clock = std::chrono::steady_clock;
 static constexpr int side = 768;
 static NSMutableArray<NSNumber *> *sampledTokens;
+static bool profileCall;
+
+bool shouldProfileVisionBenchmark() { return profileCall; }
 
 void recordVisionBenchmarkTokens(const std::vector<llama_token> &tokens) {
     sampledTokens = [NSMutableArray arrayWithCapacity:tokens.size()];
@@ -88,7 +91,9 @@ int main(int argc, char **argv) {
         }
         double loadSeconds = elapsed(start);
         NSMutableArray *samples = [NSMutableArray array];
-        for (NSUInteger i = 0; i < names.count; ++i) {
+        const bool profile = getenv("FOLOG_VISION_PROFILE") != nullptr;
+        for (NSUInteger i = 0; i < (profile ? 2 : names.count); ++i) {
+            profileCall = profile && i == 1;
             sampledTokens = nil;
             start = Clock::now();
             NSString *result = [engine classifyRGB:images[i] width:side height:side error:&error];
