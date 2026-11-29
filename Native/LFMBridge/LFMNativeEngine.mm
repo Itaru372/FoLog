@@ -13,7 +13,12 @@
 #include <vector>
 #include <string>
 
+#ifdef FOLOG_VISION_BENCHMARK
+void recordVisionBenchmarkTokens(const std::vector<llama_token> &tokens);
+#endif
+
 static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv("FOLOG_DIAGNOSTICS")) fputs(text, stderr); }
+
 @implementation LFMNativeEngine {
     llama_model *_model;
     llama_context *_context;
@@ -97,8 +102,15 @@ ws ::= [ \t\n\r]*
 )GBNF";
     llama_sampler_chain_add(sampler, llama_sampler_init_grammar(vocab, grammar, "root"));
     llama_sampler_chain_add(sampler, llama_sampler_init_greedy());
+#ifdef FOLOG_VISION_BENCHMARK
+    std::vector<llama_token> tokens;
+    tokens.reserve(96);
+#endif
     for (int i = 0; status == 0 && i < 96 && !_cancelled && std::chrono::steady_clock::now() < _deadline; ++i) {
         auto token = llama_sampler_sample(sampler, _context, -1);
+#ifdef FOLOG_VISION_BENCHMARK
+        tokens.push_back(token);
+#endif
         if (llama_vocab_is_eog(vocab, token)) break;
         char piece[128];
         int n = llama_token_to_piece(vocab, token, piece, sizeof(piece), 0, true);
@@ -109,6 +121,9 @@ ws ::= [ \t\n\r]*
     }
     llama_sampler_free(sampler);
     llama_memory_clear(llama_get_memory(_context), true);
+#ifdef FOLOG_VISION_BENCHMARK
+    recordVisionBenchmarkTokens(tokens);
+#endif
     if (status != 0 || _cancelled || std::chrono::steady_clock::now() >= _deadline || result.find('}') == std::string::npos) {
         [self fail:@"この時間帯は判定できませんでした" error:error]; return nil;
     }
