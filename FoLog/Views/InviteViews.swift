@@ -139,8 +139,8 @@ struct InviteAcceptView: View {
                             .foregroundStyle(Palette.onYellow).frame(width: 72, height: 72).background(Palette.yellow, in: Circle())
                             .accessibilityHidden(true)
                         Text(friend ? "友だちになる？" : "グループに入る？").font(.title.bold()).padding(.top, Space.xs)
-                        Text(friend ? "おたがいが共有したログといまの活動が見えるようになります。"
-                                    : "グループのみんなと共有したログやいまの活動を見せあえます。友だちには自動で追加されません。")
+                        Text(friend ? "おたがいが共有したログと活動が見えるようになります。"
+                                    : "グループのみんなと共有したログや活動を見せあえます。友だちには自動で追加されません。")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.8))
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -149,7 +149,7 @@ struct InviteAcceptView: View {
                         Button { Task { await social.signInWithPasskey() } } label: {
                             Label(social.busy ? "ログイン中…" : "パスキーでログイン", systemImage: "person.badge.key.fill")
                         }.buttonStyle(PrimaryButton()).disabled(social.busy)
-                        Text("はじめての人はメールを確認してパスキーをつくります。").font(.footnote).foregroundStyle(Palette.secondary)
+                        Text("はじめての人はメールの確認から始めます。").font(.footnote).foregroundStyle(Palette.secondary)
                     } else {
                         Button(working ? "確認中…" : friend ? "友だちになる" : "グループに入る") {
                             working = true

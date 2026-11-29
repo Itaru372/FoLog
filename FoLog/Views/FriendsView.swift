@@ -213,7 +213,7 @@ struct SocialSignIn: View {
             Button { Task { await social.signInWithPasskey() } } label: {
                 Label(social.busy ? "ログイン中…" : "パスキーでログイン", systemImage: "person.badge.key.fill")
             }.buttonStyle(PrimaryButton()).disabled(social.busy).accessibilityIdentifier("passkeySignIn")
-            Text("はじめての人はメールを確認してパスキーをつくります。").font(.footnote).foregroundStyle(Palette.secondary)
+            Text("はじめての人はメールの確認から始めます。").font(.footnote).foregroundStyle(Palette.secondary)
                 .frame(maxWidth: .infinity, alignment: .center).multilineTextAlignment(.center)
         }
     }
