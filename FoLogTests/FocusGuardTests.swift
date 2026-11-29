@@ -3,6 +3,22 @@ import UserNotifications
 @testable import FoLog
 
 @MainActor final class FocusGuardTests: XCTestCase {
+    func testTimerOnlySessionNeverInitializesCamera() async {
+        var uptime: TimeInterval = 100
+        let focus = FocusCoordinator(modelIsReady: { true }, uptime: { uptime })
+        await focus.start(minutes: 25, cameraEnabled: false, liveActivityEnabled: false)
+        uptime += 10
+        focus.foregrounded()
+        XCTAssertEqual(focus.elapsed, 10)
+        XCTAssertNil(focus.camera)
+        XCTAssertNil(focus.active?.clipState)
+        focus.pause()
+        await focus.resume()
+        focus.finish()
+        XCTAssertNil(focus.camera)
+        XCTAssertNil(focus.completed?.clipState)
+    }
+
     func testTargetDoesNotPauseTheActiveClock() async {
         var uptime: TimeInterval = 100
         let focus = FocusCoordinator(modelIsReady: { true }, uptime: { uptime })

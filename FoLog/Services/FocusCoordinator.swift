@@ -50,7 +50,7 @@ import SwiftData
         if isPaused { return nil }
         return SharedActivity(lastResultAt.map { elapsed - $0 < 30 } == true ? latestResult?.activity : nil)
     }
-    @ObservationIgnored private(set) lazy var camera = CameraService()
+    @ObservationIgnored private(set) var camera: CameraService?
     @ObservationIgnored private var lfm: LFMService?
     private var clock = FocusClock()
     private var timer: Task<Void, Never>?
@@ -144,13 +144,15 @@ import SwiftData
             }
         }
         if cameraEnabled {
+            let camera = self.camera ?? CameraService()
+            self.camera = camera
             do { try await camera.beginRecording(id: session.id) }
             catch { session.clipState = "failed"; errorMessage = error.localizedDescription }
         }
-        guard generation == token, active?.id == session.id, !isPaused, !isResting else { camera.stop(); return }
+        guard generation == token, active?.id == session.id, !isPaused, !isResting else { camera?.stop(); return }
         thermalPaused = cameraEnabled && tooHot
-        let ready = cameraEnabled && !thermalPaused ? await camera.start() : false
-        guard generation == token, active?.id == session.id, !isPaused, !isResting else { camera.stop(); return }
+        let ready = cameraEnabled && !thermalPaused ? (await camera?.start() ?? false) : false
+        guard generation == token, active?.id == session.id, !isPaused, !isResting else { camera?.stop(); return }
         setCameraReady(ready)
     }
     private func setCameraReady(_ ready: Bool) {
@@ -163,18 +165,18 @@ import SwiftData
         guard let active else { return }
         let now = uptime()
         elapsed = clock.elapsed(at: now); active.activeSeconds = elapsed
-        if camera.recordingFailed { active.clipState = "failed" }
+        if recordWithCamera && camera?.recordingFailed == true { active.clipState = "failed" }
         let tooHot = self.tooHot
         if cameraReady && tooHot {
-            camera.stop(); cameraReady = false; thermalPaused = true; generation = UUID(); lfm?.cancel(); resetEvidence()
+            camera?.stop(); cameraReady = false; thermalPaused = true; generation = UUID(); lfm?.cancel(); resetEvidence()
             latestResult = nil; lastResultAt = nil
         }
         if thermalPaused && !tooHot && !isPaused && !isResting && !recoveringCamera {
             recoveringCamera = true
             let token = generation
             Task {
-                let ready = await camera.start(); recoveringCamera = false
-                guard generation == token, self.active != nil, !isPaused, !isResting else { camera.stop(); return }
+                let ready = await camera?.start() ?? false; recoveringCamera = false
+                guard generation == token, self.active != nil, !isPaused, !isResting else { camera?.stop(); return }
                 thermalPaused = false; setCameraReady(ready); nextSample = elapsed
             }
         }
@@ -201,7 +203,7 @@ import SwiftData
             guard self.generation == token else { return }
             self.isAnalyzing = true
             if self.latestResult == nil { self.aiStatus = "AIで判定中" }
-            guard var rgb = await self.camera.frame() else {
+            guard var rgb = await self.camera?.frame() else {
                 guard self.generation == token else { return }
                 self.resetEvidence(); self.aiStatus = "AIの判定待ち"; return
             }
@@ -245,7 +247,7 @@ import SwiftData
         reminders.cancel(); awaySince = nil
         resetEvidence(); latestResult = nil; lastResultAt = nil
         clock.pause(at: uptime()); elapsed = clock.accumulated
-        active?.activeSeconds = elapsed; aiStatus = ""; isPaused = true; generation = UUID(); lfm?.cancel(); camera.stop(); cameraReady = false
+        active?.activeSeconds = elapsed; aiStatus = ""; isPaused = true; generation = UUID(); lfm?.cancel(); camera?.stop(); cameraReady = false
         save()
         UIApplication.shared.isIdleTimerDisabled = false
         liveActivity.update(activityState)
@@ -262,8 +264,8 @@ import SwiftData
         isResting = false; restEnds = nil
         let tooHot = self.tooHot
         thermalPaused = recordWithCamera && tooHot
-        let ready = recordWithCamera && !tooHot ? await camera.start() : false
-        guard active != nil, generation == token, !isInBackground else { camera.stop(); return }
+        let ready = recordWithCamera && !tooHot ? (await camera?.start() ?? false) : false
+        guard active != nil, generation == token, !isInBackground else { camera?.stop(); return }
         setCameraReady(ready)
         generation = UUID(); nextSample = elapsed; isPaused = false
         clock.start(at: uptime())
@@ -290,7 +292,7 @@ import SwiftData
             finalizingClip = Task {
                 await backgroundClipFinalization?.value
                 do {
-                    if let clip = try await camera.finishRecording() {
+                    if let clip = try await camera?.finishRecording() {
                         session.videoFile = clip.video; session.thumbnailFile = clip.thumbnail
                         session.videoSeconds = clip.duration; session.clipState = "ready"
                         if save() {
@@ -324,14 +326,14 @@ import SwiftData
             }
         } else {
             // Invalidate any camera startup that was awaiting permission while paused.
-            generation = UUID(); camera.stop(); cameraReady = false
+            generation = UUID(); camera?.stop(); cameraReady = false
         }
         UIApplication.shared.isIdleTimerDisabled = false
         let previousFinalization = backgroundClipFinalization
         let shouldSeal = recordWithCamera
         let sealing = Task {
             await previousFinalization?.value
-            if shouldSeal { await camera.sealRecordingSegment() }
+            if shouldSeal { await camera?.sealRecordingSegment() }
         }
         backgroundClipFinalization = sealing
         // Complete the writer and small OS scheduling/update operations before suspension.
