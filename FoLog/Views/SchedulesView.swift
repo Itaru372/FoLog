@@ -88,7 +88,7 @@ struct ScheduleEditor: View {
                 }
                 Section { Text("通知から集中の設定を開きます").font(.footnote).foregroundStyle(Palette.secondary) }
             }
-            .navigationTitle(existing == nil ? "予定を作る" : "予定を編集").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(existing == nil ? "予定をつくる" : "予定を編集").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("保存") { save() }.disabled(days.isEmpty || title.trimmingCharacters(in: .whitespaces).isEmpty) }
@@ -101,7 +101,7 @@ struct ScheduleEditor: View {
         let components = Calendar.current.dateComponents([.hour, .minute], from: time)
         if let existing { existing.title = String(title.prefix(40)); existing.hour = components.hour ?? 19; existing.minute = components.minute ?? 0; existing.weekdays = Array(days); existing.durationMinutes = minutes; existing.subject = subject.rawValue }
         else { context.insert(FocusSchedule(title: String(title.prefix(40)), hour: components.hour ?? 19, minute: components.minute ?? 0, weekdays: Array(days), durationMinutes: minutes, subject: subject)) }
-        do { try context.save() } catch { saveFailure = "空き容量を確認して、もう一度お試しください。"; return }
+        do { try context.save() } catch { saveFailure = "空き容量を確認してもう一度試してください。"; return }
         Task { do { try await service.update(try context.fetch(FetchDescriptor<FocusSchedule>())); dismiss() } catch { savedNotice = error.localizedDescription } }
     }
 }

@@ -297,7 +297,7 @@ struct GroupDetailView: View {
                     Card {
                         Text("メンバーを招待").font(.title3.bold())
                         InviteQRCode(invite: invite).frame(maxWidth: .infinity)
-                        Text("24時間・1人まで。使うと無効になります。").font(.footnote).foregroundStyle(Palette.secondary)
+                        Text("24時間以内に1人だけ使えます。使うと無効になります。").font(.footnote).foregroundStyle(Palette.secondary)
                         ShareLink(item: invite.url) { Label("リンクを送る", systemImage: "square.and.arrow.up") }.buttonStyle(SolidButton())
                     }
                 }

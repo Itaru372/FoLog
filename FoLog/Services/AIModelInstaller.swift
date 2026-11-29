@@ -6,7 +6,7 @@ import Observation
     let choice: AIModelChoice
     var installed: Bool
     var progress = 0.0
-    var status = "AI自動分類を準備します"
+    var status = "AIを準備します"
     var errorMessage: String?
     var downloading = false
     private var task: Task<Void, Never>?
@@ -50,10 +50,10 @@ import Observation
                 #if !targetEnvironment(simulator)
                 try? AIModelChoice.removeObsoleteModels()
                 #endif
-                installed = true; progress = 1; status = "準備できたよ。オフラインでも使えます。"
-            } catch is CancellationError { status = "ダウンロードを中断しました。もう一度続けられます。" }
-            catch let error as URLError where error.code == .cancelled { status = "ダウンロードを中断しました。もう一度続けられます。" }
-            catch { installed = false; errorMessage = error.localizedDescription; status = "AIを準備できませんでした。もう一度試してね。" }
+                installed = true; progress = 1; status = "準備できました。オフラインでも使えます。"
+            } catch is CancellationError { status = "ダウンロードを中断しました。つづきから再開できます。" }
+            catch let error as URLError where error.code == .cancelled { status = "ダウンロードを中断しました。つづきから再開できます。" }
+            catch { installed = false; errorMessage = error.localizedDescription; status = "AIを準備できませんでした。もう一度試してください。" }
             downloading = false; task = nil
         }
     }
@@ -112,16 +112,16 @@ private enum ModelDownloader {
             if verifiedFiles.contains(file.rfilename) {
                 completed += expected; continue
             }
-            progress(Double(completed) / Double(max(1, required)), "AI自動分類をダウンロード中…")
+            progress(Double(completed) / Double(max(1, required)), "AIをダウンロード中…")
             let url = URL(string: "https://huggingface.co/\(choice.repository)/resolve/\(choice.revision)/\(file.rfilename)")!
             var request = URLRequest(url: url); request.timeoutInterval = 600
             let base = completed
             let (temporary, response) = try await ModelFileDownload.fetch(request, resumeFile: destination.appending(path: file.rfilename + ".resume")) { fraction in
-                progress(Double(base + Int64(Double(expected) * fraction)) / Double(max(1, required)), "AI自動分類をダウンロード中…")
+                progress(Double(base + Int64(Double(expected) * fraction)) / Double(max(1, required)), "AIをダウンロード中…")
             }
             defer { try? fm.removeItem(at: temporary) }
             try validate(response); try Task.checkCancellation()
-            guard try await verified(temporary, file: file) else { throw failure("ダウンロードしたAIを確認できませんでした。再試行してね。") }
+            guard try await verified(temporary, file: file) else { throw failure("ダウンロードしたAIを確認できませんでした。もう一度試してください。") }
             if fm.fileExists(atPath: output.path) { try fm.removeItem(at: output) }
             try fm.moveItem(at: temporary, to: output)
             completed += expected
@@ -144,7 +144,7 @@ private enum ModelDownloader {
         return true
     }
     static func validate(_ response: URLResponse) throws {
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw failure("Hugging Faceに接続できませんでした。") }
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw failure("ダウンロード先に接続できませんでした。") }
     }
     static func failure(_ message: String) -> NSError { NSError(domain: "FoLog.Model", code: 1, userInfo: [NSLocalizedDescriptionKey: message]) }
 }

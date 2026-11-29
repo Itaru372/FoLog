@@ -28,7 +28,7 @@ enum FocusSubjectOption: String, AppEnum {
 
 struct PrepareFocusIntent: AppIntent {
     static let title: LocalizedStringResource = "集中を準備する"
-    static let description = IntentDescription("時間と教科を選んで、FoLogの集中準備画面を開きます。カメラと開始はアプリで確認します。")
+    static let description = IntentDescription("時間と教科を選んでFoLogの準備画面を開きます。カメラと開始はアプリで確認します。")
     static let openAppWhenRun = true
     @available(iOS 26.0, *) static var supportedModes: IntentModes { .foreground }
 
@@ -38,7 +38,7 @@ struct PrepareFocusIntent: AppIntent {
     var subject: FocusSubjectOption
 
     static var parameterSummary: some ParameterSummary {
-        Summary("\(\.$subject)を\(\.$minutes)分、集中する準備")
+        Summary("\(\.$subject)を\(\.$minutes)分集中する準備")
     }
 
     @MainActor func perform() async throws -> some IntentResult {
@@ -84,7 +84,7 @@ struct TodayFocusTotal {
 
 struct GetTodayFocusIntent: AppIntent {
     static let title: LocalizedStringResource = "今日の集中時間を確認する"
-    static let description = IntentDescription("今日開始して保存した記録の回数と時間を答えます。進行中の集中、休憩、一時停止は含みません。AIによる集中率とは異なります。")
+    static let description = IntentDescription("今日開始して保存した記録の回数と時間を答えます。進行中の集中や休憩と一時停止は含みません。AIによる集中率とは異なります。")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
     @available(iOS 26.0, *) static var supportedModes: IntentModes { .background }
 
@@ -92,12 +92,12 @@ struct GetTodayFocusIntent: AppIntent {
         let container = try FoLogStore.container.get()
         let total = try TodayFocusTotal.read(in: container.mainContext)
         if total.count == 0 {
-            return .result(value: 0, dialog: "今日の保存済みの記録は、まだありません。")
+            return .result(value: 0, dialog: "今日保存した記録はまだありません。")
         }
         if total.minutes == 0 {
-            return .result(value: 0, dialog: "今日は\(total.count)回、合計1分未満の時間を記録しました。")
+            return .result(value: 0, dialog: "今日は\(total.count)回で合計1分未満を記録しました。")
         }
-        return .result(value: total.minutes, dialog: "今日は\(total.count)回、合計\(total.minutes)分の時間を記録しました。")
+        return .result(value: total.minutes, dialog: "今日は\(total.count)回で合計\(total.minutes)分を記録しました。")
     }
 }
 

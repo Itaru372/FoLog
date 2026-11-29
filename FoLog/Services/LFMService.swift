@@ -30,10 +30,10 @@ actor MLXService {
     nonisolated private let cancellation = InferenceCancellation()
     func prepare() async throws {
         #if targetEnvironment(simulator)
-        throw NSError(domain: "FoLog", code: 2, userInfo: [NSLocalizedDescriptionKey: "画像AIは実機のiPhoneで使えます。シミュレーターではタイマーを利用してね。"])
+        throw NSError(domain: "FoLog", code: 2, userInfo: [NSLocalizedDescriptionKey: "画像AIは実機のiPhoneで使えます。シミュレーターではタイマーだけ使えます。"])
         #else
         guard container == nil else { return }
-        guard choice.downloaded else { throw NSError(domain: "FoLog", code: 1, userInfo: [NSLocalizedDescriptionKey: "設定の「AI自動分類」からインストールしてください。"] ) }
+        guard choice.downloaded else { throw NSError(domain: "FoLog", code: 1, userInfo: [NSLocalizedDescriptionKey: "設定の「AI自動分類」からダウンロードしてください。"] ) }
         Memory.cacheLimit = 32 * 1024 * 1024
         container = try await Self.loadLocalModel(choice.directory)
         #endif
@@ -137,7 +137,7 @@ actor GGUFService {
 
     func prepare() async throws {
         #if targetEnvironment(simulator)
-        throw NSError(domain: "FoLog", code: 2, userInfo: [NSLocalizedDescriptionKey: "画像AIは実機のiPhoneで使えます。シミュレーターではタイマーを利用してね。"])
+        throw NSError(domain: "FoLog", code: 2, userInfo: [NSLocalizedDescriptionKey: "画像AIは実機のiPhoneで使えます。シミュレーターではタイマーだけ使えます。"])
         #else
         guard !ready else { return }
         guard choice.downloaded else { throw NSError(domain: "FoLog", code: 1, userInfo: [NSLocalizedDescriptionKey: "AI自動分類の準備が必要です。"]) }

@@ -106,7 +106,7 @@ struct ReflectionView: View {
     private func advance(to next: Int) {
         session.selfRating = rating
         do { try context.save(); step = next }
-        catch { saveError = "保存できませんでした。もう一度ためしてください。" }
+        catch { saveError = "保存できませんでした。もう一度試してください。" }
     }
     private func finishReflection(_ value: Int?) {
         session.selfRating = value
@@ -403,7 +403,7 @@ private struct SessionSharingCard: View {
         let status = social.shareStatus(identity, jobs: pendingJobs)
         Card {
             Text("友だちに見せる").font(.headline)
-            Text("見えるのは時間と教科だけ。動画やスコアは送りません。").font(.caption).foregroundStyle(Palette.secondary)
+            Text("見えるのは時間と教科だけです。動画やスコアは送りません。").font(.caption).foregroundStyle(Palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             switch status {
             case .checking:
@@ -504,7 +504,7 @@ struct FocusReportView: View {
                 durationRow("別のこと・離席", seconds: summary.distracted + summary.away, symbol: "arrow.turn.up.right.circle.fill", color: FocusState.away.color)
                 durationRow("未判定", seconds: summary.unknown, symbol: "circle.dotted", color: Palette.secondary)
             }
-            Text("停滞は、動きの少なさからの推定です。下の記録をタップすると直せます。")
+            Text("停滞は動きの少なさから推定しています。下の記録をタップすると直せます。")
                 .font(.caption).foregroundStyle(Palette.secondary).lineSpacing(3)
         }
     }
@@ -529,7 +529,7 @@ struct FocusReportView: View {
                 Text("/ 100").font(.title3.bold()).foregroundStyle(.white.opacity(0.7))
             }.accessibilityElement(children: .combine).accessibilityIdentifier("focusScoreGroup")
             FocusMeter(progress: Double(counted ?? score ?? 0) / 100)
-            Text(!summary.canScore ? "AIの判定が足りず、スコアは出せません" : rating == nil ? "実感を選ぶとスコアが出ます" : "AIの推定と、自分の実感から")
+            Text(!summary.canScore ? "AIの判定が足りないためスコアは出せません" : rating == nil ? "実感を選ぶとスコアが出ます" : "AIの推定と自分の実感から計算")
                 .font(.subheadline).foregroundStyle(.white.opacity(0.75))
             Rectangle().fill(.white.opacity(0.22)).frame(height: 1).padding(.vertical, 2)
             HStack(alignment: .top, spacing: Space.md) {

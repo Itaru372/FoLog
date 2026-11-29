@@ -9,7 +9,7 @@ import SwiftData
     var isResting = false
     var restRemaining = 0
     var cameraReady = false
-    private(set) var aiStatus = "時間のみ記録"
+    private(set) var aiStatus = "時間だけ記録"
     var latestResult: DeskResult?
     var errorMessage: String?
     var showSetup = false
@@ -104,7 +104,7 @@ import SwiftData
         await backgroundClipFinalization?.value
         guard active == nil, !isInBackground else { return }
         guard modelIsReady() else {
-            errorMessage = "開始するにはAI自動分類のインストールが必要です。"
+            errorMessage = "始めるにはAIのダウンロードが必要です。"
             return
         }
         self.reminderMode = reminderMode
@@ -113,7 +113,7 @@ import SwiftData
         session.clipState = cameraEnabled ? "recording" : nil
         recordWithCamera = cameraEnabled
         thermalPaused = false
-        aiStatus = cameraEnabled ? "カメラを準備中" : "時間のみ記録"
+        aiStatus = cameraEnabled ? "カメラを準備中" : "時間だけ記録"
         context?.insert(session); active = session; completed = nil
         clock = FocusClock(); elapsed = 0; isPaused = false; isResting = false; targetReached = false
         resetEvidence(); lastInferenceSeconds = nil
@@ -152,7 +152,7 @@ import SwiftData
         cameraReady = ready
         if ready, active?.clipState == "unavailable" { active?.clipState = "recording" }
         if recordWithCamera && !ready && !thermalPaused && active?.clipState != "failed" { active?.clipState = "unavailable" }
-        aiStatus = !ready ? "時間のみ記録" : AIModelChoice.current.installed ? "AIの判定待ち" : "AIを使えません"
+        aiStatus = !ready ? "時間だけ記録" : AIModelChoice.current.installed ? "AIの判定待ち" : "AIを使えません"
     }
     private func tick() {
         guard let active else { return }
