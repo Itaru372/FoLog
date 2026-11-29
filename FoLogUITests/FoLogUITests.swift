@@ -7,6 +7,26 @@ final class FoLogUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
     }
 
+    func testOnboardingLaunchPerformance() {
+        measureLaunch(onboarded: false, button: "welcomeMotion")
+    }
+
+    func testHomeLaunchPerformance() {
+        measureLaunch(onboarded: true, button: "startFocus")
+    }
+
+    private func measureLaunch(onboarded: Bool, button: String) {
+        let app = XCUIApplication()
+        app.launchArguments = ["-onboarded", onboarded ? "YES" : "NO"]
+        let options = XCTMeasureOptions()
+        options.iterationCount = 10
+        measure(metrics: [XCTApplicationLaunchMetric()], options: options) {
+            app.launch()
+            XCTAssertTrue(app.buttons[button].waitForExistence(timeout: 10))
+            app.terminate()
+        }
+    }
+
     func testResizingKeepsDurationAndActiveSession() {
         let device = XCUIDevice.shared
         device.orientation = .portrait

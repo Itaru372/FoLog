@@ -50,8 +50,8 @@ import SwiftData
         if isPaused { return nil }
         return SharedActivity(lastResultAt.map { elapsed - $0 < 30 } == true ? latestResult?.activity : nil)
     }
-    let camera = CameraService()
-    private let lfm = LFMService()
+    @ObservationIgnored private(set) lazy var camera = CameraService()
+    @ObservationIgnored private var lfm: LFMService?
     private var clock = FocusClock()
     private var timer: Task<Void, Never>?
     private var inference: Task<Void, Never>?
@@ -83,13 +83,18 @@ import SwiftData
         guard !attached else { return }
         attached = true
         self.context = context
-        let sessions = (try? context.fetch(FetchDescriptor<FocusSession>())) ?? []
-        for session in sessions where session.endedAt == nil {
-            session.state = "interrupted"; session.endedAt = .now
-            if session.clipState == "recording" { session.clipState = "failed" }
+        let descriptor = FetchDescriptor<FocusSession>(predicate: #Predicate {
+            $0.endedAt == nil || $0.clipState == "creating"
+        })
+        let sessions = (try? context.fetch(descriptor)) ?? []
+        for session in sessions {
+            if session.endedAt == nil {
+                session.state = "interrupted"; session.endedAt = .now
+                if session.clipState == "recording" { session.clipState = "failed" }
+            }
+            if session.clipState == "creating" { session.clipState = "failed" }
         }
-        for session in sessions where session.clipState == "creating" { session.clipState = "failed" }
-        save()
+        if !sessions.isEmpty { save() }
         await reminders.clearStale()
         await liveActivity.clearStale()
     }
@@ -161,7 +166,7 @@ import SwiftData
         if camera.recordingFailed { active.clipState = "failed" }
         let tooHot = self.tooHot
         if cameraReady && tooHot {
-            camera.stop(); cameraReady = false; thermalPaused = true; generation = UUID(); lfm.cancel(); resetEvidence()
+            camera.stop(); cameraReady = false; thermalPaused = true; generation = UUID(); lfm?.cancel(); resetEvidence()
             latestResult = nil; lastResultAt = nil
         }
         if thermalPaused && !tooHot && !isPaused && !isResting && !recoveringCamera {
@@ -207,8 +212,10 @@ import SwiftData
             let interval = self.previousSampleAt.map { capturedAt - $0 } ?? 0
             let motion = self.previousSignature.flatMap { signature.difference(from: $0) }
             let began = self.uptime()
+            let lfm = self.lfm ?? LFMService()
+            self.lfm = lfm
             do {
-                let result = try await self.lfm.classify(rgb)
+                let result = try await lfm.classify(rgb)
                 guard self.generation == token, !self.isPaused, !self.isResting, let session = self.active else { return }
                 let seconds = self.uptime() - began
                 let decision = self.evidence.evaluate(result: result, motion: motion, interval: interval, usable: signature.usable)
@@ -238,7 +245,7 @@ import SwiftData
         reminders.cancel(); awaySince = nil
         resetEvidence(); latestResult = nil; lastResultAt = nil
         clock.pause(at: uptime()); elapsed = clock.accumulated
-        active?.activeSeconds = elapsed; aiStatus = ""; isPaused = true; generation = UUID(); lfm.cancel(); camera.stop(); cameraReady = false
+        active?.activeSeconds = elapsed; aiStatus = ""; isPaused = true; generation = UUID(); lfm?.cancel(); camera.stop(); cameraReady = false
         save()
         UIApplication.shared.isIdleTimerDisabled = false
         liveActivity.update(activityState)
