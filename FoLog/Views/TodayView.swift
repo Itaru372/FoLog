@@ -414,7 +414,7 @@ struct FocusRoomView: View {
 
     private var backdrop: some View {
         ZStack {
-            if focus.cameraReady && showCamera { CameraPreview(camera: focus.camera) }
+            if focus.cameraReady && showCamera, let camera = focus.camera { CameraPreview(camera: camera) }
             else { StageField() }
             // Keeps white type readable over any desk, lamp or page.
             LinearGradient(stops: [

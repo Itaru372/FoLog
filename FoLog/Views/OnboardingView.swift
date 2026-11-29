@@ -17,6 +17,7 @@ enum OnboardingStep: Int, CaseIterable {
 // The yellow button never moves; only what it says changes.
 struct OnboardingView: View {
     var includesSetup = false
+    var prepareHome: () -> Void = {}
     let done: () -> Void
     @Environment(AIModelInstaller.self) private var installer
     @Environment(SocialService.self) private var social
@@ -105,6 +106,9 @@ struct OnboardingView: View {
             if includesSetup, let requested = OnboardingStep.requested { step = requested }
             #endif
             arrived = true
+        }
+        .onChange(of: step, initial: true) { _, step in
+            if step == .ready { prepareHome() }
         }
         .alert("保存できませんでした", isPresented: Binding(get: { social.errorMessage != nil && step == .name }, set: { if !$0 { social.errorMessage = nil } })) {
             Button("OK") { social.errorMessage = nil }
