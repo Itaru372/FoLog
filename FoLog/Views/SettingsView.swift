@@ -56,7 +56,7 @@ struct SettingsView: View {
                                 .padding(.horizontal, Space.md).padding(.vertical, 12)
                                 .accessibilityIdentifier("sharePresenceSetting")
                         }
-                        Text("集中しているあいだ「勉強してる」などが友だちに見えます。").font(.footnote).foregroundStyle(Palette.secondary)
+                        Text("オンのときは集中しているあいだ「勉強してる」などが友だちに見えます。").font(.footnote).foregroundStyle(Palette.secondary)
                             .padding(.horizontal, 4).fixedSize(horizontal: false, vertical: true)
                     }
                     settingsSection("FoLogについて") {
