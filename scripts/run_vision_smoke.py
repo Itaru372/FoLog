@@ -4,6 +4,7 @@ import os
 import pathlib
 import statistics
 import subprocess
+import tempfile
 
 
 def outputs(runs):
@@ -13,7 +14,9 @@ def outputs(runs):
 def compare_outputs(runs, baseline_runs):
     return {
         "run_counts_match": len(runs) == len(baseline_runs),
-        "outputs_identical": all(actual == baseline for actual, baseline in zip(outputs(runs), outputs(baseline_runs))),
+        "outputs_identical": bool(runs and baseline_runs) and all(
+            actual == baseline for actual, baseline in zip(outputs(runs), outputs(baseline_runs))
+        ),
     }
 
 
@@ -41,7 +44,6 @@ def main():
     actual = subprocess.check_output(["git", "-C", options.source, "rev-parse", "HEAD"], text=True).strip()
     if expected != actual:
         parser.error(f"expected llama.cpp {expected}, got {actual}")
-    binary = options.build / "vision_smoke"
     libs = sorted(options.build.rglob("*.a"))
     if not libs:
         parser.error("no static libraries found in build directory")
@@ -53,16 +55,18 @@ def main():
         args += ["-Xlinker", "-force_load", "-Xlinker", lib]
     for framework in ("Foundation", "Metal", "MetalKit", "Accelerate"):
         args += ["-framework", framework]
-    subprocess.run(args + ["-o", binary], check=True)
     weights = [options.modeldir / f for f in ("LFM3-VL-2B-QAD-Q4_0.gguf", "mmproj-LFM3-VL-2B-F16.gguf")]
     env = {k: v for k, v in os.environ.items() if k not in ("FOLOG_DIAGNOSTICS", "FOLOG_VISION_PROFILE")}
     if options.diagnostics:
         env["FOLOG_DIAGNOSTICS"] = "1"
-    if options.profile:
-        env["FOLOG_VISION_PROFILE"] = "1"
-        print(subprocess.check_output([binary, *weights], env=env, text=True), end="")
-        return 0
-    runs = [json.loads(subprocess.check_output([binary, *weights], env=env)) for _ in range(options.runs)]
+    with tempfile.TemporaryDirectory(prefix="vision-smoke-", dir=options.build) as directory:
+        binary = pathlib.Path(directory) / "vision_smoke"
+        subprocess.run(args + ["-o", binary], check=True)
+        if options.profile:
+            env["FOLOG_VISION_PROFILE"] = "1"
+            print(subprocess.check_output([binary, *weights], env=env, text=True), end="")
+            return 0
+        runs = [json.loads(subprocess.check_output([binary, *weights], env=env)) for _ in range(options.runs)]
     report = {
         "runs": runs,
         "load_seconds": summarize([r["load_seconds"] for r in runs]),
