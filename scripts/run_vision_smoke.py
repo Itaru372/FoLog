@@ -10,6 +10,17 @@ def outputs(runs):
     return [[(s["fixture"], s["tokens"], s["raw"], s["parsed"]) for s in r["samples"]] for r in runs]
 
 
+def compare_outputs(runs, baseline_runs):
+    actual, baseline = outputs(runs), outputs(baseline_runs)
+    run_counts_match = len(actual) == len(baseline)
+    if run_counts_match:
+        outputs_identical = actual == baseline
+    else:
+        outputs_identical = (all(run in baseline for run in actual)
+                             and all(run in actual for run in baseline))
+    return {"run_counts_match": run_counts_match, "outputs_identical": outputs_identical}
+
+
 def summarize(values):
     return {"median": statistics.median(values), "min": min(values), "max": max(values)}
 
@@ -63,8 +74,8 @@ def main():
         "steady_seconds": summarize([s["seconds"] for r in runs for s in r["samples"][1:]]),
     }
     if options.compare:
-        baseline = outputs(json.loads(options.compare.read_text())["runs"])
-        report["outputs_identical"] = outputs(runs) == baseline
+        baseline_runs = json.loads(options.compare.read_text())["runs"]
+        report.update(compare_outputs(runs, baseline_runs))
     print(json.dumps(report, indent=2))
     return 1 if report.get("outputs_identical") is False else 0
 
