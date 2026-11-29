@@ -34,36 +34,45 @@ struct RootView: View {
     @State private var homeProgressReady = false
     @State private var roomPresented = false
     @State private var shutterFrame = CGRect.zero
+    @State private var homePrepared = false
     @State private var folding = false
     @Namespace private var shutter
     var body: some View {
         @Bindable var focus = focus
-        TabView(selection: $tab) {
-            Tab("ホーム", systemImage: "house.fill", value: 0) {
-                NavigationStack {
-                    TodayView(scheduleService: scheduleService,
-                              pendingSessionID: focus.completed?.id ?? homeProgressSessionID,
-                              revealProgress: tab == 0 && homeProgressReady,
-                              shutter: shutter, shutterFrame: $shutterFrame) { id in
-                        if homeProgressSessionID == id { homeProgressSessionID = nil }
+        ZStack {
+            if onboarded || homePrepared {
+                TabView(selection: $tab) {
+                    Tab("ホーム", systemImage: "house.fill", value: 0) {
+                        NavigationStack {
+                            TodayView(scheduleService: scheduleService,
+                                      pendingSessionID: focus.completed?.id ?? homeProgressSessionID,
+                                      revealProgress: tab == 0 && homeProgressReady,
+                                      shutter: shutter, shutterFrame: $shutterFrame) { id in
+                                if homeProgressSessionID == id { homeProgressSessionID = nil }
+                            }
+                        }
+                    }
+                    Tab("ログ", systemImage: "film.stack", value: 1) {
+                        RecordsView()
+                    }
+                    Tab("友だち", systemImage: "person.2.fill", value: 2) {
+                        NavigationStack { FriendsView() }
                     }
                 }
-            }
-            Tab("ログ", systemImage: "film.stack", value: 1) {
-                RecordsView()
-            }
-            Tab("友だち", systemImage: "person.2.fill", value: 2) {
-                NavigationStack { FriendsView() }
+                .tabBarMinimizeBehavior(.onScrollDown)
+                .tint(Palette.interactive)
+                .foregroundStyle(Palette.ink)
+                .accessibilityHidden(!onboarded)
+            } else {
+                Color.clear
             }
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
-        .tint(Palette.interactive)
-        .foregroundStyle(Palette.ink)
-        // The first launch sits on top from the first frame, so the home screen is not seen before it.
-        .accessibilityHidden(!onboarded)
         .overlay {
             ZStack {
-                if !onboarded { OnboardingView(includesSetup: true) { finishOnboarding() }.transition(.opacity) }
+                if !onboarded {
+                    OnboardingView(includesSetup: true, prepareHome: prepareHome, done: finishOnboarding)
+                        .transition(.opacity)
+                }
             }
             // Under the curtain the swap is instant; without it the first launch fades away.
             .animation(folding ? nil : .easeOut(duration: 0.3), value: onboarded)
@@ -161,6 +170,13 @@ struct RootView: View {
             if phase == .background { focus.backgrounded(); Task { await social.presence(focusing: false) } }
             if phase == .active { focus.foregrounded() }
         }
+    }
+    private func prepareHome() {
+        guard !homePrepared else { return }
+        // Lay out the shutter while the last onboarding step still covers it.
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { homePrepared = true }
     }
     // The last step has already filled the screen with yellow, so the swap underneath is not seen.
     private func finishOnboarding() {

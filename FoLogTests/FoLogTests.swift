@@ -88,6 +88,36 @@ final class FoLogTests: XCTestCase {
         XCTAssertEqual(focus.elapsed, 0)
     }
 
+    @MainActor func testLaunchRecoversUnfinishedSessionsAndClipsWithoutChangingFinishedRecords() async throws {
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let interrupted = FocusSession(targetMinutes: 25)
+        interrupted.clipState = "recording"
+        let creating = FocusSession(targetMinutes: 25)
+        let finished = FocusSession(targetMinutes: 25)
+        let endedAt = Date.now
+        creating.endedAt = endedAt
+        creating.state = "finished"
+        creating.clipState = "creating"
+        finished.endedAt = endedAt
+        finished.state = "finished"
+        for session in [interrupted, creating, finished] { context.insert(session) }
+        try context.save()
+
+        await FocusCoordinator().attach(context)
+
+        XCTAssertEqual(interrupted.state, "interrupted")
+        XCTAssertNotNil(interrupted.endedAt)
+        XCTAssertEqual(interrupted.clipState, "failed")
+        XCTAssertEqual(creating.state, "finished")
+        XCTAssertEqual(creating.endedAt, endedAt)
+        XCTAssertEqual(creating.clipState, "failed")
+        XCTAssertEqual(finished.state, "finished")
+        XCTAssertEqual(finished.endedAt, endedAt)
+        XCTAssertNil(finished.clipState)
+    }
+
     @MainActor func testPrepareIntentTransfersParametersAndRejectsInvalidDuration() async throws {
         let router = FoLogSystemRouter.shared
         router.pending = nil
