@@ -24,7 +24,11 @@ private struct DeskJSONProcessor: LogitProcessor {
     mutating func didSample(token: MLXArray) { constraint.accept(token.item(Int.self)) }
 }
 actor MLXService {
-    private var container: MLXLMCommon.ModelContainer?
+    private struct LoadedModel: Sendable {
+        let container: MLXLMCommon.ModelContainer
+        let deskChoices: TokenChoiceConstraint?
+    }
+    private var loadedModel: LoadedModel?
     private let choice: AIModelChoice
     init(choice: AIModelChoice = .current) { self.choice = choice }
     nonisolated private let cancellation = InferenceCancellation()
@@ -32,16 +36,16 @@ actor MLXService {
         #if targetEnvironment(simulator)
         throw NSError(domain: "FoLog", code: 2, userInfo: [NSLocalizedDescriptionKey: "画像AIは実機のiPhoneで使えます。シミュレーターではタイマーだけ使えます。"])
         #else
-        guard container == nil else { return }
+        guard loadedModel == nil else { return }
         guard choice.downloaded else { throw NSError(domain: "FoLog", code: 1, userInfo: [NSLocalizedDescriptionKey: "設定の「AI自動分類」からダウンロードしてください。"] ) }
         Memory.cacheLimit = 32 * 1024 * 1024
-        container = try await Self.loadLocalModel(choice.directory)
+        loadedModel = try await Self.loadLocalModel(choice.directory)
         #endif
     }
     func classify(_ rgb: Data) async throws -> DeskResult {
         let token = cancellation.token()
         try await prepare()
-        guard token == cancellation.token(), let container else { throw CancellationError() }
+        guard token == cancellation.token(), let loadedModel else { throw CancellationError() }
         let dimension = CameraService.dimension
         guard rgb.count == dimension * dimension * 3 else { throw CancellationError() }
         let prompt = """
@@ -57,19 +61,13 @@ actor MLXService {
         When uncertain choose unknown and unclear. Never infer thoughts, concentration or understanding from a still image.
         """
         let cancellation = cancellation
-        let text: String = try await container.perform { context in
+        let deskChoices = loadedModel.deskChoices
+        let text: String = try await loadedModel.container.perform { context in
             let image = MLXArray(Array(rgb), [dimension, dimension, 3])
             let input = try await context.processor.prepare(input: UserInput(prompt: prompt, images: [.array(image)]))
-            guard let endToken = context.tokenizer.eosTokenId ?? context.configuration.eosTokenIds.first else { throw CancellationError() }
-            let choices = Activity.allCases.flatMap { activity in
-                Subject.allCases.flatMap { subject in
-                    VisualCue.allCases.map { cue in
-                        context.tokenizer.encode(text: "{\"activity\":\"\(activity.rawValue)\",\"subject\":\"\(subject.rawValue)\",\"cue\":\"\(cue.rawValue)\"}", addSpecialTokens: false)
-                    }
-                }
-            }
+            guard let deskChoices else { throw CancellationError() }
             let iterator = try TokenIterator(input: input, model: context.model,
-                processor: DeskJSONProcessor(constraint: .init(choices: choices, endToken: endToken)),
+                processor: DeskJSONProcessor(constraint: deskChoices),
                 sampler: ArgMaxSampler(), maxTokens: 80)
             let (stream, generationTask) = MLXLMCommon.generateTask(promptTokenCount: input.text.tokens.size,
                 modelConfiguration: context.configuration, tokenizer: context.tokenizer, iterator: iterator)
@@ -91,7 +89,7 @@ actor MLXService {
     // The pinned 450M export includes dormant projector layer-norm tensors even
     // though config.json disables that layer. Keep the verified download intact
     // and omit only those unused tensors while loading. Verify all active weights.
-    private static func loadLocalModel(_ directory: URL) async throws -> MLXLMCommon.ModelContainer {
+    private static func loadLocalModel(_ directory: URL) async throws -> LoadedModel {
         let decoder = JSONDecoder()
         let data = try Data(contentsOf: directory.appending(path: "config.json"))
         let config = try decoder.decode(LFM2VLConfiguration.self, from: data)
@@ -121,7 +119,11 @@ actor MLXService {
         let processorURL = directory.appending(path: "preprocessor_config.json")
         let processorData = try Data(contentsOf: FileManager.default.fileExists(atPath: processorURL.path) ? processorURL : directory.appending(path: "processor_config.json"))
         let processor = LFM2VLProcessor(try decoder.decode(LFM2VLProcessorConfiguration.self, from: processorData), tokenizer: tokenizer)
-        return MLXLMCommon.ModelContainer(context: .init(configuration: configuration, model: model, processor: processor, tokenizer: tokenizer))
+        let deskChoices = (tokenizer.eosTokenId ?? configuration.eosTokenIds.first).map { endToken in
+            TokenChoiceConstraint.deskChoices(endToken: endToken) { tokenizer.encode(text: $0, addSpecialTokens: false) }
+        }
+        return LoadedModel(container: .init(context: .init(configuration: configuration, model: model, processor: processor, tokenizer: tokenizer)),
+                           deskChoices: deskChoices)
     }
 }
 

@@ -174,6 +174,29 @@ final class FoLogTests: XCTestCase {
         var invalid = TokenChoiceConstraint(choices: [[1, 2]], endToken: 7)
         invalid.accept(9); XCTAssertTrue(invalid.allowedTokens.isEmpty)
     }
+    func testTokenizedDeskChoicesStartFreshForEachRequest() throws {
+        var encoded = [String]()
+        let template = TokenChoiceConstraint.deskChoices(endToken: 0) { json in
+            encoded.append(json)
+            return [1, encoded.count + 1]
+        }
+        let count = Activity.allCases.count * Subject.allCases.count * VisualCue.allCases.count
+        XCTAssertEqual(Set(encoded).count, count)
+        XCTAssertEqual(try DeskResult.parse(XCTUnwrap(encoded.first)), .init(activity: .study, subject: .math, cue: .engaged))
+        XCTAssertEqual(try DeskResult.parse(XCTUnwrap(encoded.last)), .init(activity: .unknown, subject: .unknown, cue: .unclear))
+
+        var first = template
+        first.accept(1); first.accept(2)
+        XCTAssertEqual(first.allowedTokens, [0])
+        var second = template
+        XCTAssertEqual(second.allowedTokens, [1])
+        second.accept(1)
+        XCTAssertEqual(second.allowedTokens, Set(2...(count + 1)))
+        second.accept(count + 1)
+        XCTAssertEqual(second.allowedTokens, [0])
+        XCTAssertEqual(template.allowedTokens, [1])
+        XCTAssertEqual(encoded.count, count)
+    }
     @MainActor func testHuggingFaceInstall() async throws {
         guard ProcessInfo.processInfo.environment["FOLOG_MODEL_INTEGRATION"] == "1" else {
             throw XCTSkip("Opt-in model download and GPU inference integration test")
