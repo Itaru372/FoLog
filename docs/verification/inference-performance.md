@@ -68,14 +68,24 @@ VM 上で llama.cpp が予約した言語モデルの計算バッファー（Met
    | `LFM3-VL-2B-QAD-Q4_0.gguf` | `621c455376cb96a20891697deb9975c6fb47dd5ea98ed3ad1f3b7e8f24f0b1e6` |
    | `mmproj-LFM3-VL-2B-F16.gguf` | `1d8e6e58eefc093e09d6332f081516e1ddbd5b35cfca7f35463fb270db230b1e` |
 
-3. 変更前（`a87902d` に計測ハーネスだけを追加した `b6393eb`）で計測し、同じモデルとビルドディレクトリを使って比較対象を計測する。greedy 優先の候補は不採用のためブランチに含まれない。出力が 1 件でも異なる場合、`--compare` は終了コード 1 を返す。内訳は現行のハーネスで `--profile --diagnostics` を指定する。変更前の内訳を再計測する場合だけ、`LFMNativeEngine.mm` の `n_batch/n_ubatch` を 512/256 に戻す。
+3. 比較対象のブランチをチェックアウトした作業ツリーのルートで以下を実行する。変更前（`a87902d` に計測ハーネスだけを追加した `b6393eb`）は別の作業ツリーにチェックアウトし、同じモデルと llama.cpp のビルドを共有する。greedy 優先の候補は不採用のためブランチに含まれない。出力が異なる場合、`--compare` は終了コード 1 を返す。再現計測は前後とも既定の 5 回で行い、比較結果の `run_counts_match` と `outputs_identical` が両方 `true` であることを確認する。
 
    ```sh
-   # 変更前
-   python3 scripts/run_vision_smoke.py "$HOME/src/llama.cpp" \
-     .build/inference-host .build/inference-model > .build/inference-before.json
-   # 比較対象
-   python3 scripts/run_vision_smoke.py "$HOME/src/llama.cpp" \
-     .build/inference-host .build/inference-model \
-     --compare .build/inference-before.json > .build/inference-after.json
+   (
+     set -e
+     candidate_root="$(git rev-parse --show-toplevel)"
+     benchmark_dir="$candidate_root/.build"
+     baseline_root="$benchmark_dir/inference-baseline"
+     git worktree add --detach "$baseline_root" b6393eb
+     trap 'git worktree remove "$baseline_root"' EXIT
+
+     python3 "$baseline_root/scripts/run_vision_smoke.py" "$HOME/src/llama.cpp" \
+       "$benchmark_dir/inference-host" "$benchmark_dir/inference-model" \
+       > "$benchmark_dir/inference-before.json"
+     python3 "$candidate_root/scripts/run_vision_smoke.py" "$HOME/src/llama.cpp" \
+       "$benchmark_dir/inference-host" "$benchmark_dir/inference-model" \
+       --compare "$benchmark_dir/inference-before.json" > "$benchmark_dir/inference-after.json"
+   )
    ```
+
+   内訳は比較対象の作業ツリーのハーネスで `--profile --diagnostics` を指定する。変更前の内訳を再計測する場合は、同じプロファイル対応ハーネスを使い、`LFMNativeEngine.mm` の `n_batch/n_ubatch` だけを 512/256 にした一時作業ツリーで実行する。
