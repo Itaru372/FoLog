@@ -187,33 +187,73 @@ struct RatingPicker: View {
 
 enum RecordRoute: Hashable { case day(Date), session(UUID) }
 
+// Everything the log screen shows, worked out once for each update instead of once for each row and day.
+struct RecordsSummary {
+    struct ClipDay: Identifiable {
+        let date: Date
+        let seconds: Double
+        let cover: URL?
+        var id: Date { date }
+    }
+    let finished: [FocusSession]
+    let week: [(date: Date, minutes: Double)]
+    let clipDays: [ClipDay]
+
+    // `sessions` arrive newest first, so a day's cover is its latest video.
+    init(sessions: [FocusSession], now: Date = .now, calendar: Calendar = .current) {
+        finished = sessions.filter { $0.endedAt != nil }
+        var seconds: [Date: Double] = [:]
+        var covers: [Date: URL?] = [:]
+        for session in finished {
+            let day = calendar.startOfDay(for: session.startedAt)
+            seconds[day, default: 0] += session.activeSeconds
+            if covers[day] == nil, session.videoURL != nil { covers[day] = .some(session.thumbnailURL) }
+        }
+        let today = calendar.startOfDay(for: now)
+        week = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0 - 6, to: today) }
+            .map { ($0, (seconds[$0] ?? 0) / 60) }
+        clipDays = covers.keys.sorted(by: >).map { ClipDay(date: $0, seconds: seconds[$0] ?? 0, cover: covers[$0] ?? nil) }
+    }
+}
+
 struct RecordsView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(SocialService.self) private var social
     @Query(sort: \FocusSession.startedAt, order: .reverse) private var sessions: [FocusSession]
     @AppStorage("weeklyGoal") private var weeklyGoal = 300
+    @State private var deleting: FocusSession?
+    @State private var removing = false
+    @State private var deleteError: String?
     @Namespace private var zoom
-    private var finished: [FocusSession] { sessions.filter { $0.endedAt != nil } }
-    private var clipDays: [Date] { Array(Set(finished.filter { $0.videoURL != nil }.map { Calendar.current.startOfDay(for: $0.startedAt) })).sorted(by: >) }
-    private var days: [Date] { (0..<7).compactMap { Calendar.current.date(byAdding: .day, value: $0 - 6, to: Calendar.current.startOfDay(for: .now)) } }
-    private func minutes(on date: Date) -> Double { finished.filter { Calendar.current.isDate($0.startedAt, inSameDayAs: date) }.reduce(0) { $0 + $1.activeSeconds } / 60 }
 
     var body: some View {
+        let summary = RecordsSummary(sessions: sessions)
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 28) {
-                    weeklySummary
-                    if !clipDays.isEmpty { clipStrip }
+                    weeklySummary(summary.week)
+                    if !summary.clipDays.isEmpty { clipStrip(summary.clipDays) }
                     VStack(alignment: .leading, spacing: Space.sm) {
                         Text("これまでのログ").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-                        if finished.isEmpty {
+                        if summary.finished.isEmpty {
                             EmptyCard(title: "まだログはありません", symbol: "film.stack")
                         } else {
-                            ForEach(finished) { session in
+                            ForEach(summary.finished) { session in
                                 NavigationLink(value: RecordRoute.session(session.id)) {
                                     SessionRow(session: session)
                                         .padding(.horizontal, 14).padding(.vertical, Space.xs)
                                         .background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
                                 }.buttonStyle(TactileSelection())
                                     .matchedTransitionSource(id: RecordRoute.session(session.id), in: zoom)
+                                    .contextMenu {
+                                        Button("ログを削除", systemImage: "trash", role: .destructive) { deleting = session }
+                                    }
+                                    .disabled(removing)
+                                    // Asked from the row itself, so the question points at the log it is about.
+                                    .confirmationDialog("このログを削除？", isPresented: Binding(get: { deleting?.id == session.id }, set: { if !$0 { deleting = nil } }),
+                                                        titleVisibility: .visible) {
+                                        Button("ログを削除", role: .destructive) { delete(session) }
+                                    } message: { Text("動画と記録が消えます。元に戻せません。") }
                             }
                         }
                     }
@@ -221,11 +261,28 @@ struct RecordsView: View {
             }
             .background(Palette.background)
             .navigationTitle("ログ")
-            .navigationDestination(for: RecordRoute.self) { route in destination(route) }
+            .navigationDestination(for: RecordRoute.self) { route in destination(route, in: summary.finished) }
+            .alert("削除できませんでした", isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) { Button("OK") {} } message: { Text(deleteError ?? "") }
+            .socialAlert(when: deleteError == nil)
         }
     }
 
-    @ViewBuilder private func destination(_ route: RecordRoute) -> some View {
+    // Nothing of a deleted log stays with friends: the share is withdrawn first, and the log is kept if that fails.
+    private func delete(_ session: FocusSession) {
+        guard !removing else { return }
+        removing = true; social.errorMessage = nil
+        Task {
+            defer { removing = false }
+            guard await social.withdrawShare(ofSession: session.id, context: context) else {
+                if social.errorMessage == nil { deleteError = "共有を取り消せませんでした。少し待ってもう一度試してください。" }
+                return
+            }
+            do { try FocusSession.delete(session, in: context) }
+            catch { deleteError = "空き容量を確認してもう一度試してください。" }
+        }
+    }
+
+    @ViewBuilder private func destination(_ route: RecordRoute, in finished: [FocusSession]) -> some View {
         switch route {
         case .day(let date):
             DayClipView(day: date).navigationTransition(.zoom(sourceID: route, in: zoom))
@@ -242,8 +299,8 @@ struct RecordsView: View {
         }
     }
 
-    private var weeklySummary: some View {
-        let values = days.map { minutes(on: $0) }
+    private func weeklySummary(_ week: [(date: Date, minutes: Double)]) -> some View {
+        let values = week.map(\.minutes)
         let total = values.reduce(0, +)
         let maximum = max(1, values.max() ?? 0)
         return StageCard {
@@ -260,7 +317,7 @@ struct RecordsView: View {
                 .lineLimit(1).minimumScaleFactor(0.5)
             FocusMeter(progress: total / Double(max(1, weeklyGoal)))
             HStack(alignment: .bottom, spacing: 8) {
-                ForEach(Array(zip(days, values)), id: \.0) { date, value in
+                ForEach(week, id: \.date) { date, value in
                     VStack(spacing: 6) {
                         Capsule().fill(value == 0 ? Color.white.opacity(0.26) : Palette.yellow)
                             .frame(height: value == 0 ? 6 : max(10, value / maximum * 64))
@@ -277,20 +334,20 @@ struct RecordsView: View {
     }
 
     // Days line up like frames on a strip of film.
-    private var clipStrip: some View {
+    private func clipStrip(_ days: [RecordsSummary.ClipDay]) -> some View {
         VStack(alignment: .leading, spacing: Space.sm) {
             Text("動画").font(.title3.bold()).accessibilityAddTraits(.isHeader)
             ScrollView(.horizontal) {
                 LazyHStack(spacing: Space.sm) {
-                    ForEach(clipDays, id: \.self) { date in
-                        let day = finished.filter { Calendar.current.isDate($0.startedAt, inSameDayAs: date) }
+                    ForEach(days) { day in
+                        let date = day.date
                         NavigationLink(value: RecordRoute.day(date)) {
                             Color.clear.frame(width: 156, height: 208)
-                                .overlay { ClipThumbnail(url: day.first(where: { $0.videoURL != nil })?.thumbnailURL) }
+                                .overlay { ClipThumbnail(url: day.cover) }
                                 .overlay(alignment: .bottomLeading) {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(date, format: .dateTime.month().day()).font(.caption.bold())
-                                        Text(clipDuration(day.reduce(0) { $0 + $1.activeSeconds }))
+                                        Text(clipDuration(day.seconds))
                                             .font(.system(.title3, design: .rounded, weight: .black))
                                     }
                                     // The tile has a fixed width; its caption stops growing before it truncates.
@@ -377,9 +434,7 @@ struct SessionDetailView: View {
         .onChange(of: session.selfRating) { _, _ in do { try context.save() } catch { errorMessage = "保存できませんでした。" } }
         .sheet(item: $selected) { observation in CorrectionView(observation: observation) }
         .alert("保存について", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) { Button("OK") {} } message: { Text(errorMessage ?? "") }
-        .alert("お知らせ", isPresented: Binding(get: { social.errorMessage != nil && errorMessage == nil }, set: { if !$0 { social.errorMessage = nil } })) {
-            Button("OK") { social.errorMessage = nil }
-        } message: { Text(social.errorMessage ?? "") }
+        .socialAlert(when: errorMessage == nil)
     }
 }
 

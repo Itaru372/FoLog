@@ -95,13 +95,17 @@ struct ShareIdentity: Hashable {
     var userID: UUID?
     var busy = false
     var inviteCode: String?
-    var sharePresence = false
+    // Remembered for each account on this iPhone; signing out forgets it.
+    var sharePresence = false {
+        didSet { if let userID, sharePresence != oldValue { defaults.set(sharePresence, forKey: Self.presenceKey(userID)) } }
+    }
+    private let defaults: UserDefaults
+    private static func presenceKey(_ userID: UUID) -> String { "folog.sharePresence.\(userID.uuidString)" }
     private var presenceTask: Task<Void, Never>?
     private var presenceVersion = UUID()
     private var pendingActivity: SharedActivity?
     private var session: AuthSession?
     private var expiration = Date.distantPast
-    private var nonce = ""
     private let webAuthentication = WebAuthentication()
     private var flushing: Task<Void, Never>?
     private var flushVersion = UUID()
@@ -110,6 +114,7 @@ struct ShareIdentity: Hashable {
     private var shareStatusCache: [ShareIdentity: SessionShareStatus] = [:]
     private var shareChecks: [ShareIdentity: UUID] = [:]
     private var signingOut = false
+    private var storesSession = true
     private let config: BackendConfig?
     private let transport: (URLRequest) async throws -> (Data, URLResponse)
     var available: Bool {
@@ -131,20 +136,26 @@ struct ShareIdentity: Hashable {
             return date
         }; return d
     }()
-    init(config: BackendConfig? = .bundled, transport: @escaping (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }) {
+    init(config: BackendConfig? = .bundled, defaults: UserDefaults = .standard, transport: @escaping (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }) {
         self.config = config
+        self.defaults = defaults
         self.transport = transport
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--ui-test") || ProcessInfo.processInfo.arguments.contains("--design-preview") { return }
         #endif
         guard available else { return }
-        if let data = SecureStore.read(), let session = try? decoder.decode(AuthSession.self, from: data) { self.session = session; userID = session.user.id; expiration = Date(timeIntervalSince1970: session.expires_at ?? 0) }
+        if let data = SecureStore.read(), let session = try? decoder.decode(AuthSession.self, from: data) {
+            self.session = session; userID = session.user.id; expiration = Date(timeIntervalSince1970: session.expires_at ?? 0)
+            sharePresence = defaults.bool(forKey: Self.presenceKey(session.user.id))
+        }
     }
     #if DEBUG
-    func authenticateForTesting(userID: UUID) {
+    func authenticateForTesting(userID: UUID, expiration: Date = .distantFuture) {
         self.userID = userID
-        session = AuthSession(access_token: "test-token", refresh_token: "test-refresh", expires_at: Date.distantFuture.timeIntervalSince1970, expires_in: 3600, user: .init(id: userID))
-        expiration = .distantFuture
+        session = AuthSession(access_token: "test-token", refresh_token: "test-refresh", expires_at: expiration.timeIntervalSince1970, expires_in: 3600, user: .init(id: userID))
+        self.expiration = expiration
+        storesSession = false
+        sharePresence = defaults.bool(forKey: Self.presenceKey(userID))
     }
     #endif
     func signInWithPasskey() async {
@@ -175,29 +186,12 @@ struct ShareIdentity: Hashable {
         if let expectedUserID, user.id != expectedUserID { throw WebAuthenticationError.wrongAccount }
         return data
     }
-    func prepareApple(_ request: ASAuthorizationAppleIDRequest) {
-        var bytes = [UInt8](repeating: 0, count: 32)
-        guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { errorMessage = "ログインを準備できませんでした。"; return }
-        nonce = bytes.map { String(format: "%02x", $0) }.joined()
-        request.nonce = SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined()
-        request.requestedScopes = []
-    }
-    func finishApple(_ result: Result<ASAuthorization, Error>) async {
-        busy = true; defer { busy = false }
-        do {
-            let authorization = try result.get()
-            guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
-                  let token = credential.identityToken, let text = String(data: token, encoding: .utf8) else { throw SocialError.expired }
-            let data = try await request("/auth/v1/token?grant_type=id_token", method: "POST", object: ["provider": "apple", "id_token": text, "nonce": nonce], authorized: false)
-            try acceptAuth(data)
-            await refresh()
-        } catch { errorMessage = error.localizedDescription }
-    }
     private func acceptAuth(_ data: Data) throws {
         let session = try decoder.decode(AuthSession.self, from: data)
         self.session = session; userID = session.user.id
         expiration = Date(timeIntervalSince1970: session.expires_at ?? Date.now.timeIntervalSince1970 + (session.expires_in ?? 3600))
-        try SecureStore.write(try encoder.encode(session))
+        sharePresence = defaults.bool(forKey: Self.presenceKey(session.user.id))
+        if storesSession { try SecureStore.write(try encoder.encode(session)) }
     }
     private func accessToken() async throws -> String {
         guard let session else { throw SocialError.expired }
@@ -208,7 +202,15 @@ struct ShareIdentity: Hashable {
                 return current.access_token
             }
             let task = Task {
-                let data = try await request("/auth/v1/token?grant_type=refresh_token", method: "POST", object: ["refresh_token": session.refresh_token], authorized: false)
+                let data: Data
+                do {
+                    data = try await request("/auth/v1/token?grant_type=refresh_token", method: "POST", object: ["refresh_token": session.refresh_token], authorized: false)
+                } catch SocialError.failed(let code) where [400, 401, 403].contains(code) {
+                    if self.session?.refresh_token == session.refresh_token {
+                        clearSession(); errorMessage = SocialError.expired.localizedDescription
+                    }
+                    throw SocialError.expired
+                }
                 guard self.session?.refresh_token == session.refresh_token else { throw SocialError.expired }
                 try acceptAuth(data)
                 return data
@@ -221,12 +223,12 @@ struct ShareIdentity: Hashable {
         return current.access_token
     }
     private func request(_ path: String, method: String = "GET", object: [String: Any]? = nil, data: Data? = nil,
-                         authorized: Bool = true, account: UUID? = nil) async throws -> Data {
+                         authorized: Bool = true, account: UUID? = nil, upsert: Bool = false) async throws -> Data {
         guard available, let config, let url = URL(string: config.url + path) else { throw SocialError.unavailable }
         var request = URLRequest(url: url); request.httpMethod = method; request.timeoutInterval = 20
         request.setValue(config.publishableKey, forHTTPHeaderField: "apikey")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("resolution=merge-duplicates", forHTTPHeaderField: "Prefer")
+        if upsert { request.setValue("resolution=merge-duplicates", forHTTPHeaderField: "Prefer") }
         if authorized {
             if let account, session?.user.id != account { throw SocialError.expired }
             let token = try await accessToken()
@@ -495,7 +497,7 @@ struct ShareIdentity: Hashable {
                 if existing.isEmpty {
                     let upload = SharedCard(id: identity.cardID, user_id: account, duration_seconds: card.duration_seconds,
                                             subject: card.subject, completed_at: card.completed_at)
-                    _ = try await request("/rest/v1/shared_cards", method: "POST", data: try encoder.encode(upload), account: account)
+                    _ = try await request("/rest/v1/shared_cards", method: "POST", data: try encoder.encode(upload), account: account, upsert: true)
                 }
                 guard userID == account else { return }
                 context.delete(job)
@@ -503,27 +505,44 @@ struct ShareIdentity: Hashable {
                 setShareStatus(.shared, for: identity)
                 sent = true
             }
+            catch SocialError.failed(let code) where (400..<500).contains(code) && ![401, 408, 429].contains(code) { continue }
             catch { return } // Keep the job queued; the log displays its pending state.
         }
         if sent { await refresh() }
     }
-    func unshare(_ identity: ShareIdentity, context: ModelContext) async {
-        guard userID == identity.account, !signingOut, withdrawing.insert(identity).inserted else { return }
+    @discardableResult func unshare(_ identity: ShareIdentity, context: ModelContext) async -> Bool {
+        guard userID == identity.account, !signingOut, withdrawing.insert(identity).inserted else { return false }
         defer { withdrawing.remove(identity) }
         await flushing?.value
-        guard userID == identity.account, !signingOut else { return }
+        guard userID == identity.account, !signingOut else { return false }
         do {
             let jobs = try context.fetch(FetchDescriptor<ShareJob>()).filter { matches($0, identity: identity) }
             _ = try await request(identity.cardPath, method: "DELETE", account: identity.account)
             guard try await remoteCardIDs(identity).isEmpty else { throw SocialError.failed(0) }
-            guard userID == identity.account, !signingOut else { return }
+            guard userID == identity.account, !signingOut else { return false }
             jobs.forEach { context.delete($0) }
             try context.save()
             setShareStatus(.unshared, for: identity)
             await refresh()
+            return true
         } catch {
             if userID == identity.account { errorMessage = "共有を取り消せませんでした。接続してからもう一度試してください。" }
+            return false
         }
+    }
+    // Before a log is deleted, nothing of it may stay with friends or wait to be sent.
+    func withdrawShare(ofSession sessionID: UUID, context: ModelContext) async -> Bool {
+        if let account = userID {
+            let identity = ShareIdentity(sessionID: sessionID, account: account)
+            let queued = ((try? context.fetch(FetchDescriptor<ShareJob>())) ?? []).contains { matches($0, identity: identity) }
+            if queued || shareStatusCache[identity] != .unshared {
+                guard available, await unshare(identity, context: context) else { return false }
+            }
+        }
+        let leftovers = ((try? context.fetch(FetchDescriptor<ShareJob>())) ?? []).filter { queuedCard($0)?.id == sessionID }
+        leftovers.forEach { context.delete($0) }
+        shareStatusCache = shareStatusCache.filter { $0.key.sessionID != sessionID }
+        return true
     }
     @discardableResult
     func react(_ card: FriendCard, with reaction: CardReaction, toggling: Bool = true) async throws -> Bool {
@@ -535,7 +554,7 @@ struct ShareIdentity: Hashable {
         reactionVersion = UUID()
         defer { reactionVersion = UUID() }
         if let next {
-            _ = try await request("/rest/v1/reactions", method: "POST", object: ["card_id": card.id.uuidString, "user_id": account.uuidString, "emoji": next.rawValue])
+            _ = try await request("/rest/v1/reactions", method: "POST", object: ["card_id": card.id.uuidString, "user_id": account.uuidString, "emoji": next.rawValue], upsert: true)
         } else {
             let emoji = reaction.rawValue.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? reaction.rawValue
             _ = try await request("/rest/v1/reactions?card_id=eq.\(card.id)&user_id=eq.\(account)&emoji=eq.\(emoji)", method: "DELETE")
@@ -551,6 +570,15 @@ struct ShareIdentity: Hashable {
         do { _ = try await request("/rest/v1/rpc/block_friend", method: "POST", object: ["target_id": friend.id.uuidString]); await refresh() }
         catch { errorMessage = error.localizedDescription }
     }
+    func blockedUsers() async throws -> [FriendProfile] {
+        let data = try await request("/rest/v1/rpc/blocked_list", method: "POST", object: [:])
+        return try decoder.decode([FriendProfile].self, from: data)
+    }
+    func unblock(_ user: FriendProfile) async -> Bool {
+        errorMessage = nil
+        do { _ = try await request("/rest/v1/rpc/unblock_user", method: "POST", object: ["target": user.id.uuidString]); await refresh(); return true }
+        catch { errorMessage = error.localizedDescription; return false }
+    }
     func report(_ friend: FriendProfile) async {
         guard let userID else { return }
         do { _ = try await request("/rest/v1/reports", method: "POST", object: ["reporter_id": userID.uuidString, "target_id": friend.id.uuidString, "reason": "プロフィール・交流についての報告"]); errorMessage = "報告を送信しました。" }
@@ -564,13 +592,18 @@ struct ShareIdentity: Hashable {
         await presence(focusing: false)
         _ = try? await request("/auth/v1/logout?scope=local", method: "POST", object: [:], account: account)
         guard userID == account else { return }
-        SecureStore.delete(); session = nil; userID = nil; friends = []; cards = []; groups = []; groupInvitations = []; ownReactions = [:]; inviteCode = nil; incomingInvite = nil; sharePresence = false
-        refreshFailed = false; hasLoadedFeed = false; profileSyncFailed = false
-        shareChecks.removeAll(); shareStatusCache.removeAll()
+        clearSession()
+        defaults.removeObject(forKey: Self.presenceKey(account))
         (try? context.fetch(FetchDescriptor<ShareJob>()))?
             .filter { queuedCard($0)?.user_id == account }
             .forEach { context.delete($0) }
         try? context.save()
+    }
+    private func clearSession() {
+        if storesSession { SecureStore.delete() }
+        session = nil; userID = nil; friends = []; cards = []; groups = []; groupInvitations = []; ownReactions = [:]; inviteCode = nil; incomingInvite = nil; sharePresence = false
+        refreshFailed = false; hasLoadedFeed = false; profileSyncFailed = false
+        shareChecks.removeAll(); shareStatusCache.removeAll()
     }
     func deleteAccount(context: ModelContext) async -> Bool {
         guard let expectedUserID = userID, !busy else { return false }
@@ -585,15 +618,6 @@ struct ShareIdentity: Hashable {
             if (error as? ASWebAuthenticationSessionError)?.code != .canceledLogin { errorMessage = error.localizedDescription }
             return false
         }
-    }
-    // Kept for the release-time Sign in with Apple migration and token revocation.
-    func deleteAccount(authorization: Result<ASAuthorization, Error>, context: ModelContext) async {
-        do {
-            let credential = try authorization.get().credential as? ASAuthorizationAppleIDCredential
-            guard let code = credential?.authorizationCode, let text = String(data: code, encoding: .utf8) else { throw SocialError.expired }
-            _ = try await request("/functions/v1/delete-account", method: "POST", object: ["appleAuthorizationCode": text])
-            await signOut(context: context)
-        } catch { errorMessage = "アカウントを削除できませんでした。接続を確認してもう一度試してください。" }
     }
 }
 private enum SecureStore {

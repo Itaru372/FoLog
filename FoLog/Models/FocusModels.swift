@@ -78,11 +78,8 @@ struct TokenChoiceConstraint {
         self.targetMinutes = targetMinutes; self.breakMinutes = breakMinutes
         plannedSubject = subject.rawValue; state = "active"; shared = false; observations = []
     }
-    var title: String {
-        let subject = Subject(rawValue: plannedSubject) ?? .unknown
-        if subject != .unknown { return subject.label }
-        return observations.last.flatMap { Subject(rawValue: $0.subject) }.flatMap { $0 == .unknown ? nil : $0.label } ?? "集中の記録"
-    }
+    var title: String { clipSubject == .unknown ? "集中の記録" : clipSubject.label }
+    var clipFiles: [String] { [videoFile, thumbnailFile, musicFile, dayMusicFile].compactMap { $0 } }
     var videoURL: URL? { ClipFiles.existing(videoFile) }
     var thumbnailURL: URL? { ClipFiles.existing(thumbnailFile) }
     var clipSubject: Subject {
@@ -100,6 +97,29 @@ struct TokenChoiceConstraint {
     }
     var focusSummary: FocusSummary {
         FocusSummary(spans: observations.map { .init(start: $0.offset, end: $0.coveredUntil, state: $0.focusState) }, elapsed: activeSeconds)
+    }
+}
+extension FocusSession {
+    // Removes the log, its observations and its files. The day's memo, music and like sit on the
+    // day's earliest log, so they are handed to the next one before that log goes.
+    @MainActor static func delete(_ session: FocusSession, in context: ModelContext, calendar: Calendar = .current) throws {
+        let id = session.id
+        let start = calendar.startOfDay(for: session.startedAt)
+        let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
+        let day = try context.fetch(FetchDescriptor<FocusSession>(predicate: #Predicate {
+            $0.startedAt >= start && $0.startedAt < end && $0.endedAt != nil
+        }, sortBy: [SortDescriptor(\.startedAt)]))
+        var files = [session.videoFile ?? ClipFiles.video(id).lastPathComponent,
+                     session.thumbnailFile ?? ClipFiles.thumbnail(id).lastPathComponent, session.musicFile]
+        if day.first?.id == id, let heir = day.dropFirst().first {
+            heir.dayCaption = session.dayCaption; heir.dayClipLiked = session.dayClipLiked
+            heir.dayMusicFile = session.dayMusicFile; heir.dayAppleMusicData = session.dayAppleMusicData
+        } else {
+            files.append(session.dayMusicFile)
+        }
+        context.delete(session)
+        do { try context.save() } catch { context.rollback(); throw error }
+        for file in files { if let url = ClipFiles.url(file) { try? FileManager.default.removeItem(at: url) } }
     }
 }
 @Model final class DeskObservation {

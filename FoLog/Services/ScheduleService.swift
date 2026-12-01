@@ -2,9 +2,17 @@ import UserNotifications
 import SwiftData
 
 @MainActor final class ScheduleService: NSObject, UNUserNotificationCenterDelegate {
-    var onOpen: ((UUID) -> Void)?
-    var onOpenFocus: ((UUID) -> Void)?
+    var onOpen: ((UUID) -> Void)? { didSet { deliver() } }
+    var onOpenFocus: ((UUID) -> Void)? { didSet { deliver() } }
+    private var pendingSchedule: UUID?
+    private var pendingFocus: UUID?
     override init() { super.init(); UNUserNotificationCenter.current().delegate = self }
+    func open(schedule id: UUID) { pendingSchedule = id; deliver() }
+    func open(focus id: UUID) { pendingFocus = id; deliver() }
+    private func deliver() {
+        if let onOpen, let id = pendingSchedule { pendingSchedule = nil; onOpen(id) }
+        if let onOpenFocus, let id = pendingFocus { pendingFocus = nil; onOpenFocus(id) }
+    }
     func update(_ schedules: [FocusSchedule]) async throws {
         let center = UNUserNotificationCenter.current()
         let granted = try await center.requestAuthorization(options: [.alert, .badge])
@@ -24,10 +32,10 @@ import SwiftData
     }
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         if let text = response.notification.request.content.userInfo["focusSessionID"] as? String, let id = UUID(uuidString: text) {
-            await MainActor.run { self.onOpenFocus?(id) }
+            await MainActor.run { self.open(focus: id) }
             return
         }
         guard let text = response.notification.request.content.userInfo["scheduleID"] as? String, let id = UUID(uuidString: text) else { return }
-        await MainActor.run { self.onOpen?(id) }
+        await MainActor.run { self.open(schedule: id) }
     }
 }
