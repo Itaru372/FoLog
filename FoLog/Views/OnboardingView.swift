@@ -110,9 +110,7 @@ struct OnboardingView: View {
         .onChange(of: step, initial: true) { _, step in
             if step == .ready { prepareHome() }
         }
-        .alert("保存できませんでした", isPresented: Binding(get: { social.errorMessage != nil && step == .name }, set: { if !$0 { social.errorMessage = nil } })) {
-            Button("OK") { social.errorMessage = nil }
-        } message: { Text(social.errorMessage ?? "") }
+        .socialAlert("保存できませんでした", when: step == .name)
     }
 
     // MARK: Bars

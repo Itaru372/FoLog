@@ -47,6 +47,40 @@ import UserNotifications
         XCTAssertEqual(focus.active?.activeSeconds, 11)
     }
 
+    func testBreakEndsOnTheWallClockWhileUptimeStandsStill() async {
+        var date = Date(timeIntervalSince1970: 1_000_000)
+        let focus = FocusCoordinator(modelIsReady: { true }, uptime: { 100 }, wallClock: { date })
+        await focus.start(minutes: 25, rest: 5, cameraEnabled: false, liveActivityEnabled: false)
+        defer { focus.finish() }
+        focus.takeBreak()
+        date += 299
+        focus.foregrounded()
+        XCTAssertTrue(focus.isResting)
+        XCTAssertEqual(focus.restRemaining, 1)
+        date += 1
+        focus.foregrounded()
+        XCTAssertFalse(focus.isResting)
+        XCTAssertTrue(focus.isPaused)
+    }
+
+    func testNotificationTapBeforeTheViewsAttachIsKeptAndDeliveredOnce() {
+        let center = UNUserNotificationCenter.current()
+        let previous = center.delegate
+        defer { center.delegate = previous }
+        let service = ScheduleService()
+        let schedule = UUID(), session = UUID()
+        service.open(schedule: schedule); service.open(focus: session)
+        var opened: [UUID] = []
+        service.onOpen = { opened.append($0) }
+        XCTAssertEqual(opened, [schedule])
+        service.onOpenFocus = { opened.append($0) }
+        XCTAssertEqual(opened, [schedule, session])
+        service.onOpen = { opened.append($0) }
+        XCTAssertEqual(opened, [schedule, session])
+        service.open(schedule: schedule)
+        XCTAssertEqual(opened, [schedule, session, schedule])
+    }
+
     func testLeavingSchedulesSixRemindersAndReturnKeepsStudyPaused() async throws {
         let client = ReminderClientSpy()
         let reminders = FocusReminderService(client: client)

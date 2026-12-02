@@ -6,12 +6,13 @@ import SwiftData
     @State private var social = SocialService()
     @State private var modelInstaller = AIModelInstaller()
     private let container = FoLogStore.container
+    private let scheduleService = ScheduleService()
     init() { FoLogShortcuts.updateAppShortcutParameters() }
     var body: some Scene {
         WindowGroup {
             switch container {
             case .success(let container):
-                RootView().environment(focus).environment(social).environment(modelInstaller).modelContainer(container).environment(\.locale, Locale(identifier: "ja_JP")).fontDesign(.rounded).tint(Palette.interactive).foregroundStyle(Palette.ink)
+                RootView(scheduleService: scheduleService).environment(focus).environment(social).environment(modelInstaller).modelContainer(container).environment(\.locale, Locale(identifier: "ja_JP")).fontDesign(.rounded).tint(Palette.interactive).foregroundStyle(Palette.ink)
             case .failure:
                 ContentUnavailableView("記録を開けませんでした", systemImage: "externaldrive.badge.exclamationmark", description: Text("空き容量を確認してアプリを開き直してください。記録は削除していません。"))
             }
@@ -26,7 +27,7 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var schedules: [FocusSchedule]
     @AppStorage("onboarded") private var onboarded = false
-    @State private var scheduleService = ScheduleService()
+    let scheduleService: ScheduleService
     @State private var systemRouter = FoLogSystemRouter.shared
     @State private var tab = 0
     @State private var incomingSchedule: FocusSchedule?
@@ -100,6 +101,7 @@ struct RootView: View {
         // While the room covers this view, the room presents the same message itself.
         .alert("お知らせ", isPresented: Binding(get: { focus.errorMessage != nil && !roomPresented }, set: { if !$0 { focus.errorMessage = nil } })) { Button("OK") { focus.errorMessage = nil } } message: { Text(focus.errorMessage ?? "") }
         .task {
+            ClipFiles.removeLeftovers(in: context)
             await focus.attach(context)
             #if DEBUG
             // Exercise the real intent handoff against an isolated UI-test store.

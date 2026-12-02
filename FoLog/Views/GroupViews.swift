@@ -82,9 +82,7 @@ struct CreateGroupView: View {
         .onChange(of: compact) { friendPage = 0; emojiPage = 0 }
         .onChange(of: social.friends.count) { friendPage = min(friendPage, friendPageCount - 1) }
         .onChange(of: emojis) { emojiPage = min(emojiPage, emojiPageCount - 1) }
-        .alert("つくれませんでした", isPresented: Binding(get: { social.errorMessage != nil }, set: { if !$0 { social.errorMessage = nil } })) {
-            Button("OK") { social.errorMessage = nil }
-        } message: { Text(social.errorMessage ?? "") }
+        .socialAlert("つくれませんでした")
     }
     // The group's face first: its emoji and name read as one card, the way it will appear in the list.
     private var overview: some View {
@@ -323,6 +321,7 @@ struct GroupDetailView: View {
                 Button("問題を報告") { Task { await social.report(member) } }
             }
             .alert("いまの活動", isPresented: Binding(get: { selectedActivity != nil }, set: { if !$0 { selectedActivity = nil } })) { Button("OK") { selectedActivity = nil } } message: { Text("\(selectedActivity?.emoji ?? "") \(selectedActivity?.label ?? "")\nAIの推定は目安です。") }
+            .socialAlert()
     }
     private func reload() async {
         do {

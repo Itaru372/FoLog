@@ -175,6 +175,19 @@ final class ClipTests: XCTestCase {
         }
     }
 
+    func testLeftoverSweepKeepsOnlyFilesASessionStillUses() throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for name in ["kept.mp4", "kept.jpg", "music-kept.m4a", "segment.mp4", "segment.jpg", "music-unused.m4a"] {
+            try Data([1]).write(to: folder.appending(path: name))
+        }
+        let session = FocusSession(targetMinutes: 25)
+        session.videoFile = "kept.mp4"; session.thumbnailFile = "kept.jpg"; session.dayMusicFile = "music-kept.m4a"
+        ClipFiles.removeUnreferenced(keeping: Set(session.clipFiles), in: folder)
+        XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: folder.path)), ["kept.mp4", "kept.jpg", "music-kept.m4a"])
+    }
+
     @MainActor private func verifyPhysicalCameraRecording(pauseAndResume: Bool) async throws {
         #if targetEnvironment(simulator)
         throw XCTSkip("A physical camera is required")

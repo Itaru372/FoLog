@@ -60,7 +60,7 @@ struct FriendsView: View {
         .fullScreenCover(isPresented: $showInvite) { FriendInviteView() }
         .fullScreenCover(isPresented: $showCreateGroup) { CreateGroupView() }
         .alert("いまの活動", isPresented: Binding(get: { selectedActivity != nil }, set: { if !$0 { selectedActivity = nil } })) { Button("OK") { selectedActivity = nil } } message: { Text("\(selectedActivity?.emoji ?? "") \(selectedActivity?.label ?? "")\nAIの推定は目安です。") }
-        .alert("お知らせ", isPresented: Binding(get: { social.errorMessage != nil && !showInvite && !showCreateGroup }, set: { if !$0 { social.errorMessage = nil } })) { Button("OK") { social.errorMessage = nil } } message: { Text(social.errorMessage ?? "") }
+        .socialAlert(when: !showInvite && !showCreateGroup)
     }
 
     // Who is at their desk right now. The people come first; managing the list is one tap away.
@@ -267,7 +267,7 @@ struct FriendListView: View {
         .confirmationDialog("\(reporting?.display_name ?? "")さんについて報告する？", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible, presenting: reporting) { friend in
             Button("問題を報告") { Task { await social.report(friend) } }
         }
-        .alert("お知らせ", isPresented: Binding(get: { social.errorMessage != nil }, set: { if !$0 { social.errorMessage = nil } })) { Button("OK") { social.errorMessage = nil } } message: { Text(social.errorMessage ?? "") }
+        .socialAlert()
     }
 }
 
@@ -414,9 +414,7 @@ struct FriendInviteView: View {
         .fullScreenCover(isPresented: $showScanner) {
             QRScannerSheet { code = $0.url.absoluteString; page = .code }
         }
-        .alert("コードを確認してください", isPresented: Binding(get: { social.errorMessage != nil }, set: { if !$0 { social.errorMessage = nil } })) {
-            Button("OK") { social.errorMessage = nil }
-        } message: { Text(social.errorMessage ?? "") }
+        .socialAlert("コードを確認してください")
     }
     private func inviteActions(_ invite: SocialInvite) -> some View {
         VStack(spacing: 10) {

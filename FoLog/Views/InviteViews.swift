@@ -11,6 +11,27 @@ import AVFoundation
     withTransaction(transaction) { binding.wrappedValue = value }
 }
 
+// One message from the social service, shown only by the screen that is in front.
+private struct SocialAlert: ViewModifier {
+    let title: String
+    let active: Bool
+    let duringInvite: Bool
+    @Environment(SocialService.self) private var social
+    @State private var visible = false
+    func body(content: Content) -> some View {
+        content.onAppear { visible = true }.onDisappear { visible = false }
+            .alert(title, isPresented: Binding(get: { social.errorMessage != nil && visible && active && (social.incomingInvite != nil) == duringInvite },
+                                               set: { if !$0 { social.errorMessage = nil } })) {
+                Button("OK") { social.errorMessage = nil }
+            } message: { Text(social.errorMessage ?? "") }
+    }
+}
+extension View {
+    func socialAlert(_ title: String = "お知らせ", when active: Bool = true, duringInvite: Bool = false) -> some View {
+        modifier(SocialAlert(title: title, active: active, duringInvite: duringInvite))
+    }
+}
+
 struct SocialDialogFrame<Content: View>: View {
     let title: String
     var back: (() -> Void)? = nil
@@ -160,9 +181,7 @@ struct InviteAcceptView: View {
                 }.padding(.horizontal, Space.lg).padding(.bottom, Space.lg).readableContent()
             }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
-        }.alert("招待を確認してください", isPresented: Binding(get: { social.errorMessage != nil }, set: { if !$0 { social.errorMessage = nil } })) {
-            Button("OK") { social.errorMessage = nil }
-        } message: { Text(social.errorMessage ?? "") }
+        }.socialAlert("招待を確認してください", duringInvite: true)
     }
 }
 struct QRScannerSheet: View {

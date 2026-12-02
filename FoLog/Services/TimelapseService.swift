@@ -1,5 +1,6 @@
 import AVFoundation
 import ImageIO
+import SwiftData
 import UIKit
 
 // Debug diagnostics deliberately omit image data, filenames, account details and error descriptions.
@@ -16,7 +17,7 @@ enum ClipDiagnostics {
 }
 
 enum ClipFiles {
-    static var directory: URL {
+    static let directory: URL = {
         var root = URL.applicationSupportDirectory
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--design-preview") || ProcessInfo.processInfo.arguments.contains("--ui-test") {
@@ -26,6 +27,19 @@ enum ClipFiles {
         let url = root.appending(path: "Clips", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
+    }()
+    static func removeUnreferenced(keeping names: Set<String>, in directory: URL = ClipFiles.directory) {
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        for file in files where !names.contains(file.lastPathComponent) { try? FileManager.default.removeItem(at: file) }
+    }
+    @MainActor static func removeLeftovers(in context: ModelContext) {
+        #if DEBUG
+        let hostingUnitTests = NSClassFromString("XCTestCase") != nil
+        #else
+        let hostingUnitTests = false
+        #endif
+        guard !hostingUnitTests, let sessions = try? context.fetch(FetchDescriptor<FocusSession>()) else { return }
+        removeUnreferenced(keeping: Set(sessions.flatMap(\.clipFiles)))
     }
     static func url(_ name: String?) -> URL? {
         guard let name, !name.isEmpty, name == URL(filePath: name).lastPathComponent else { return nil }

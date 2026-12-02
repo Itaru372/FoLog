@@ -24,15 +24,18 @@ import SwiftData
     private var resuming = false
     private let modelIsReady: () -> Bool
     private let uptime: () -> TimeInterval
+    private let wallClock: () -> Date
     private let thermalState: () -> ProcessInfo.ThermalState
 
     init(reminders: FocusReminderService? = nil,
          modelIsReady: @escaping () -> Bool = { AIModelChoice.current.installed || AIModelInstaller.allowsTestSession },
          uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+         wallClock: @escaping () -> Date = { .now },
          thermalState: @escaping () -> ProcessInfo.ThermalState = { ProcessInfo.processInfo.thermalState }) {
         self.reminders = reminders ?? FocusReminderService()
         self.modelIsReady = modelIsReady
         self.uptime = uptime
+        self.wallClock = wallClock
         self.thermalState = thermalState
     }
 
@@ -48,7 +51,7 @@ import SwiftData
         guard active != nil else { return nil }
         if isResting { return .resting }
         if isPaused { return nil }
-        return SharedActivity(lastResultAt.map { elapsed - $0 < 30 } == true ? latestResult?.activity : nil)
+        return SharedActivity(resultIsFresh ? latestResult?.activity : nil)
     }
     @ObservationIgnored private(set) var camera: CameraService?
     @ObservationIgnored private var lfm: LFMService?
@@ -57,10 +60,11 @@ import SwiftData
     private var inference: Task<Void, Never>?
     private var generation = UUID()
     private var nextSample: Double = 0
-    private var restEnds: Double?
+    private var restEnds: Date?
     private(set) var targetReached = false
     private var recordWithCamera = true
-    private var lastResultAt: Double?
+    @ObservationIgnored private var lastResultAt: Double?
+    private var resultIsFresh = false
     private(set) var thermalPaused = false
     private var tooHot: Bool {
         let state = thermalState()
@@ -122,7 +126,7 @@ import SwiftData
         context?.insert(session); active = session; completed = nil
         clock = FocusClock(); elapsed = 0; isPaused = false; isResting = false; targetReached = false
         resetEvidence(); lastInferenceSeconds = nil
-        generation = UUID(); latestResult = nil; lastResultAt = nil; nextSample = 0
+        generation = UUID(); latestResult = nil; lastResultAt = nil; resultIsFresh = false; nextSample = 0
         let token = generation
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
@@ -165,11 +169,12 @@ import SwiftData
         guard let active else { return }
         let now = uptime()
         elapsed = clock.elapsed(at: now); active.activeSeconds = elapsed
+        if resultIsFresh, let lastResultAt, elapsed - lastResultAt >= 30 { resultIsFresh = false }
         if recordWithCamera && camera?.recordingFailed == true { active.clipState = "failed" }
         let tooHot = self.tooHot
         if cameraReady && tooHot {
             camera?.stop(); cameraReady = false; thermalPaused = true; generation = UUID(); lfm?.cancel(); resetEvidence()
-            latestResult = nil; lastResultAt = nil
+            latestResult = nil; lastResultAt = nil; resultIsFresh = false
         }
         if thermalPaused && !tooHot && !isPaused && !isResting && !recoveringCamera {
             recoveringCamera = true
@@ -181,7 +186,7 @@ import SwiftData
             }
         }
         if isResting, let end = restEnds {
-            restRemaining = max(0, Int(ceil(end - now)))
+            restRemaining = max(0, Int(ceil(end.timeIntervalSince(wallClock()))))
             if restRemaining == 0 { isResting = false; isPaused = true; restEnds = nil; aiStatus = "休憩が終わりました"; liveActivity.update(activityState) }
         }
         if Int(elapsed) % 10 == 0 { save() }
@@ -232,7 +237,7 @@ import SwiftData
                 observation.inferenceDuration = seconds
                 self.previousSignature?.clear(); self.previousSignature = signature; self.previousSampleAt = capturedAt
                 session.activeSeconds = self.clock.elapsed(at: self.uptime())
-                session.observations.append(observation); self.latestResult = result; self.lastResultAt = capturedAt
+                session.observations.append(observation); self.latestResult = result; self.lastResultAt = capturedAt; self.resultIsFresh = true
                 self.lastInferenceSeconds = seconds
                 self.aiStatus = "AIの推定：\(decision.state.label)"
                 self.save()
@@ -245,7 +250,7 @@ import SwiftData
 
     func pause() {
         reminders.cancel(); awaySince = nil
-        resetEvidence(); latestResult = nil; lastResultAt = nil
+        resetEvidence(); latestResult = nil; lastResultAt = nil; resultIsFresh = false
         clock.pause(at: uptime()); elapsed = clock.accumulated
         active?.activeSeconds = elapsed; aiStatus = ""; isPaused = true; generation = UUID(); lfm?.cancel(); camera?.stop(); cameraReady = false
         save()
@@ -275,7 +280,7 @@ import SwiftData
     func takeBreak() {
         pause(); isResting = true; isPaused = false
         restRemaining = (active?.breakMinutes ?? 5) * 60
-        restEnds = uptime() + Double(restRemaining)
+        restEnds = wallClock().addingTimeInterval(Double(restRemaining))
         liveActivity.update(activityState)
     }
     func finish() {
@@ -354,7 +359,6 @@ import SwiftData
         guard active?.id == sessionID else { return }
         foregrounded()
     }
-    func rate(_ value: Int?) { completed?.selfRating = value; save(); completed = nil }
     @discardableResult func save() -> Bool {
         guard let context else { return false }
         do { try context.save(); return true }
