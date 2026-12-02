@@ -239,7 +239,7 @@ import SwiftData
         guard generation == token, !isPaused, !isResting else { return }
         let capturedAt = clock.elapsed(at: uptime())
         let signature = MotionSignature(rgb: rgb)
-        let interval = previousSampleAt.map { capturedAt - $0 } ?? 0
+        let sampleInterval = previousSampleAt.map { capturedAt - $0 } ?? 0
         let motion = previousSignature.flatMap { signature.difference(from: $0) }
         let began = uptime()
         let lfm = self.lfm ?? LFMService()
@@ -248,9 +248,10 @@ import SwiftData
             let result = try await lfm.classify(rgb)
             guard generation == token, !isPaused, !isResting, let session = active else { return }
             let seconds = uptime() - began
-            let decision = evidence.evaluate(result: result, motion: motion, interval: interval, usable: signature.usable)
             // Slower sampling leaves gaps in the recorded evidence instead of extending coverage.
             let start = max(previousSampleAt ?? capturedAt, capturedAt - Self.maximumObservationSpan)
+            let decision = evidence.evaluate(result: result, motion: motion, sampleInterval: sampleInterval,
+                                             coveredSeconds: capturedAt - start, usable: signature.usable)
             let observation = DeskObservation(offset: start, result: result)
             observation.coveredUntil = capturedAt
             observation.focusStateRaw = decision.state.rawValue
