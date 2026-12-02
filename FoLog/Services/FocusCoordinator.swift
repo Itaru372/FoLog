@@ -57,9 +57,8 @@ import SwiftData
     @ObservationIgnored private var lfm: LFMService?
     private var clock = FocusClock()
     private var timer: Task<Void, Never>?
-    private var inference: Task<Void, Never>?
+    @ObservationIgnored private var sampling: Task<Void, Never>?
     private var generation = UUID()
-    private var nextSample: Double = 0
     private var restEnds: Date?
     private(set) var targetReached = false
     private var recordWithCamera = true
@@ -76,12 +75,17 @@ import SwiftData
     private var evidence = FocusEvidence()
     var isAnalyzing = false
     var lastInferenceSeconds: Double?
-    static let sampleInterval: Double = 10
+    private static let maximumObservationSpan: TimeInterval = 10
     private var context: ModelContext?
     private var finalizingClip: Task<Void, Never>?
     private var backgroundClipFinalization: Task<Void, Never>?
     private func resetEvidence() {
         previousSignature?.clear(); previousSignature = nil; previousSampleAt = nil; evidence.reset()
+    }
+    private func cancelSampling() {
+        generation = UUID()
+        sampling?.cancel()
+        lfm?.cancel()
     }
     func attach(_ context: ModelContext) async {
         guard !attached else { return }
@@ -126,7 +130,7 @@ import SwiftData
         context?.insert(session); active = session; completed = nil
         clock = FocusClock(); elapsed = 0; isPaused = false; isResting = false; targetReached = false
         resetEvidence(); lastInferenceSeconds = nil
-        generation = UUID(); latestResult = nil; lastResultAt = nil; resultIsFresh = false; nextSample = 0
+        generation = UUID(); latestResult = nil; lastResultAt = nil; resultIsFresh = false
         let token = generation
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
@@ -173,7 +177,7 @@ import SwiftData
         if recordWithCamera && camera?.recordingFailed == true { active.clipState = "failed" }
         let tooHot = self.tooHot
         if cameraReady && tooHot {
-            camera?.stop(); cameraReady = false; thermalPaused = true; generation = UUID(); lfm?.cancel(); resetEvidence()
+            camera?.stop(); cameraReady = false; thermalPaused = true; cancelSampling(); resetEvidence()
             latestResult = nil; lastResultAt = nil; resultIsFresh = false
         }
         if thermalPaused && !tooHot && !isPaused && !isResting && !recoveringCamera {
@@ -182,7 +186,7 @@ import SwiftData
             Task {
                 let ready = await camera?.start() ?? false; recoveringCamera = false
                 guard generation == token, self.active != nil, !isPaused, !isResting else { camera?.stop(); return }
-                thermalPaused = false; setCameraReady(ready); nextSample = elapsed
+                thermalPaused = false; setCameraReady(ready)
             }
         }
         if isResting, let end = restEnds {
@@ -194,57 +198,74 @@ import SwiftData
             targetReached = true
             liveActivity.update(activityState)
         }
-        guard cameraReady, AIModelChoice.current.installed, !isPaused, !isResting, elapsed >= nextSample, inference == nil else { return }
-        nextSample = elapsed + Self.sampleInterval
-        guard !tooHot else { return }
+        startSamplingIfNeeded()
+    }
+
+    private var canSample: Bool {
+        cameraReady && !isPaused && !isResting && !isInBackground && !tooHot && AIModelChoice.current.installed
+    }
+
+    static func samplingInterval(processingTime: TimeInterval) -> TimeInterval {
+        // Allow at least one second of idle time even when processing takes longer than usual.
+        max(10, (processingTime + 1).rounded(.up))
+    }
+
+    private func startSamplingIfNeeded() {
+        guard sampling == nil, canSample else { return }
         let token = generation
-        inference = Task { [weak self] in
-            guard let self else { return }
-            defer {
-                self.inference = nil; self.isAnalyzing = false
-                // No queue or catch-up burst when a model needs longer than ten seconds.
-                self.nextSample = max(self.nextSample, self.elapsed + 1)
+        sampling = Task { [weak self] in
+            defer { self?.sampling = nil }
+            // The sampling deadline is independent of the one-second session timer.
+            while !Task.isCancelled, self?.generation == token, self?.canSample == true,
+                  let startedAt = self?.uptime() {
+                await self?.sample(generation: token)
+                guard !Task.isCancelled, let finishedAt = self?.uptime() else { return }
+                let processingTime = finishedAt - startedAt
+                let remaining = Self.samplingInterval(processingTime: processingTime) - processingTime
+                try? await Task.sleep(for: .seconds(remaining))
             }
-            guard self.generation == token else { return }
-            self.isAnalyzing = true
-            if self.latestResult == nil { self.aiStatus = "AIで判定中" }
-            guard var rgb = await self.camera?.frame() else {
-                guard self.generation == token else { return }
-                self.resetEvidence(); self.aiStatus = "AIの判定待ち"; return
-            }
-            defer { rgb.resetBytes(in: 0..<rgb.count) }
-            guard self.generation == token, !self.isPaused, !self.isResting else { return }
-            let capturedAt = self.clock.elapsed(at: self.uptime())
-            let signature = MotionSignature(rgb: rgb)
-            let interval = self.previousSampleAt.map { capturedAt - $0 } ?? 0
-            let motion = self.previousSignature.flatMap { signature.difference(from: $0) }
-            let began = self.uptime()
-            let lfm = self.lfm ?? LFMService()
-            self.lfm = lfm
-            do {
-                let result = try await lfm.classify(rgb)
-                guard self.generation == token, !self.isPaused, !self.isResting, let session = self.active else { return }
-                let seconds = self.uptime() - began
-                let decision = self.evidence.evaluate(result: result, motion: motion, interval: interval, usable: signature.usable)
-                // Assign only the observed interval ending at capture, at most ten seconds.
-                // Never extend a result into a future interval or across pauses / slow inference.
-                let start = max(self.previousSampleAt ?? capturedAt, capturedAt - Self.sampleInterval)
-                let observation = DeskObservation(offset: start, result: result)
-                observation.coveredUntil = capturedAt
-                observation.focusStateRaw = decision.state.rawValue
-                observation.focusReasonRaw = decision.reason.rawValue
-                observation.motionValue = motion
-                observation.inferenceDuration = seconds
-                self.previousSignature?.clear(); self.previousSignature = signature; self.previousSampleAt = capturedAt
-                session.activeSeconds = self.clock.elapsed(at: self.uptime())
-                session.observations.append(observation); self.latestResult = result; self.lastResultAt = capturedAt; self.resultIsFresh = true
-                self.lastInferenceSeconds = seconds
-                self.aiStatus = "AIの推定：\(decision.state.label)"
-                self.save()
-            } catch {
-                guard self.generation == token else { return }
-                self.resetEvidence(); self.aiStatus = "AIで判定できませんでした"
-            }
+        }
+    }
+
+    private func sample(generation token: UUID) async {
+        isAnalyzing = true
+        defer { isAnalyzing = false }
+        if latestResult == nil { aiStatus = "AIで判定中" }
+        guard var rgb = await camera?.frame() else {
+            guard generation == token else { return }
+            resetEvidence(); aiStatus = "AIの判定待ち"; return
+        }
+        defer { rgb.resetBytes(in: 0..<rgb.count) }
+        guard generation == token, !isPaused, !isResting else { return }
+        let capturedAt = clock.elapsed(at: uptime())
+        let signature = MotionSignature(rgb: rgb)
+        let interval = previousSampleAt.map { capturedAt - $0 } ?? 0
+        let motion = previousSignature.flatMap { signature.difference(from: $0) }
+        let began = uptime()
+        let lfm = self.lfm ?? LFMService()
+        self.lfm = lfm
+        do {
+            let result = try await lfm.classify(rgb)
+            guard generation == token, !isPaused, !isResting, let session = active else { return }
+            let seconds = uptime() - began
+            let decision = evidence.evaluate(result: result, motion: motion, interval: interval, usable: signature.usable)
+            // Slower sampling leaves gaps in the recorded evidence instead of extending coverage.
+            let start = max(previousSampleAt ?? capturedAt, capturedAt - Self.maximumObservationSpan)
+            let observation = DeskObservation(offset: start, result: result)
+            observation.coveredUntil = capturedAt
+            observation.focusStateRaw = decision.state.rawValue
+            observation.focusReasonRaw = decision.reason.rawValue
+            observation.motionValue = motion
+            observation.inferenceDuration = seconds
+            previousSignature?.clear(); previousSignature = signature; previousSampleAt = capturedAt
+            session.activeSeconds = clock.elapsed(at: uptime())
+            session.observations.append(observation); latestResult = result; lastResultAt = capturedAt; resultIsFresh = true
+            lastInferenceSeconds = seconds
+            aiStatus = "AIの推定：\(decision.state.label)"
+            save()
+        } catch {
+            guard generation == token else { return }
+            resetEvidence(); aiStatus = "AIで判定できませんでした"
         }
     }
 
@@ -252,7 +273,7 @@ import SwiftData
         reminders.cancel(); awaySince = nil
         resetEvidence(); latestResult = nil; lastResultAt = nil; resultIsFresh = false
         clock.pause(at: uptime()); elapsed = clock.accumulated
-        active?.activeSeconds = elapsed; aiStatus = ""; isPaused = true; generation = UUID(); lfm?.cancel(); camera?.stop(); cameraReady = false
+        active?.activeSeconds = elapsed; aiStatus = ""; isPaused = true; cancelSampling(); camera?.stop(); cameraReady = false
         save()
         UIApplication.shared.isIdleTimerDisabled = false
         liveActivity.update(activityState)
@@ -272,7 +293,7 @@ import SwiftData
         let ready = recordWithCamera && !tooHot ? (await camera?.start() ?? false) : false
         guard active != nil, generation == token, !isInBackground else { camera?.stop(); return }
         setCameraReady(ready)
-        generation = UUID(); nextSample = elapsed; isPaused = false
+        generation = UUID(); isPaused = false
         clock.start(at: uptime())
         UIApplication.shared.isIdleTimerDisabled = true
         liveActivity.update(activityState)
@@ -331,7 +352,7 @@ import SwiftData
             }
         } else {
             // Invalidate any camera startup that was awaiting permission while paused.
-            generation = UUID(); camera?.stop(); cameraReady = false
+            cancelSampling(); camera?.stop(); cameraReady = false
         }
         UIApplication.shared.isIdleTimerDisabled = false
         let previousFinalization = backgroundClipFinalization
