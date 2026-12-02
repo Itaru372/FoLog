@@ -113,7 +113,9 @@ final class FoLogUITests: XCTestCase {
             return XCTFail("The current introduction scene must have a headline")
         }
         for _ in headlines {
-            next.tap()
+            XCTAssertTrue(next.isHittable)
+            // In landscape XCTest can pick a point on the film for the default tap.
+            next.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             index = (index + 1) % headlines.count
             let updated = NSPredicate(format: "label == %@", headlines[index])
             expectation(for: updated, evaluatedWith: headline)
