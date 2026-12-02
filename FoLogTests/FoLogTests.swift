@@ -709,6 +709,401 @@ final class FoLogTests: XCTestCase {
         XCTAssertEqual(social.shareStatus(first, jobs: []), .unshared)
         XCTAssertTrue(try context.fetch(FetchDescriptor<ShareJob>()).isEmpty)
     }
+
+    @MainActor func testReportIsAPlainInsertBecauseReportsCannotBeUpdated() async throws {
+        let account = UUID(), target = UUID()
+        var bodies: [[String: String]] = []
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+        let social = SocialService(config: config) { request in
+            let url = try XCTUnwrap(request.url)
+            XCTAssertEqual(url.path, "/rest/v1/reports")
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertNil(request.value(forHTTPHeaderField: "Prefer"))
+            bodies.append(try XCTUnwrap(try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: String]))
+            return (Data(), HTTPURLResponse(url: url, statusCode: 201, httpVersion: nil, headerFields: nil)!)
+        }
+        social.authenticateForTesting(userID: account)
+        await social.report(FriendProfile(id: target, display_name: "はる", avatar: 0))
+        XCTAssertEqual(bodies.count, 1)
+        XCTAssertEqual(bodies.first?["reporter_id"], account.uuidString)
+        XCTAssertEqual(bodies.first?["target_id"], target.uuidString)
+        XCTAssertEqual(social.errorMessage, "報告を送信しました。")
+    }
+
+    @MainActor func testRejectedShareDoesNotHoldBackTheOthers() async throws {
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self, FocusSchedule.self, ShareJob.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let userID = UUID()
+        var online = false
+        var uploaded: [UUID] = []
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+        let social = SocialService(config: config) { request in
+            guard online, let url = request.url else { throw URLError(.notConnectedToInternet) }
+            var code = 200
+            if request.httpMethod == "POST", url.path.hasSuffix("/shared_cards") {
+                let card = try JSONDecoder.fixtureDecoder.decode(SharedCard.self, from: XCTUnwrap(request.httpBody))
+                code = card.duration_seconds > 86_400 ? 400 : 201
+                if code == 201 { uploaded.append(card.id) }
+            }
+            return (Data("[]".utf8), HTTPURLResponse(url: url, statusCode: code, httpVersion: nil, headerFields: nil)!)
+        }
+        social.authenticateForTesting(userID: userID)
+        var identities: [ShareIdentity] = []
+        for seconds in [90_000.0, 1500, 90_000] {
+            let session = FocusSession(targetMinutes: 25)
+            session.activeSeconds = seconds; session.endedAt = .now
+            context.insert(session)
+            let identity = ShareIdentity(sessionID: session.id, account: userID)
+            social.enqueue(session, identity: identity, context: context)
+            identities.append(identity)
+        }
+        await social.flush(context)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<ShareJob>()), 3)
+
+        online = true
+        await social.flush(context)
+        XCTAssertEqual(uploaded, [identities[1].cardID])
+        XCTAssertEqual(Set(try context.fetch(FetchDescriptor<ShareJob>()).map(\.sessionID)), [identities[0].cardID, identities[2].cardID])
+        XCTAssertEqual(social.shareStatus(identities[1], jobs: []), .shared)
+    }
+
+    @MainActor func testActivitySharingIsRememberedForEachAccountUntilSignOut() async throws {
+        let suite = "FoLogTests.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self, ShareJob.self,
+            configurations: .init(isStoredInMemoryOnly: true))
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+        func service() -> SocialService {
+            SocialService(config: config, defaults: defaults) { request in
+                (Data("[]".utf8), HTTPURLResponse(url: try XCTUnwrap(request.url), statusCode: 200, httpVersion: nil, headerFields: nil)!)
+            }
+        }
+        let first = UUID(), second = UUID()
+        let social = service()
+        social.authenticateForTesting(userID: first)
+        XCTAssertFalse(social.sharePresence)
+        social.sharePresence = true
+
+        let relaunched = service()
+        XCTAssertFalse(relaunched.sharePresence)
+        relaunched.authenticateForTesting(userID: second)
+        XCTAssertFalse(relaunched.sharePresence)
+        relaunched.authenticateForTesting(userID: first)
+        XCTAssertTrue(relaunched.sharePresence)
+
+        await relaunched.signOut(context: container.mainContext)
+        XCTAssertFalse(relaunched.sharePresence)
+        let afterSignOut = service()
+        afterSignOut.authenticateForTesting(userID: first)
+        XCTAssertFalse(afterSignOut.sharePresence)
+    }
+
+    @MainActor func testBlockedPeopleAreListedAndUnblockedByID() async throws {
+        let blocked = UUID()
+        var calls: [String] = []
+        var online = true
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+        let social = SocialService(config: config) { request in
+            guard online else { throw URLError(.notConnectedToInternet) }
+            let url = try XCTUnwrap(request.url)
+            calls.append(url.lastPathComponent)
+            var data = Data("[]".utf8)
+            if url.lastPathComponent == "blocked_list" {
+                data = try JSONSerialization.data(withJSONObject: [["id": blocked.uuidString, "display_name": "はる", "avatar": 2]])
+            } else if url.lastPathComponent == "unblock_user" {
+                let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: String])
+                XCTAssertEqual(body, ["target": blocked.uuidString])
+                data = Data()
+            }
+            return (data, HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        social.authenticateForTesting(userID: UUID())
+        let users = try await social.blockedUsers()
+        XCTAssertEqual(users.map(\.id), [blocked])
+        XCTAssertEqual(users.first?.display_name, "はる")
+        let unblocked = await social.unblock(users[0])
+        XCTAssertTrue(unblocked)
+        XCTAssertTrue(calls.contains("unblock_user"))
+        XCTAssertNil(social.errorMessage)
+        online = false
+        let offline = await social.unblock(users[0])
+        XCTAssertFalse(offline)
+        XCTAssertNotNil(social.errorMessage)
+    }
+
+    @MainActor func testDeletingALogWithdrawsItsShareFirstAndKeepsItWhenThatFails() async throws {
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self, FocusSchedule.self, ShareJob.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let userID = UUID()
+        var online = false
+        var cloud = Set<String>()
+        var deletes = 0
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+        let social = SocialService(config: config) { request in
+            guard online, let url = request.url else { throw URLError(.notConnectedToInternet) }
+            let ok = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            guard url.path == "/rest/v1/shared_cards" else { return (Data("[]".utf8), ok) }
+            if request.httpMethod == "POST" {
+                cloud.insert(try JSONDecoder.fixtureDecoder.decode(SharedCard.self, from: XCTUnwrap(request.httpBody)).id.uuidString)
+                return (Data("[]".utf8), ok)
+            }
+            let ids = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value)
+            let matching = cloud.filter { ids.contains($0) }
+            if request.httpMethod == "DELETE" { deletes += 1; cloud.subtract(matching) }
+            return (try JSONSerialization.data(withJSONObject: matching.map { ["id": $0] }), ok)
+        }
+        social.authenticateForTesting(userID: userID)
+        let session = FocusSession(targetMinutes: 25)
+        session.activeSeconds = 1500; session.endedAt = .now
+        context.insert(session); try context.save()
+        let sessionID = session.id
+        let identity = ShareIdentity(sessionID: sessionID, account: userID)
+        online = true
+        social.enqueue(session, identity: identity, context: context)
+        await social.flush(context)
+        XCTAssertEqual(cloud, [identity.cardID.uuidString])
+        XCTAssertEqual(session.shareOwnerIDs, [userID])
+
+        // Signing out clears the in-memory share status, but not the saved ownership.
+        await social.signOut(context: context)
+        let signedOut = await social.withdrawShare(of: session, context: context)
+        XCTAssertFalse(signedOut)
+        social.authenticateForTesting(userID: UUID())
+        let otherAccount = await social.withdrawShare(of: session, context: context)
+        XCTAssertFalse(otherAccount)
+        XCTAssertEqual(deletes, 0)
+        XCTAssertEqual(cloud, [identity.cardID.uuidString])
+        social.authenticateForTesting(userID: userID)
+
+        online = false
+        let refused = await social.withdrawShare(of: session, context: context)
+        XCTAssertFalse(refused)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<FocusSession>()), 1)
+
+        online = true
+        let withdrawn = await social.withdrawShare(of: session, context: context)
+        XCTAssertTrue(withdrawn)
+        XCTAssertEqual(session.shareOwnerIDs, [])
+        XCTAssertTrue(cloud.isEmpty)
+        try FocusSession.delete(session, in: context)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<FocusSession>()), 0)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<ShareJob>()), 0)
+
+        // A log known to be unshared is deleted without asking the network again.
+        let local = FocusSession(targetMinutes: 25)
+        local.endedAt = .now
+        context.insert(local); try context.save()
+        await social.checkShareStatus(ShareIdentity(sessionID: local.id, account: userID))
+        let before = deletes
+        online = false
+        let offline = await social.withdrawShare(of: local, context: context)
+        XCTAssertTrue(offline)
+        XCTAssertEqual(deletes, before)
+    }
+
+    @MainActor func testCanRemoveLegacyShareWithoutLocalLog() async throws {
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self, ShareJob.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let owner = UUID()
+        let card = SharedCard(id: UUID(), user_id: owner, duration_seconds: 1500, subject: "math", completed_at: .now)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        var remoteCards = [card]
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+        let social = SocialService(config: config) { request in
+            let url = try XCTUnwrap(request.url)
+            let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            guard url.path == "/rest/v1/shared_cards" else { return (Data("[]".utf8), response) }
+            let items = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+            XCTAssertEqual(items.first { $0.name == "user_id" }?.value, "eq.\(owner)")
+            if request.httpMethod == "DELETE" {
+                XCTAssertEqual(items.first { $0.name == "id" }?.value, "eq.\(card.id)")
+                remoteCards.removeAll()
+            }
+            return (try encoder.encode(remoteCards), response)
+        }
+        social.authenticateForTesting(userID: owner)
+        let shares = try await social.ownSharedCards(account: owner, offset: 0, limit: 31)
+        XCTAssertEqual(shares.map(\.id), [card.id])
+        let removed = await social.removeSharedCard(try XCTUnwrap(shares.first), context: context)
+        XCTAssertTrue(removed)
+        XCTAssertTrue(remoteCards.isEmpty)
+    }
+
+    @MainActor func testLegacyLogDeletionRequiresConfirmationAcrossAccounts() async throws {
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self, ShareJob.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let log = FocusSession(targetMinutes: 25)
+        log.endedAt = .now
+        log.shareHistoryTracked = nil
+        context.insert(log)
+        try context.save()
+        let owner = UUID()
+        let otherAccount = UUID()
+        let cardID = ShareIdentity(sessionID: log.id, account: owner).cardID
+        var hasCard = true
+        var canVerify = false
+        var lookups = 0
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+        let social = SocialService(config: config) { request in
+            let url = try XCTUnwrap(request.url)
+            let ok = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            if url.path == "/rest/v1/rpc/has_shared_log" {
+                lookups += 1
+                XCTAssertEqual(request.httpMethod, "POST")
+                let payload = try JSONDecoder().decode([String: UUID].self, from: XCTUnwrap(request.httpBody))
+                XCTAssertEqual(payload, ["target_log": log.id])
+                guard canVerify else { throw URLError(.notConnectedToInternet) }
+                return (try JSONEncoder().encode(hasCard), ok)
+            }
+            let queryingOwner = url.path == "/rest/v1/shared_cards" && url.absoluteString.contains(owner.uuidString)
+            if queryingOwner && request.httpMethod == "DELETE" { hasCard = false }
+            if queryingOwner && hasCard { return (try JSONEncoder().encode([["id": cardID]]), ok) }
+            return (Data("[]".utf8), ok)
+        }
+
+        let signedOut = await social.withdrawShare(of: log, context: context)
+        XCTAssertFalse(signedOut)
+        XCTAssertTrue(hasCard)
+        XCTAssertEqual(lookups, 0)
+
+        social.authenticateForTesting(userID: otherAccount)
+        let verificationFailed = await social.withdrawShare(of: log, context: context)
+        XCTAssertFalse(verificationFailed)
+        canVerify = true
+        let wrongAccount = await social.withdrawShare(of: log, context: context)
+        XCTAssertFalse(wrongAccount)
+        XCTAssertTrue(hasCard)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<FocusSession>()), 1)
+
+        social.authenticateForTesting(userID: owner)
+        let ownerRemovedShare = await social.withdrawShare(of: log, context: context)
+        XCTAssertTrue(ownerRemovedShare)
+        XCTAssertFalse(hasCard)
+        XCTAssertEqual(lookups, 3)
+        try FocusSession.delete(log, in: context)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<FocusSession>()), 0)
+    }
+
+    @MainActor func testDeletingTheDaysFirstLogHandsTheDayMemoToTheNextAndRemovesItsFiles() throws {
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let morning = FocusSession(targetMinutes: 25), evening = FocusSession(targetMinutes: 25), tomorrow = FocusSession(targetMinutes: 25)
+        let start = Calendar.current.startOfDay(for: .now)
+        morning.startedAt = start.addingTimeInterval(3600); evening.startedAt = start.addingTimeInterval(7200)
+        tomorrow.startedAt = start.addingTimeInterval(90_000)
+        for session in [morning, evening, tomorrow] { session.endedAt = session.startedAt.addingTimeInterval(60); context.insert(session) }
+        morning.observations = [DeskObservation(offset: 0, result: .init(activity: .study, subject: .math))]
+        morning.dayCaption = "今日の2本"; morning.dayClipLiked = true; morning.dayMusicFile = "music-\(UUID().uuidString).m4a"
+        morning.videoFile = "\(UUID().uuidString).mp4"; morning.thumbnailFile = "\(UUID().uuidString).jpg"
+        let own = [morning.videoFile, morning.thumbnailFile].compactMap { ClipFiles.url($0) }
+        let dayMusic = try XCTUnwrap(ClipFiles.url(morning.dayMusicFile))
+        for url in own + [dayMusic] { try Data([1]).write(to: url) }
+        defer { for url in own + [dayMusic] { try? FileManager.default.removeItem(at: url) } }
+        try context.save()
+
+        try FocusSession.delete(morning, in: context)
+        XCTAssertEqual(Set(try context.fetch(FetchDescriptor<FocusSession>()).map(\.id)), [evening.id, tomorrow.id])
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<DeskObservation>()), 0)
+        XCTAssertEqual(evening.dayCaption, "今日の2本")
+        XCTAssertEqual(evening.dayClipLiked, true)
+        XCTAssertNil(tomorrow.dayCaption)
+        XCTAssertTrue(own.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) })
+        XCTAssertTrue(FileManager.default.fileExists(atPath: dayMusic.path))
+
+        try FocusSession.delete(evening, in: context)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: dayMusic.path))
+        XCTAssertNil(tomorrow.dayCaption)
+    }
+
+    @MainActor func testDeletingFirstLogAfterTimeZoneChangePreservesNextLogsDaySettings() throws {
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let first = FocusSession(targetMinutes: 25), next = FocusSession(targetMinutes: 25)
+        first.startedAt = try XCTUnwrap(calendar.date(from: .init(year: 2026, month: 11, day: 28, hour: 23, minute: 30)))
+        next.startedAt = first.startedAt.addingTimeInterval(3600)
+        XCTAssertFalse(calendar.isDate(first.startedAt, inSameDayAs: next.startedAt))
+        for log in [first, next] {
+            log.endedAt = log.startedAt.addingTimeInterval(60)
+            context.insert(log)
+        }
+        first.dayClipLiked = true
+        first.dayMusicFile = "music-\(UUID().uuidString).m4a"
+        let oldMusic = try XCTUnwrap(ClipFiles.url(first.dayMusicFile))
+        try Data([1]).write(to: oldMusic)
+        defer { try? FileManager.default.removeItem(at: oldMusic) }
+        next.dayCaption = "翌日のメモ"
+        next.dayClipLiked = false
+        next.dayAppleMusicData = Data([2])
+        try context.save()
+
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        XCTAssertTrue(calendar.isDate(first.startedAt, inSameDayAs: next.startedAt))
+        try FocusSession.delete(first, in: context, calendar: calendar)
+        XCTAssertEqual(next.dayCaption, "翌日のメモ")
+        XCTAssertEqual(next.dayClipLiked, false)
+        XCTAssertEqual(next.dayAppleMusicData, Data([2]))
+        XCTAssertNil(next.dayMusicFile)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: oldMusic.path))
+    }
+
+    @MainActor func testLogSummaryGroupsDaysOnceAndCountsOnlyFinishedLogs() throws {
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-10-18T03:00:00Z"))
+        let today = calendar.startOfDay(for: now)
+        func add(_ offsetDays: Int, _ seconds: Double, ended: Bool = true, video: String? = nil) -> FocusSession {
+            let session = FocusSession(targetMinutes: 25)
+            session.startedAt = today.addingTimeInterval(Double(offsetDays) * 86_400 + 3600)
+            session.activeSeconds = seconds; session.endedAt = ended ? session.startedAt : nil
+            session.videoFile = video; session.thumbnailFile = video.map { $0.replacingOccurrences(of: ".mp4", with: ".jpg") }
+            container.mainContext.insert(session)
+            return session
+        }
+        let video = "\(UUID().uuidString).mp4"
+        let files = [video, video.replacingOccurrences(of: ".mp4", with: ".jpg")].compactMap { ClipFiles.url($0) }
+        for url in files { try Data([1]).write(to: url) }
+        defer { for url in files { try? FileManager.default.removeItem(at: url) } }
+        let sessions = [add(0, 600), add(0, 300, video: video), add(0, 900, ended: false), add(-6, 120), add(-7, 6000),
+                        add(-1, 60, video: "\(UUID().uuidString).mp4")]
+        let summary = RecordsSummary(sessions: sessions.sorted { $0.startedAt > $1.startedAt }, now: now, calendar: calendar)
+        XCTAssertEqual(summary.finished.count, 5)
+        XCTAssertEqual(summary.week.map(\.minutes), [2, 0, 0, 0, 0, 1, 15])
+        XCTAssertEqual(summary.week.last?.date, today)
+        XCTAssertEqual(summary.clipDays.map(\.date), [today])
+        XCTAssertEqual(summary.clipDays.first?.seconds, 900)
+        XCTAssertEqual(summary.clipDays.first?.cover, files[1])
+    }
+
+    @MainActor func testRejectedRefreshTokenEndsTheSessionButAnOutageDoesNot() async {
+        var status = 503
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+        let social = SocialService(config: config) { request in
+            let url = try XCTUnwrap(request.url)
+            XCTAssertEqual(url.path, "/auth/v1/token")
+            return (Data("{}".utf8), HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!)
+        }
+        let account = UUID()
+        social.authenticateForTesting(userID: account, expiration: .now)
+        await social.createInvite()
+        XCTAssertEqual(social.userID, account)
+        XCTAssertEqual(social.errorMessage, SocialError.failed(503).localizedDescription)
+        status = 400
+        await social.createInvite()
+        XCTAssertNil(social.userID)
+        XCTAssertEqual(social.errorMessage, SocialError.expired.localizedDescription)
+    }
 }
 
 private extension JSONDecoder {

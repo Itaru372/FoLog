@@ -113,7 +113,9 @@ final class FoLogUITests: XCTestCase {
             return XCTFail("The current introduction scene must have a headline")
         }
         for _ in headlines {
-            next.tap()
+            XCTAssertTrue(next.isHittable)
+            // In landscape XCTest can pick a point on the film for the default tap.
+            next.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             index = (index + 1) % headlines.count
             let updated = NSPredicate(format: "label == %@", headlines[index])
             expectation(for: updated, evaluatedWith: headline)
@@ -267,9 +269,12 @@ final class FoLogUITests: XCTestCase {
         app.activate()
         let resume = app.buttons["focusPauseResume"]
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        let returnCard = app.descendants(matching: .any)["focusReturnCard"]
+        XCTAssertTrue(returnCard.waitForExistence(timeout: 5))
         capture("return-to-study", app)
         resume.tap()
         XCTAssertTrue(app.buttons["一時停止"].waitForExistence(timeout: 5))
+        XCTAssertFalse(returnCard.exists)
 
         app.buttons["休憩を始める"].tap()
         XCTAssertTrue(app.staticTexts["休憩中"].waitForExistence(timeout: 3))
@@ -277,7 +282,7 @@ final class FoLogUITests: XCTestCase {
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
         app.activate()
         XCTAssertTrue(app.staticTexts["休憩中"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["勉強に戻ろう"].exists)
+        XCTAssertFalse(returnCard.exists)
         app.buttons["再開する"].tap()
         XCTAssertTrue(app.buttons["一時停止"].waitForExistence(timeout: 5))
         app.buttons["一時停止"].tap()
@@ -285,7 +290,7 @@ final class FoLogUITests: XCTestCase {
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
         app.activate()
         XCTAssertTrue(app.buttons["再開する"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["勉強に戻ろう"].exists)
+        XCTAssertFalse(returnCard.exists)
         app.buttons["finishFocus"].tap(); app.buttons["記録して終える"].tap()
     }
 
@@ -388,6 +393,56 @@ final class FoLogUITests: XCTestCase {
         app.tabBars.buttons["ログ"].tap()
         app.tabBars.buttons["ホーム"].tap()
         XCTAssertTrue(app.buttons["15分"].isSelected)
+    }
+    func testLongPressDeletesALogAfterConfirming() {
+        let app = XCUIApplication(); app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]; app.launch()
+        XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 15))
+        app.tabBars.buttons["ログ"].tap()
+        XCTAssertTrue(app.staticTexts["45分"].waitForExistence(timeout: 5))
+        let english = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "英語、")).firstMatch
+        scrollTo(english, in: app)
+        english.press(forDuration: 1.2)
+        let delete = app.buttons["ログを削除"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        capture("log-delete-menu", app)
+        delete.tap()
+        XCTAssertTrue(app.staticTexts["このログを削除？"].waitForExistence(timeout: 5))
+        capture("log-delete-confirm", app)
+        app.buttons["ログを削除"].firstMatch.tap()
+        XCTAssertTrue(english.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["20分"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "数学、")).firstMatch.exists)
+        // The tab bar folds away while the list is scrolled down.
+        let home = app.tabBars.buttons["ホーム"]
+        for _ in 0..<3 where !home.exists { app.swipeDown() }
+        home.tap()
+        XCTAssertEqual(app.descendants(matching: .any)["todayFocusProgress"].value as? String, "20分、目標 60分")
+    }
+    func testBlockedPeopleAreReachableFromSettings() {
+        let app = XCUIApplication(); app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]; app.launch()
+        XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 15))
+        app.buttons["設定"].tap()
+        let blocked = app.buttons["blockedUsers"]
+        scrollTo(blocked, in: app); blocked.tap()
+        XCTAssertTrue(app.staticTexts["ゆう"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["ゆうさんのブロックを解除"].exists)
+        capture("blocked-people", app)
+    }
+    func testSharedLogsAreManageableFromSettings() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]
+        app.launch()
+        XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 15))
+        app.buttons["設定"].tap()
+        let sharedLogs = app.buttons["sharedLogs"]
+        scrollTo(sharedLogs, in: app); sharedLogs.tap()
+        let unshare = app.buttons["共有をやめる"]
+        XCTAssertTrue(unshare.waitForExistence(timeout: 5))
+        capture("shared-logs", app)
+        unshare.tap()
+        XCTAssertTrue(app.staticTexts["このログの共有をやめる？"].waitForExistence(timeout: 5))
+        app.buttons["共有を取り消す"].tap()
+        XCTAssertTrue(app.staticTexts["共有したログはありません"].waitForExistence(timeout: 5))
     }
     func testActivityMeaningAndGroupNavigation() {
         let app = XCUIApplication()

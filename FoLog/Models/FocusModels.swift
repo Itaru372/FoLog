@@ -70,6 +70,10 @@ struct TokenChoiceConstraint: Sendable {
     var selfRating: Int?
     // Kept for existing stores. Sharing is now resolved for the signed-in account.
     var shared: Bool
+    // Accounts that may still have a card for this log, including interrupted uploads.
+    var shareOwnerIDs: [UUID]?
+    // Existing rows have no complete ownership history, even if we later learn one owner.
+    var shareHistoryTracked: Bool?
     var videoFile: String?
     var thumbnailFile: String?
     var videoSeconds: Double?
@@ -87,12 +91,10 @@ struct TokenChoiceConstraint: Sendable {
         id = UUID(); startedAt = .now; activeSeconds = 0
         self.targetMinutes = targetMinutes; self.breakMinutes = breakMinutes
         plannedSubject = subject.rawValue; state = "active"; shared = false; observations = []
+        shareHistoryTracked = true
     }
-    var title: String {
-        let subject = Subject(rawValue: plannedSubject) ?? .unknown
-        if subject != .unknown { return subject.label }
-        return observations.last.flatMap { Subject(rawValue: $0.subject) }.flatMap { $0 == .unknown ? nil : $0.label } ?? "集中の記録"
-    }
+    var title: String { clipSubject == .unknown ? "集中の記録" : clipSubject.label }
+    var clipFiles: [String] { [videoFile, thumbnailFile, musicFile, dayMusicFile].compactMap { $0 } }
     var videoURL: URL? { ClipFiles.existing(videoFile) }
     var thumbnailURL: URL? { ClipFiles.existing(thumbnailFile) }
     var clipSubject: Subject {
@@ -110,6 +112,34 @@ struct TokenChoiceConstraint: Sendable {
     }
     var focusSummary: FocusSummary {
         FocusSummary(spans: observations.map { .init(start: $0.offset, end: $0.coveredUntil, state: $0.focusState) }, elapsed: activeSeconds)
+    }
+}
+extension FocusSession {
+    // Removes the log, its observations and its files. The day's memo, music and like sit on the
+    // day's earliest log, so they are handed to the next one before that log goes.
+    @MainActor static func delete(_ session: FocusSession, in context: ModelContext, calendar: Calendar = .current) throws {
+        let id = session.id
+        let start = calendar.startOfDay(for: session.startedAt)
+        let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
+        let day = try context.fetch(FetchDescriptor<FocusSession>(predicate: #Predicate {
+            $0.startedAt >= start && $0.startedAt < end && $0.endedAt != nil
+        }, sortBy: [SortDescriptor(\.startedAt)]))
+        var files = [session.videoFile ?? ClipFiles.video(id).lastPathComponent,
+                     session.thumbnailFile ?? ClipFiles.thumbnail(id).lastPathComponent, session.musicFile]
+        let heir = day.first?.id == id ? day.dropFirst().first : nil
+        if let heir {
+            heir.dayCaption = heir.dayCaption ?? session.dayCaption
+            heir.dayClipLiked = heir.dayClipLiked ?? session.dayClipLiked
+        }
+        if let heir, heir.dayMusicFile == nil, heir.dayAppleMusicData == nil {
+            heir.dayMusicFile = session.dayMusicFile
+            heir.dayAppleMusicData = session.dayAppleMusicData
+        } else if !day.contains(where: { $0.id != id && $0.dayMusicFile == session.dayMusicFile }) {
+            files.append(session.dayMusicFile)
+        }
+        context.delete(session)
+        do { try context.save() } catch { context.rollback(); throw error }
+        for file in files { if let url = ClipFiles.url(file) { try? FileManager.default.removeItem(at: url) } }
     }
 }
 @Model final class DeskObservation {
@@ -174,7 +204,7 @@ struct FocusClock {
 }
 
 // Deliberately excludes images, inference text, and private self ratings.
-struct SharedCard: Codable {
+struct SharedCard: Codable, Identifiable {
     let id: UUID
     let user_id: UUID
     let duration_seconds: Int
