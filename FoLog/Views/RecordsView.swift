@@ -273,7 +273,7 @@ struct RecordsView: View {
         removing = true; social.errorMessage = nil
         Task {
             defer { removing = false }
-            guard await social.withdrawShare(ofSession: session.id, context: context) else {
+            guard await social.withdrawShare(of: session, context: context) else {
                 if social.errorMessage == nil { deleteError = "共有を取り消せませんでした。少し待ってもう一度試してください。" }
                 return
             }
@@ -481,7 +481,7 @@ private struct SessionSharingCard: View {
                     Task { await social.unshare(identity, context: context); unsharing = false }
                 }.tapTarget().disabled(unsharing)
             }
-        }.task(id: refreshID) { await social.checkShareStatus(identity) }
+        }.task(id: refreshID) { await social.checkShareStatus(identity, context: context) }
     }
 }
 

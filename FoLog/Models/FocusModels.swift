@@ -60,6 +60,8 @@ struct TokenChoiceConstraint {
     var selfRating: Int?
     // Kept for existing stores. Sharing is now resolved for the signed-in account.
     var shared: Bool
+    // Accounts that may still have a card for this log, including interrupted uploads.
+    var shareOwnerIDs: [UUID]?
     var videoFile: String?
     var thumbnailFile: String?
     var videoSeconds: Double?
@@ -111,10 +113,15 @@ extension FocusSession {
         }, sortBy: [SortDescriptor(\.startedAt)]))
         var files = [session.videoFile ?? ClipFiles.video(id).lastPathComponent,
                      session.thumbnailFile ?? ClipFiles.thumbnail(id).lastPathComponent, session.musicFile]
-        if day.first?.id == id, let heir = day.dropFirst().first {
-            heir.dayCaption = session.dayCaption; heir.dayClipLiked = session.dayClipLiked
-            heir.dayMusicFile = session.dayMusicFile; heir.dayAppleMusicData = session.dayAppleMusicData
-        } else {
+        let heir = day.first?.id == id ? day.dropFirst().first : nil
+        if let heir {
+            heir.dayCaption = heir.dayCaption ?? session.dayCaption
+            heir.dayClipLiked = heir.dayClipLiked ?? session.dayClipLiked
+        }
+        if let heir, heir.dayMusicFile == nil, heir.dayAppleMusicData == nil {
+            heir.dayMusicFile = session.dayMusicFile
+            heir.dayAppleMusicData = session.dayAppleMusicData
+        } else if !day.contains(where: { $0.id != id && $0.dayMusicFile == session.dayMusicFile }) {
             files.append(session.dayMusicFile)
         }
         context.delete(session)
@@ -184,7 +191,7 @@ struct FocusClock {
 }
 
 // Deliberately excludes images, inference text, and private self ratings.
-struct SharedCard: Codable {
+struct SharedCard: Codable, Identifiable {
     let id: UUID
     let user_id: UUID
     let duration_seconds: Int

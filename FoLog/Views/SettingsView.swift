@@ -67,6 +67,10 @@ struct SettingsView: View {
                             .padding(.horizontal, 4).fixedSize(horizontal: false, vertical: true)
                         if social.userID != nil || previewing {
                             settingsGroup {
+                                NavigationLink { SharedLogsView(account: social.userID, previewing: previewing) } label: {
+                                    settingsRow("共有したログ", symbol: "person.2.fill")
+                                }.accessibilityIdentifier("sharedLogs")
+                                rowDivider
                                 NavigationLink { BlockedUsersView() } label: { settingsRow("ブロックした人", symbol: "hand.raised.fill") }
                                     .accessibilityIdentifier("blockedUsers")
                             }
@@ -464,6 +468,89 @@ struct BlockedUsersView: View {
         if previewing { users = [FriendProfile(id: UUID(), display_name: "ゆう", avatar: 1)]; loaded = true; return }
         do { users = try await social.blockedUsers(); loaded = true; failed = false }
         catch { if !Task.isCancelled { failed = true } }
+    }
+}
+private struct SharedLogsView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(SocialService.self) private var social
+    let account: UUID?
+    let previewing: Bool
+    @State private var cards: [SharedCard] = []
+    @State private var loading = true
+    @State private var failed = false
+    @State private var hasMore = false
+    @State private var removing: SharedCard?
+    @State private var working = false
+    private let pageSize = 30
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.md) {
+                if !cards.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(cards) { card in
+                            HStack(spacing: Space.sm) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    let subject = Subject(rawValue: card.subject) ?? .unknown
+                                    Text(subject == .unknown ? "集中の記録" : subject.label).font(.headline)
+                                    Text(card.completed_at, format: .dateTime.month().day().hour().minute())
+                                        .font(.subheadline).foregroundStyle(Palette.secondary)
+                                }
+                                Spacer(minLength: Space.xs)
+                                Button("共有をやめる") { removing = card }.tapTarget().disabled(working || loading)
+                            }.padding(.horizontal, Space.md).padding(.vertical, 10)
+                            if card.id != cards.last?.id { Divider().padding(.leading, Space.md) }
+                        }
+                    }.background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
+                }
+                if loading {
+                    ProgressView().frame(maxWidth: .infinity).padding().accessibilityLabel("読み込み中")
+                } else if failed {
+                    Text("読み込めませんでした").font(.subheadline).foregroundStyle(Palette.secondary)
+                    Button("もう一度") { Task { await load() } }.buttonStyle(SecondaryButton())
+                } else if cards.isEmpty {
+                    EmptyCard(title: "共有したログはありません", symbol: "person.2")
+                } else if hasMore {
+                    Button("もっと見る") { Task { await load() } }.buttonStyle(SecondaryButton()).disabled(working)
+                }
+            }.padding(Space.lg).readableContent()
+        }
+        .background(Palette.background).navigationTitle("共有したログ").navigationBarTitleDisplayMode(.inline)
+        .task { await load() }
+        .confirmationDialog("このログの共有をやめる？", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                            titleVisibility: .visible, presenting: removing) { card in
+            Button("共有をやめる", role: .destructive) {
+                working = true
+                social.errorMessage = nil
+                Task {
+                    defer { working = false }
+                    if previewing { cards.removeAll { $0.id == card.id }; return }
+                    if await social.removeSharedCard(card, context: context) {
+                        cards = []
+                        await load()
+                    }
+                }
+            }
+        }
+        .socialAlert()
+    }
+
+    private func load() async {
+        loading = true; failed = false
+        defer { loading = false }
+        if previewing {
+            cards = [.init(id: UUID(), user_id: UUID(), duration_seconds: 1200, subject: "math", completed_at: .now)]
+            return
+        }
+        guard let account else { return }
+        do {
+            let page = try await social.ownSharedCards(account: account, offset: cards.count, limit: pageSize + 1)
+            guard social.userID == account, !Task.isCancelled else { return }
+            cards.append(contentsOf: page.prefix(pageSize))
+            hasMore = page.count > pageSize
+        } catch {
+            if !Task.isCancelled { failed = true }
+        }
     }
 }
 struct LicenseView: View {

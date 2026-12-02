@@ -426,6 +426,22 @@ final class FoLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["ゆうさんのブロックを解除"].exists)
         capture("blocked-people", app)
     }
+    func testSharedLogsAreManageableFromSettings() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]
+        app.launch()
+        XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 15))
+        app.buttons["設定"].tap()
+        let sharedLogs = app.buttons["sharedLogs"]
+        scrollTo(sharedLogs, in: app); sharedLogs.tap()
+        let unshare = app.buttons["共有をやめる"]
+        XCTAssertTrue(unshare.waitForExistence(timeout: 5))
+        capture("shared-logs", app)
+        unshare.tap()
+        XCTAssertTrue(app.staticTexts["このログの共有をやめる？"].waitForExistence(timeout: 5))
+        app.buttons["共有をやめる"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["共有したログはありません"].waitForExistence(timeout: 5))
+    }
     func testActivityMeaningAndGroupNavigation() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--design-friends"]

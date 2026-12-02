@@ -842,15 +842,28 @@ final class FoLogTests: XCTestCase {
         social.enqueue(session, identity: identity, context: context)
         await social.flush(context)
         XCTAssertEqual(cloud, [identity.cardID.uuidString])
+        XCTAssertEqual(session.shareOwnerIDs, [userID])
+
+        // Signing out clears the in-memory share status, but not the saved ownership.
+        await social.signOut(context: context)
+        let signedOut = await social.withdrawShare(of: session, context: context)
+        XCTAssertFalse(signedOut)
+        social.authenticateForTesting(userID: UUID())
+        let otherAccount = await social.withdrawShare(of: session, context: context)
+        XCTAssertFalse(otherAccount)
+        XCTAssertEqual(deletes, 0)
+        XCTAssertEqual(cloud, [identity.cardID.uuidString])
+        social.authenticateForTesting(userID: userID)
 
         online = false
-        let refused = await social.withdrawShare(ofSession: sessionID, context: context)
+        let refused = await social.withdrawShare(of: session, context: context)
         XCTAssertFalse(refused)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<FocusSession>()), 1)
 
         online = true
-        let withdrawn = await social.withdrawShare(ofSession: sessionID, context: context)
+        let withdrawn = await social.withdrawShare(of: session, context: context)
         XCTAssertTrue(withdrawn)
+        XCTAssertEqual(session.shareOwnerIDs, [])
         XCTAssertTrue(cloud.isEmpty)
         try FocusSession.delete(session, in: context)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<FocusSession>()), 0)
@@ -863,9 +876,38 @@ final class FoLogTests: XCTestCase {
         await social.checkShareStatus(ShareIdentity(sessionID: local.id, account: userID))
         let before = deletes
         online = false
-        let offline = await social.withdrawShare(ofSession: local.id, context: context)
+        let offline = await social.withdrawShare(of: local, context: context)
         XCTAssertTrue(offline)
         XCTAssertEqual(deletes, before)
+    }
+
+    @MainActor func testCanRemoveLegacyShareWithoutLocalLog() async throws {
+        let context = try ModelContainer(for: FocusSession.self, DeskObservation.self, ShareJob.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)).mainContext
+        let owner = UUID()
+        let card = SharedCard(id: UUID(), user_id: owner, duration_seconds: 1500, subject: "math", completed_at: .now)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        var remoteCards = [card]
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+        let social = SocialService(config: config) { request in
+            let url = try XCTUnwrap(request.url)
+            let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            guard url.path == "/rest/v1/shared_cards" else { return (Data("[]".utf8), response) }
+            let items = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+            XCTAssertEqual(items.first { $0.name == "user_id" }?.value, "eq.\(owner)")
+            if request.httpMethod == "DELETE" {
+                XCTAssertEqual(items.first { $0.name == "id" }?.value, "eq.\(card.id)")
+                remoteCards.removeAll()
+            }
+            return (try encoder.encode(remoteCards), response)
+        }
+        social.authenticateForTesting(userID: owner)
+        let shares = try await social.ownSharedCards(account: owner, offset: 0, limit: 31)
+        XCTAssertEqual(shares.map(\.id), [card.id])
+        let removed = await social.removeSharedCard(try XCTUnwrap(shares.first), context: context)
+        XCTAssertTrue(removed)
+        XCTAssertTrue(remoteCards.isEmpty)
     }
 
     @MainActor func testDeletingTheDaysFirstLogHandsTheDayMemoToTheNextAndRemovesItsFiles() throws {
@@ -898,6 +940,39 @@ final class FoLogTests: XCTestCase {
         try FocusSession.delete(evening, in: context)
         XCTAssertFalse(FileManager.default.fileExists(atPath: dayMusic.path))
         XCTAssertNil(tomorrow.dayCaption)
+    }
+
+    @MainActor func testDeletingFirstLogAfterTimeZoneChangePreservesNextLogsDaySettings() throws {
+        let context = try ModelContainer(for: FocusSession.self, DeskObservation.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)).mainContext
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let first = FocusSession(targetMinutes: 25), next = FocusSession(targetMinutes: 25)
+        first.startedAt = try XCTUnwrap(calendar.date(from: .init(year: 2026, month: 11, day: 28, hour: 23, minute: 30)))
+        next.startedAt = first.startedAt.addingTimeInterval(3600)
+        XCTAssertFalse(calendar.isDate(first.startedAt, inSameDayAs: next.startedAt))
+        for log in [first, next] {
+            log.endedAt = log.startedAt.addingTimeInterval(60)
+            context.insert(log)
+        }
+        first.dayClipLiked = true
+        first.dayMusicFile = "music-\(UUID().uuidString).m4a"
+        let oldMusic = try XCTUnwrap(ClipFiles.url(first.dayMusicFile))
+        try Data([1]).write(to: oldMusic)
+        defer { try? FileManager.default.removeItem(at: oldMusic) }
+        next.dayCaption = "翌日のメモ"
+        next.dayClipLiked = false
+        next.dayAppleMusicData = Data([2])
+        try context.save()
+
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        XCTAssertTrue(calendar.isDate(first.startedAt, inSameDayAs: next.startedAt))
+        try FocusSession.delete(first, in: context, calendar: calendar)
+        XCTAssertEqual(next.dayCaption, "翌日のメモ")
+        XCTAssertEqual(next.dayClipLiked, false)
+        XCTAssertEqual(next.dayAppleMusicData, Data([2]))
+        XCTAssertNil(next.dayMusicFile)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: oldMusic.path))
     }
 
     @MainActor func testLogSummaryGroupsDaysOnceAndCountsOnlyFinishedLogs() throws {

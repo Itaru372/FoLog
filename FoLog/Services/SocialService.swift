@@ -111,6 +111,7 @@ struct ShareIdentity: Hashable {
     private var flushVersion = UUID()
     private var refreshingToken: Task<Data, Error>?
     private var withdrawing = Set<ShareIdentity>()
+    private var withdrawingSessions = Set<UUID>()
     private var shareStatusCache: [ShareIdentity: SessionShareStatus] = [:]
     private var shareChecks: [ShareIdentity: UUID] = [:]
     private var signingOut = false
@@ -435,28 +436,52 @@ struct ShareIdentity: Hashable {
         return shareStatusCache[identity] ?? .checking
     }
     private func remoteCardIDs(_ identity: ShareIdentity) async throws -> [UUID] {
+        try await remoteCardIDs(at: identity.cardPath, account: identity.account)
+    }
+    private func remoteCardIDs(at path: String, account: UUID) async throws -> [UUID] {
         struct CardRow: Decodable { let id: UUID }
-        let data = try await request(identity.cardPath + "&select=id", account: identity.account)
+        let data = try await request(path + "&select=id", account: account)
         return try decoder.decode([CardRow].self, from: data).map(\.id)
+    }
+    private func deleteRemoteCards(at path: String, account: UUID) async throws {
+        _ = try await request(path, method: "DELETE", account: account)
+        guard try await remoteCardIDs(at: path, account: account).isEmpty else { throw SocialError.failed(0) }
     }
     private func setShareStatus(_ status: SessionShareStatus, for identity: ShareIdentity) {
         shareChecks.removeValue(forKey: identity)
         shareStatusCache[identity] = status
     }
-    func checkShareStatus(_ identity: ShareIdentity) async {
+    private func localSession(_ id: UUID, in context: ModelContext) throws -> FocusSession? {
+        var query = FetchDescriptor<FocusSession>(predicate: #Predicate { $0.id == id })
+        query.fetchLimit = 1
+        return try context.fetch(query).first
+    }
+    private func rememberShare(_ identity: ShareIdentity, in context: ModelContext) throws {
+        guard let log = try localSession(identity.sessionID, in: context),
+              log.shareOwnerIDs?.contains(identity.account) != true else { return }
+        let previous = log.shareOwnerIDs
+        log.shareOwnerIDs = (previous ?? []) + [identity.account]
+        do { try context.save() } catch { log.shareOwnerIDs = previous; throw error }
+    }
+    func checkShareStatus(_ identity: ShareIdentity, context: ModelContext? = nil) async {
         guard userID == identity.account, !signingOut else { return }
         let revision = UUID()
         shareChecks[identity] = revision
         shareStatusCache[identity] = .checking
-        let status: SessionShareStatus
+        var status: SessionShareStatus
         do { status = try await remoteCardIDs(identity).isEmpty ? .unshared : .shared }
         catch { status = .unavailable }
         guard userID == identity.account, shareChecks[identity] == revision, !Task.isCancelled else { return }
+        if status == .shared, let context {
+            do { try rememberShare(identity, in: context) }
+            catch { status = .unavailable }
+        }
         setShareStatus(status, for: identity)
     }
     func enqueue(_ session: FocusSession, identity: ShareIdentity, context: ModelContext) {
         guard available, userID == identity.account, session.id == identity.sessionID,
-              !signingOut, !withdrawing.contains(identity), let endedAt = session.endedAt else { return }
+              !signingOut, !withdrawingSessions.contains(session.id),
+              !withdrawing.contains(identity), let endedAt = session.endedAt else { return }
         do {
             let jobs = try context.fetch(FetchDescriptor<ShareJob>())
             guard !jobs.contains(where: { matches($0, identity: identity) }) else { return }
@@ -491,6 +516,7 @@ struct ShareIdentity: Hashable {
             let identity = ShareIdentity(sessionID: card.id, account: account)
             guard !withdrawing.contains(identity) else { continue }
             do {
+                try rememberShare(identity, in: context)
                 let existing = try await remoteCardIDs(identity)
                 guard userID == account, !signingOut else { return }
                 guard !withdrawing.contains(identity) else { continue }
@@ -517,11 +543,15 @@ struct ShareIdentity: Hashable {
         guard userID == identity.account, !signingOut else { return false }
         do {
             let jobs = try context.fetch(FetchDescriptor<ShareJob>()).filter { matches($0, identity: identity) }
-            _ = try await request(identity.cardPath, method: "DELETE", account: identity.account)
-            guard try await remoteCardIDs(identity).isEmpty else { throw SocialError.failed(0) }
+            try await deleteRemoteCards(at: identity.cardPath, account: identity.account)
             guard userID == identity.account, !signingOut else { return false }
+            let log = try localSession(identity.sessionID, in: context)
+            log?.shareOwnerIDs?.removeAll { $0 == identity.account }
             jobs.forEach { context.delete($0) }
-            try context.save()
+            do { try context.save() } catch {
+                context.rollback()
+                throw error
+            }
             setShareStatus(.unshared, for: identity)
             await refresh()
             return true
@@ -531,18 +561,52 @@ struct ShareIdentity: Hashable {
         }
     }
     // Before a log is deleted, nothing of it may stay with friends or wait to be sent.
-    func withdrawShare(ofSession sessionID: UUID, context: ModelContext) async -> Bool {
-        if let account = userID {
-            let identity = ShareIdentity(sessionID: sessionID, account: account)
-            let queued = ((try? context.fetch(FetchDescriptor<ShareJob>())) ?? []).contains { matches($0, identity: identity) }
-            if queued || shareStatusCache[identity] != .unshared {
-                guard available, await unshare(identity, context: context) else { return false }
+    func withdrawShare(of log: FocusSession, context: ModelContext) async -> Bool {
+        guard withdrawingSessions.insert(log.id).inserted else { return false }
+        defer { withdrawingSessions.remove(log.id) }
+        do {
+            let queued = try context.fetch(FetchDescriptor<ShareJob>()).compactMap(queuedCard).filter { $0.id == log.id }
+            let owners = Set((log.shareOwnerIDs ?? []) + queued.map(\.user_id))
+            let account = userID
+            if owners.contains(where: { $0 != account }) {
+                errorMessage = "共有したアカウントでログインし、共有をやめてから削除してください。"
+                return false
             }
+            guard let account else { return true }
+            let identity = ShareIdentity(sessionID: log.id, account: account)
+            if owners.isEmpty, shareStatusCache[identity] == .unshared { return true }
+            return available ? await unshare(identity, context: context) : false
+        } catch {
+            errorMessage = "共有状況を確認できませんでした。もう一度試してください。"
+            return false
         }
-        let leftovers = ((try? context.fetch(FetchDescriptor<ShareJob>())) ?? []).filter { queuedCard($0)?.id == sessionID }
-        leftovers.forEach { context.delete($0) }
-        shareStatusCache = shareStatusCache.filter { $0.key.sessionID != sessionID }
-        return true
+    }
+    func ownSharedCards(account: UUID, offset: Int, limit: Int) async throws -> [SharedCard] {
+        let path = "/rest/v1/shared_cards?user_id=eq.\(account)&select=id,user_id,duration_seconds,subject,completed_at&order=completed_at.desc,id.desc&offset=\(offset)&limit=\(limit)"
+        let data = try await request(path, account: account)
+        return try decoder.decode([SharedCard].self, from: data)
+    }
+    func removeSharedCard(_ card: SharedCard, context: ModelContext) async -> Bool {
+        let account = card.user_id
+        guard userID == account, !signingOut else { return false }
+        do {
+            // Match both card ID formats and also cancel any queued retry for the same log.
+            let logs = try context.fetch(FetchDescriptor<FocusSession>())
+            let jobs = try context.fetch(FetchDescriptor<ShareJob>()).compactMap(queuedCard)
+            let sessionIDs = logs.map(\.id) + jobs.filter { $0.user_id == account }.map(\.id)
+            if let identity = sessionIDs.lazy.map({ ShareIdentity(sessionID: $0, account: account) })
+                .first(where: { $0.sessionID == card.id || $0.cardID == card.id }) {
+                return await unshare(identity, context: context)
+            }
+            let path = "/rest/v1/shared_cards?user_id=eq.\(account)&id=eq.\(card.id)"
+            try await deleteRemoteCards(at: path, account: account)
+            guard userID == account, !signingOut else { return false }
+            await refresh()
+            return true
+        } catch {
+            errorMessage = "共有を取り消せませんでした。もう一度試してください。"
+            return false
+        }
     }
     @discardableResult
     func react(_ card: FriendCard, with reaction: CardReaction, toggling: Bool = true) async throws -> Bool {
@@ -594,10 +658,17 @@ struct ShareIdentity: Hashable {
         guard userID == account else { return }
         clearSession()
         defaults.removeObject(forKey: Self.presenceKey(account))
-        (try? context.fetch(FetchDescriptor<ShareJob>()))?
-            .filter { queuedCard($0)?.user_id == account }
-            .forEach { context.delete($0) }
-        try? context.save()
+        do {
+            let jobs = try context.fetch(FetchDescriptor<ShareJob>())
+            let pending = jobs.filter { queuedCard($0)?.user_id == account }
+            for job in pending {
+                if let card = queuedCard(job) {
+                    try rememberShare(ShareIdentity(sessionID: card.id, account: account), in: context)
+                }
+            }
+            pending.forEach { context.delete($0) }
+            try context.save()
+        } catch { context.rollback() }
     }
     private func clearSession() {
         if storesSession { SecureStore.delete() }
@@ -613,6 +684,12 @@ struct ShareIdentity: Hashable {
             try acceptAuth(data)
             _ = try await request("/functions/v1/delete-account", method: "POST", object: [:])
             await signOut(context: context)
+            if let logs = try? context.fetch(FetchDescriptor<FocusSession>()) {
+                for log in logs where log.shareOwnerIDs?.contains(expectedUserID) == true {
+                    log.shareOwnerIDs?.removeAll { $0 == expectedUserID }
+                }
+                do { try context.save() } catch { context.rollback() }
+            }
             return true
         } catch {
             if (error as? ASWebAuthenticationSessionError)?.code != .canceledLogin { errorMessage = error.localizedDescription }
