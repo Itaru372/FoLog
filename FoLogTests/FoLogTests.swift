@@ -911,6 +911,62 @@ final class FoLogTests: XCTestCase {
         XCTAssertTrue(remoteCards.isEmpty)
     }
 
+    @MainActor func testLegacyLogDeletionRequiresConfirmationAcrossAccounts() async throws {
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self, ShareJob.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let log = FocusSession(targetMinutes: 25)
+        log.endedAt = .now
+        log.shareHistoryTracked = nil
+        context.insert(log)
+        try context.save()
+        let owner = UUID()
+        let otherAccount = UUID()
+        let cardID = ShareIdentity(sessionID: log.id, account: owner).cardID
+        var hasCard = true
+        var canVerify = false
+        var lookups = 0
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+        let social = SocialService(config: config) { request in
+            let url = try XCTUnwrap(request.url)
+            let ok = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            if url.path == "/rest/v1/rpc/has_shared_log" {
+                lookups += 1
+                XCTAssertEqual(request.httpMethod, "POST")
+                let payload = try JSONDecoder().decode([String: UUID].self, from: XCTUnwrap(request.httpBody))
+                XCTAssertEqual(payload, ["target_log": log.id])
+                guard canVerify else { throw URLError(.notConnectedToInternet) }
+                return (try JSONEncoder().encode(hasCard), ok)
+            }
+            let queryingOwner = url.path == "/rest/v1/shared_cards" && url.absoluteString.contains(owner.uuidString)
+            if queryingOwner && request.httpMethod == "DELETE" { hasCard = false }
+            if queryingOwner && hasCard { return (try JSONEncoder().encode([["id": cardID]]), ok) }
+            return (Data("[]".utf8), ok)
+        }
+
+        let signedOut = await social.withdrawShare(of: log, context: context)
+        XCTAssertFalse(signedOut)
+        XCTAssertTrue(hasCard)
+        XCTAssertEqual(lookups, 0)
+
+        social.authenticateForTesting(userID: otherAccount)
+        let verificationFailed = await social.withdrawShare(of: log, context: context)
+        XCTAssertFalse(verificationFailed)
+        canVerify = true
+        let wrongAccount = await social.withdrawShare(of: log, context: context)
+        XCTAssertFalse(wrongAccount)
+        XCTAssertTrue(hasCard)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<FocusSession>()), 1)
+
+        social.authenticateForTesting(userID: owner)
+        let ownerRemovedShare = await social.withdrawShare(of: log, context: context)
+        XCTAssertTrue(ownerRemovedShare)
+        XCTAssertFalse(hasCard)
+        XCTAssertEqual(lookups, 3)
+        try FocusSession.delete(log, in: context)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<FocusSession>()), 0)
+    }
+
     @MainActor func testDeletingTheDaysFirstLogHandsTheDayMemoToTheNextAndRemovesItsFiles() throws {
         let container = try ModelContainer(for: FocusSession.self, DeskObservation.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true))

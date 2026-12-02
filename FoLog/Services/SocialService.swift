@@ -572,10 +572,25 @@ struct ShareIdentity: Hashable {
                 errorMessage = "共有したアカウントでログインし、共有をやめてから削除してください。"
                 return false
             }
-            guard let account else { return true }
+            let needsLegacyCheck = log.shareHistoryTracked != true || log.shared
+            if !needsLegacyCheck && owners.isEmpty { return true }
+            guard let account else {
+                errorMessage = "このログは共有状況の確認が必要です。ログインしてから削除してください。"
+                return false
+            }
             let identity = ShareIdentity(sessionID: log.id, account: account)
-            if owners.isEmpty, shareStatusCache[identity] == .unshared { return true }
-            return available ? await unshare(identity, context: context) : false
+            guard available, await unshare(identity, context: context) else { return false }
+            if !needsLegacyCheck { return true }
+
+            // The current account's card being gone says nothing about older shares from other accounts.
+            let data = try await request("/rest/v1/rpc/has_shared_log", method: "POST",
+                                         object: ["target_log": log.id.uuidString], account: account)
+            guard userID == account, !signingOut else { return false }
+            if try decoder.decode(Bool.self, from: data) {
+                errorMessage = "まだ共有されています。共有したアカウントで「共有したログ」を開き、共有を取り消してください。"
+                return false
+            }
+            return true
         } catch {
             errorMessage = "共有状況を確認できませんでした。もう一度試してください。"
             return false

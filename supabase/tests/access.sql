@@ -76,7 +76,35 @@ do $$ begin
  begin
   perform public.blocked_list(); raise exception 'anonymous block list';
  exception when insufficient_privilege then null; end;
+ begin
+  perform public.has_shared_log('abcdef12-34ab-4567-8def-123456789abc');
+  raise exception 'anonymous legacy share lookup';
+ exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
+-- The two card formats can coexist under different accounts for the same log.
+-- The hashed fixture is the output of the app's ShareIdentity for account 3 and this log.
+insert into public.shared_cards values
+ ('abcdef12-34ab-4567-8def-123456789abc','10000000-0000-0000-0000-000000000001',60,'math',now()),
+ ('a7781553-6154-8d84-a7cf-af0838bd0051','10000000-0000-0000-0000-000000000003',60,'math',now());
+set local role authenticated;
+do $$ begin
+ if not public.has_shared_log('abcdef12-34ab-4567-8def-123456789abc') then raise exception 'legacy card overlooked'; end if;
+ delete from public.shared_cards where id = 'abcdef12-34ab-4567-8def-123456789abc';
+ if exists (select from public.shared_cards where id = 'a7781553-6154-8d84-a7cf-af0838bd0051') then
+  raise exception 'other account card visible through RLS';
+ end if;
+ if not public.has_shared_log('abcdef12-34ab-4567-8def-123456789abc') then raise exception 'other account share overlooked'; end if;
+ if public.has_shared_log('abcdef12-34ab-4567-8def-123456789abd') then raise exception 'unrelated share matched'; end if;
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',true);
+set local role authenticated;
+delete from public.shared_cards where id = 'a7781553-6154-8d84-a7cf-af0838bd0051';
+do $$ begin
+ if public.has_shared_log('abcdef12-34ab-4567-8def-123456789abc') then raise exception 'withdrawn share still matched'; end if;
 end $$;
 reset role;
 rollback;
-select 'RLS isolation, owner spoofing, invite, presence, bidirectional block, and unblock passed' as result;
+select 'RLS isolation, owner spoofing, invite, presence, block, unblock, and legacy share lookup passed' as result;

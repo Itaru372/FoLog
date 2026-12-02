@@ -62,6 +62,8 @@ struct TokenChoiceConstraint {
     var shared: Bool
     // Accounts that may still have a card for this log, including interrupted uploads.
     var shareOwnerIDs: [UUID]?
+    // Existing rows have no complete ownership history, even if we later learn one owner.
+    var shareHistoryTracked: Bool?
     var videoFile: String?
     var thumbnailFile: String?
     var videoSeconds: Double?
@@ -79,6 +81,7 @@ struct TokenChoiceConstraint {
         id = UUID(); startedAt = .now; activeSeconds = 0
         self.targetMinutes = targetMinutes; self.breakMinutes = breakMinutes
         plannedSubject = subject.rawValue; state = "active"; shared = false; observations = []
+        shareHistoryTracked = true
     }
     var title: String { clipSubject == .unknown ? "集中の記録" : clipSubject.label }
     var clipFiles: [String] { [videoFile, thumbnailFile, musicFile, dayMusicFile].compactMap { $0 } }
