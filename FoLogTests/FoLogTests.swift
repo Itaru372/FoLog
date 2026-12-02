@@ -317,19 +317,35 @@ final class FoLogTests: XCTestCase {
     func testStillnessNeedsThirtySecondsAndResetsOnMotionAndGaps() {
         var evidence = FocusEvidence()
         let learning = DeskResult(activity: .study, subject: .math, cue: .engaged)
-        XCTAssertEqual(evidence.evaluate(result: learning, motion: nil, interval: 0, usable: true).state, .unknown)
-        for _ in 0..<2 { XCTAssertEqual(evidence.evaluate(result: learning, motion: 0.001, interval: 10, usable: true).state, .focused) }
-        XCTAssertEqual(evidence.evaluate(result: learning, motion: 0.001, interval: 10, usable: true), .init(state: .still, reason: .lowMotion))
-        XCTAssertEqual(evidence.evaluate(result: learning, motion: 0.05, interval: 10, usable: true).state, .focused)
+        XCTAssertEqual(evidence.evaluate(result: learning, motion: nil, sampleInterval: 0, coveredSeconds: 0, usable: true).state, .unknown)
+        for _ in 0..<2 {
+            XCTAssertEqual(evidence.evaluate(result: learning, motion: 0.001, sampleInterval: 10, coveredSeconds: 10, usable: true).state, .focused)
+        }
+        XCTAssertEqual(evidence.evaluate(result: learning, motion: 0.001, sampleInterval: 10, coveredSeconds: 10, usable: true), .init(state: .still, reason: .lowMotion))
+        XCTAssertEqual(evidence.evaluate(result: learning, motion: 0.05, sampleInterval: 10, coveredSeconds: 10, usable: true).state, .focused)
         XCTAssertEqual(evidence.stillSeconds, 0)
-        _ = evidence.evaluate(result: learning, motion: 0, interval: 20, usable: true)
-        XCTAssertEqual(evidence.evaluate(result: learning, motion: 0, interval: 25, usable: true).state, .unknown)
+        _ = evidence.evaluate(result: learning, motion: 0, sampleInterval: 20, coveredSeconds: 10, usable: true)
+        XCTAssertEqual(evidence.evaluate(result: learning, motion: 0, sampleInterval: 25, coveredSeconds: 10, usable: true).state, .unknown)
         XCTAssertEqual(evidence.stillSeconds, 0)
-        XCTAssertEqual(evidence.evaluate(result: learning, motion: 0.5, interval: 10, usable: true).state, .unknown)
-        XCTAssertEqual(evidence.evaluate(result: learning, motion: 0, interval: 10, usable: false).state, .unknown)
-        XCTAssertEqual(evidence.evaluate(result: .init(activity: .study, subject: .math, cue: .unclear), motion: 0, interval: 10, usable: true).state, .unknown)
-        XCTAssertEqual(evidence.evaluate(result: .init(activity: .study, subject: .math, cue: .distracted), motion: 0, interval: 10, usable: true).state, .distracted)
-        XCTAssertEqual(evidence.evaluate(result: .init(activity: .away, subject: .unknown, cue: .absent), motion: 0, interval: 10, usable: true).state, .away)
+        XCTAssertEqual(evidence.evaluate(result: learning, motion: 0.5, sampleInterval: 10, coveredSeconds: 10, usable: true).state, .unknown)
+        XCTAssertEqual(evidence.evaluate(result: learning, motion: 0, sampleInterval: 10, coveredSeconds: 10, usable: false).state, .unknown)
+        XCTAssertEqual(evidence.evaluate(result: .init(activity: .study, subject: .math, cue: .unclear), motion: 0, sampleInterval: 10, coveredSeconds: 10, usable: true).state, .unknown)
+        XCTAssertEqual(evidence.evaluate(result: .init(activity: .study, subject: .math, cue: .distracted), motion: 0, sampleInterval: 10, coveredSeconds: 10, usable: true).state, .distracted)
+        XCTAssertEqual(evidence.evaluate(result: .init(activity: .away, subject: .unknown, cue: .absent), motion: 0, sampleInterval: 10, coveredSeconds: 10, usable: true).state, .away)
+    }
+
+    func testStillnessCountsOnlyCoveredSecondsWhenSamplingSlows() {
+        var evidence = FocusEvidence()
+        let learning = DeskResult(activity: .study, subject: .math, cue: .engaged)
+        for _ in 0..<2 {
+            let decision = evidence.evaluate(result: learning, motion: 0.001, sampleInterval: 15, coveredSeconds: 10, usable: true)
+            XCTAssertEqual(decision.state, .focused)
+        }
+        XCTAssertEqual(evidence.stillSeconds, 20)
+
+        let decision = evidence.evaluate(result: learning, motion: 0.001, sampleInterval: 15, coveredSeconds: 10, usable: true)
+        XCTAssertEqual(decision, .init(state: .still, reason: .lowMotion))
+        XCTAssertEqual(evidence.stillSeconds, 30)
     }
     func testFocusPercentUsesWholeSessionButScoreExcludesUnknown() {
         let summary = FocusSummary(spans: [

@@ -252,7 +252,8 @@ struct FocusDecision: Equatable {
 struct FocusEvidence {
     private(set) var stillSeconds: Double = 0
     mutating func reset() { stillSeconds = 0 }
-    mutating func evaluate(result: DeskResult, motion: Double?, interval: Double, usable: Bool) -> FocusDecision {
+    mutating func evaluate(result: DeskResult, motion: Double?, sampleInterval: Double,
+                           coveredSeconds: Double, usable: Bool) -> FocusDecision {
         guard usable else { reset(); return .init(state: .unknown, reason: .unclear) }
         if result.activity == .away || result.cue == .absent {
             reset(); return .init(state: .away, reason: .absent)
@@ -263,12 +264,12 @@ struct FocusEvidence {
         guard [.study, .work, .reading].contains(result.activity), result.cue == .engaged else {
             reset(); return .init(state: .unknown, reason: .unclear)
         }
-        guard let motion, interval > 0, interval <= 20 else {
+        guard let motion, sampleInterval > 0, sampleInterval <= 20 else {
             reset(); return .init(state: .unknown, reason: .unclear)
         }
         // Ignore global exposure changes in MotionSignature; a camera bump resets continuity.
         if motion > 0.18 { reset(); return .init(state: .unknown, reason: .unclear) }
-        stillSeconds = motion < 0.012 ? stillSeconds + interval : 0
+        stillSeconds = motion < 0.012 ? stillSeconds + coveredSeconds : 0
         return stillSeconds >= 30 ? .init(state: .still, reason: .lowMotion) : .init(state: .focused, reason: .engaged)
     }
 }
