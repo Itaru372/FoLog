@@ -519,7 +519,7 @@ private struct SharedLogsView: View {
         .task { await load() }
         .confirmationDialog("このログの共有をやめる？", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                             titleVisibility: .visible, presenting: removing) { card in
-            Button("共有をやめる", role: .destructive) {
+            Button("共有を取り消す", role: .destructive) {
                 working = true
                 social.errorMessage = nil
                 Task {

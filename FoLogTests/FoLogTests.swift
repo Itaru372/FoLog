@@ -882,8 +882,9 @@ final class FoLogTests: XCTestCase {
     }
 
     @MainActor func testCanRemoveLegacyShareWithoutLocalLog() async throws {
-        let context = try ModelContainer(for: FocusSession.self, DeskObservation.self, ShareJob.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)).mainContext
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self, ShareJob.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
         let owner = UUID()
         let card = SharedCard(id: UUID(), user_id: owner, duration_seconds: 1500, subject: "math", completed_at: .now)
         let encoder = JSONEncoder()
@@ -943,8 +944,9 @@ final class FoLogTests: XCTestCase {
     }
 
     @MainActor func testDeletingFirstLogAfterTimeZoneChangePreservesNextLogsDaySettings() throws {
-        let context = try ModelContainer(for: FocusSession.self, DeskObservation.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)).mainContext
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
         let first = FocusSession(targetMinutes: 25), next = FocusSession(targetMinutes: 25)

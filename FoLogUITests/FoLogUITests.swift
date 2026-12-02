@@ -439,7 +439,7 @@ final class FoLogUITests: XCTestCase {
         capture("shared-logs", app)
         unshare.tap()
         XCTAssertTrue(app.staticTexts["このログの共有をやめる？"].waitForExistence(timeout: 5))
-        app.buttons["共有をやめる"].firstMatch.tap()
+        app.buttons["共有を取り消す"].tap()
         XCTAssertTrue(app.staticTexts["共有したログはありません"].waitForExistence(timeout: 5))
     }
     func testActivityMeaningAndGroupNavigation() {
