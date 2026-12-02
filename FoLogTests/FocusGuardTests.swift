@@ -3,6 +3,19 @@ import UserNotifications
 @testable import FoLog
 
 @MainActor final class FocusGuardTests: XCTestCase {
+    func testSamplingIntervalLengthensInWholeSecondsAndReturnsToTen() {
+        let processingTimes: [TimeInterval] = [2, 9, 9.1, 10, 10.1, 10.9, 9.4, 4]
+        let intervals = processingTimes.map { FocusCoordinator.samplingInterval(processingTime: $0) }
+        XCTAssertEqual(intervals, [10, 10, 11, 11, 12, 12, 11, 10])
+    }
+
+    func testSamplingLeavesIdleTimeEvenAfterSlowProcessing() {
+        let processingTime = 38.2
+        let interval = FocusCoordinator.samplingInterval(processingTime: processingTime)
+        XCTAssertEqual(interval, 40)
+        XCTAssertGreaterThanOrEqual(interval - processingTime, 1)
+    }
+
     func testTimerOnlySessionNeverInitializesCamera() async {
         var uptime: TimeInterval = 100
         let focus = FocusCoordinator(modelIsReady: { true }, uptime: { uptime })
