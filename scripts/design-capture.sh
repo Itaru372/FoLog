@@ -2,7 +2,7 @@
 # Saves screenshots of the main screens, including the Dynamic Island and Lock Screen activity.
 # usage: scripts/design-capture.sh <simulator-id> <output-folder> [test names...]
 # Test names are the methods of FoLogUITests/DesignCaptureUITests (default: all).
-# Run `build-for-testing` first; see AGENTS.md.
+# Needs a test build; `scripts/dev.sh capture` makes one first.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SIM=$1; OUT=$2; shift 2
