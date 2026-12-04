@@ -18,19 +18,5 @@
  "copy|FoLog/Views/SettingsView.swift|longer than 40 characters|曲を選んで聴く場合に、許可を得てApple Musicへ接続します。曲の情報と選んだ再生範囲をこのiPhoneに保存します。音楽のファイルを保存したり、動画に書き込んだりしません。再生にはApple Musicの利用状況と、その地域での曲の提供状況が適用されます。",
  "copy|FoLog/Views/SettingsView.swift|longer than 40 characters|記録をFoLogの友だちに共有すると、時間・教科・終了日時が相手に表示されます。動画画面の「共有」では、iPhoneの共有画面で選んだ相手やアプリに動画とメモを渡します。動画を保存しただけで公開することはありません。自己評価やAIの詳しい判定は共有しません。",
  "copy|FoLog/Views/SettingsView.swift|longer than 40 characters|集中の開始・終了日時、取り組んだ時間、予定、活動や教科の判定、集中・停滞の推定、自己評価、手動で修正した内容をアプリ内に保存します。目標時間やアプリの設定も端末に保存します。個人の記録をアプリから自動で外部に送信することはありません。ただし、iOSのバックアップ設定によってはアプリのデータがバックアップに含まれる場合があります。",
- "copy|FoLog/Views/SettingsView.swift|longer than 40 characters|集中中にFoLogを離れると、記録とカメラを一時停止します。戻る通知を有効にした場合、控えめでは30・90・180秒後、こまめでは10・30・60・120・180・300秒後に端末内の通知を予約します。画面ロック中も対象となり、利用中の他アプリや表示内容は取得しません。FoLogに戻ると通知を取り消します。休憩中や自分で一時停止した場合は戻る通知を送りません。集中中は、残り時間と記録の状態をロック画面や対応機種のDynamic Islandに表示します。教科、カメラ画像、AI判定、自己評価は表示しません。通知やLive Activityを開くだけで記録やカメラを再開することはありません。iOSの通知設定や集中モードによって、通知の時刻や表示は変わります。",
- "docs|README.md|points at a missing file|Native/LFMRuntime.xcframework",
- "docs|docs/APP_INVENTORY.md|points at a missing file|FoLog/Resources/Models/manifest.json",
- "docs|docs/APP_INVENTORY.md|points at a missing file|Native/LFMRuntime.xcframework",
- "docs|docs/DOC_IMPLEMENTATION_SYNC.md|points at a missing file|FoLog/Resources/Models/manifest.json",
- "docs|docs/REDESIGN_PLAN.md|points at a missing file|FoLog/Resources/Models/manifest.json",
- "docs|docs/UI_UX_AUDIT.md|points at a missing file|FoLog/Resources/Models/manifest.json",
- "docs|docs/history/2026-11-18-codex-handoff.md|points at a missing file|APP_INVENTORY.md",
- "docs|docs/history/2026-11-18-codex-handoff.md|points at a missing file|DESIGN_BRIEF.md",
- "docs|docs/history/2026-11-18-codex-handoff.md|points at a missing file|DESIGN_SYSTEM.md",
- "docs|docs/history/2026-11-18-codex-handoff.md|points at a missing file|DOC_IMPLEMENTATION_SYNC.md",
- "docs|docs/history/2026-11-18-codex-handoff.md|points at a missing file|FoLog/Resources/Models/manifest.json",
- "docs|docs/history/2026-11-18-codex-handoff.md|points at a missing file|REDESIGN_PLAN.md",
- "docs|docs/history/2026-11-18-codex-handoff.md|points at a missing file|UI_UX_AUDIT.md",
- "docs|docs/product/feature-discussion.md|points at a missing file|FoLog/Resources/Models/manifest.json"
+ "copy|FoLog/Views/SettingsView.swift|longer than 40 characters|集中中にFoLogを離れると、記録とカメラを一時停止します。戻る通知を有効にした場合、控えめでは30・90・180秒後、こまめでは10・30・60・120・180・300秒後に端末内の通知を予約します。画面ロック中も対象となり、利用中の他アプリや表示内容は取得しません。FoLogに戻ると通知を取り消します。休憩中や自分で一時停止した場合は戻る通知を送りません。集中中は、残り時間と記録の状態をロック画面や対応機種のDynamic Islandに表示します。教科、カメラ画像、AI判定、自己評価は表示しません。通知やLive Activityを開くだけで記録やカメラを再開することはありません。iOSの通知設定や集中モードによって、通知の時刻や表示は変わります。"
 ]
