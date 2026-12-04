@@ -13,8 +13,8 @@ usage() {
 usage: scripts/dev.sh <command>
 
   build                        Simulator build
-  test [Target[/Class[/test]]…]  build, then run tests (no argument: everything, about 13 minutes)
-  unit                         build, then run FoLogTests only
+  test [Target[/Class[/test]]…]  build, then run the unit tests (FoLogTests, seconds) or the tests named,
+                               e.g. "test FoLogUITests/ClipUITests". "test --all" runs every UI test too (20 minutes or more)
   device-build                 unsigned iOS device build (code the Simulator build leaves out)
   launch <preset> [args…]      install and open a screen; "launch --list" shows presets and arguments
   appearance dark|light        Simulator appearance
@@ -104,11 +104,11 @@ command=${1:-help}; shift || true
 case "$command" in
   build)
     lock; generate; xcb build | brief ;;
-  test|unit)
+  test)
     lock; generate
     only=()
-    if [ "$command" = unit ]; then only+=("-only-testing:FoLogTests"); fi
-    for name in "$@"; do only+=("-only-testing:$name"); done
+    if [ $# -eq 0 ]; then only+=("-only-testing:FoLogTests"); fi
+    for name in "$@"; do [ "$name" = --all ] || only+=("-only-testing:$name"); done
     xcb build-for-testing | brief
     xcb test-without-building ${only[@]+"${only[@]}"} | brief ;;
   device-build)

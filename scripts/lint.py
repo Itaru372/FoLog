@@ -6,6 +6,7 @@ copy   Words shown in the app: no exclamation marks, no emoji, nothing longer th
        scripts/lint-baseline.json; a new one fails.
 docs   Every file a Markdown document points at exists.
 dev    Every launch argument a scripts/dev.sh preset uses is read by the app.
+loop   The AI sampling loop clears its task handle only when the task itself ends.
 
 usage: scripts/lint.py [--update-baseline]
 """
@@ -91,7 +92,10 @@ def doc_findings():
                 if target in everything or (ROOT / target).exists():
                     ok = True
             if not ok:
-                ignored = subprocess.run(["git", "-C", str(ROOT), "check-ignore", "-q", cite]).returncode == 0
+                # A path git ignores (a local build product, a secret file) may be cited without existing here.
+                ignored = not cite.startswith("..") and any(
+                    subprocess.run(["git", "-C", str(ROOT), "check-ignore", "-q", form], stderr=subprocess.DEVNULL).returncode == 0
+                    for form in (cite, cite.rstrip("/") + "/"))
                 if not ignored:
                     found.append(("docs", path, "points at a missing file", cite))
     return found
@@ -106,8 +110,20 @@ def dev_findings():
     return [("dev", "scripts/dev.sh", "preset uses a launch argument the app does not read", flag) for flag in sorted(used - read)]
 
 
+def loop_findings():
+    # Clearing the handle when the loop is cancelled lets a second loop start while the first is still
+    # classifying, so two loops write observations. The task clears it itself, in its defer.
+    path = "FoLog/Services/FocusCoordinator.swift"
+    found = []
+    if (ROOT / path).exists():
+        for line in (ROOT / path).read_text(encoding="utf-8").splitlines():
+            if re.search(r"\bsampling\s*=\s*nil\b", line) and "defer" not in line:
+                found.append(("loop", path, "the sampling task handle is cleared outside the task's own defer", line.strip()))
+    return found
+
+
 def main():
-    findings = copy_findings() + doc_findings() + dev_findings()
+    findings = copy_findings() + doc_findings() + dev_findings() + loop_findings()
     keys = sorted({f"{kind}|{path}|{rule}|{detail}" for kind, path, rule, detail in findings})
     if "--update-baseline" in sys.argv:
         BASELINE.write_text(json.dumps(keys, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
