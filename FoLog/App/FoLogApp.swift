@@ -7,7 +7,7 @@ import SwiftData
     @State private var modelInstaller = AIModelInstaller()
     private let container = FoLogStore.container
     private let scheduleService = ScheduleService()
-    init() { FoLogShortcuts.updateAppShortcutParameters() }
+    init() { FocusSupportLevel.migrate(); FoLogShortcuts.updateAppShortcutParameters() }
     var body: some Scene {
         WindowGroup {
             switch container {
@@ -145,6 +145,11 @@ struct RootView: View {
                 }
                 if ProcessInfo.processInfo.arguments.contains("--design-focus") {
                     await focus.start(minutes: 25, subject: .english, cameraEnabled: false)
+                    // The stopped and allowed states, without Screen Time or a shared screen.
+                    if ProcessInfo.processInfo.arguments.contains("--design-blocked") { focus.previewBlock(.blocked) }
+                    if ProcessInfo.processInfo.arguments.contains("--design-granted") {
+                        focus.previewBlock(.granted(until: .now.addingTimeInterval(12 * 60)))
+                    }
                 }
             }
             #endif
@@ -171,6 +176,9 @@ struct RootView: View {
         .onChange(of: phase) { _, phase in
             if phase == .background { focus.backgrounded(); Task { await social.presence(focusing: false) } }
             if phase == .active { focus.foregrounded() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
+            focus.deviceLocked()
         }
     }
     private func prepareHome() {

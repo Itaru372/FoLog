@@ -110,13 +110,22 @@ static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv
     return NO;
 }
 - (BOOL)loadModel:(NSString *)model projector:(NSString *)projector error:(NSError **)error {
+    return [self loadModel:model projector:projector useGPU:YES error:error];
+}
+- (void)unload {
+    if (_vision) { mtmd_free(_vision); _vision = nullptr; }
+    if (_context) { llama_free(_context); _context = nullptr; }
+    if (_model) { llama_model_free(_model); _model = nullptr; }
+}
++ (NSString *)imageMarker { return @(mtmd_default_marker()); }
+- (BOOL)loadModel:(NSString *)model projector:(NSString *)projector useGPU:(BOOL)useGPU error:(NSError **)error {
     if (_context && _vision) return YES;
     auto mp = llama_model_default_params();
-    mp.n_gpu_layers = 99;
+    mp.n_gpu_layers = useGPU ? 99 : 0;
     _model = llama_model_load_from_file(model.UTF8String, mp);
     if (!_model) return [self fail:@"AIモデルを読み込めませんでした" error:error];
     auto vp = mtmd_context_params_default();
-    vp.use_gpu = true; vp.n_threads = 4; vp.print_timings = false;
+    vp.use_gpu = useGPU; vp.n_threads = 4; vp.print_timings = false;
     vp.image_max_tokens = 1024;
     _vision = mtmd_init_from_file(projector.UTF8String, _model, vp);
     if (_vision && mtmd_support_vision(_vision)) {
@@ -143,20 +152,44 @@ static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv
 }
 - (void)cancel { _cancelled = true; }
 - (NSString *)classifyRGB:(NSData *)rgb width:(NSUInteger)width height:(NSUInteger)height error:(NSError **)error {
-    if (!_context || !_vision || rgb.length != width * height * 3) {
+    std::string prompt = "<|im_start|>system\nInspect only visible desk activity. Do not infer concentration or understanding. Return JSON with activity, subject, and cue. Activity: study, work, reading, away, other, unknown. Subject: math, english, japanese, science, social, programming, creative, other, unknown. Cue: engaged, distracted, absent, unclear. Engaged means visible hands working or a person reading. Distracted requires clear unrelated activity; a phone may be a study tool. Absent requires a clearly empty workstation. Books alone do not prove engagement. When uncertain choose unknown and unclear.<|im_end|>\n<|im_start|>user\n";
+    prompt += mtmd_default_marker();
+    prompt += "\nClassify this image. JSON only.<|im_end|>\n<|im_start|>assistant\n<think>\n</think>\n";
+    const char *grammar = R"GBNF(root ::= "{" ws "\"activity\"" ws ":" ws activity ws "," ws "\"subject\"" ws ":" ws subject ws "," ws "\"cue\"" ws ":" ws cue ws "}"
+activity ::= "\"study\"" | "\"work\"" | "\"reading\"" | "\"away\"" | "\"other\"" | "\"unknown\""
+subject ::= "\"math\"" | "\"english\"" | "\"japanese\"" | "\"science\"" | "\"social\"" | "\"programming\"" | "\"creative\"" | "\"other\"" | "\"unknown\""
+cue ::= "\"engaged\"" | "\"distracted\"" | "\"absent\"" | "\"unclear\""
+ws ::= [ \t\n\r]*
+)GBNF";
+    return [self generate:@(prompt.c_str()) rgb:rgb width:width height:height grammar:@(grammar) maxTokens:96 error:error];
+}
+- (NSString *)classifyScreenRGB:(NSData *)rgb width:(NSUInteger)width height:(NSUInteger)height error:(NSError **)error {
+    std::string prompt = "<|im_start|>system\n"
+        "Classify what this phone screenshot is being used for during a study session. Return JSON with one field, screen.\n"
+        "study: learning or schoolwork, such as textbooks, notes, dictionaries, translation, search results or articles about a school topic, lecture or explanation videos, coding, calculators, documents, slides, or a study timer.\n"
+        "leisure: entertainment or social use, such as short videos, games, social media feeds, shopping, comics, browsing entertainment videos or music, or casual chat.\n"
+        "other: the home screen, lock screen, settings, system dialogs, a notice that an app is restricted, or anything that is neither.\n"
+        "unclear: a blank or unreadable image.\n"
+        "A video or web page is study only when its visible content is educational. When uncertain choose other.<|im_end|>\n"
+        "<|im_start|>user\n";
+    prompt += mtmd_default_marker();
+    prompt += "\nClassify this screenshot. JSON only.<|im_end|>\n<|im_start|>assistant\n<think>\n</think>\n";
+    NSString *grammar = @"root ::= \"{\" ws \"\\\"screen\\\"\" ws \":\" ws screen ws \"}\"\nscreen ::= \"\\\"study\\\"\" | \"\\\"leisure\\\"\" | \"\\\"other\\\"\" | \"\\\"unclear\\\"\"\nws ::= [ \\t\\n\\r]*\n";
+    return [self generate:@(prompt.c_str()) rgb:rgb width:width height:height grammar:grammar maxTokens:24 error:error];
+}
+- (NSString *)generate:(NSString *)text rgb:(NSData *)rgb width:(NSUInteger)width height:(NSUInteger)height grammar:(NSString *)grammarText maxTokens:(NSInteger)maxTokens error:(NSError **)error {
+    if (!_context || !_vision || (rgb && rgb.length != width * height * 3)) {
         [self fail:@"画像AIがまだ準備できていません" error:error]; return nil;
     }
     _cancelled = false;
     _deadline = std::chrono::steady_clock::now() + std::chrono::seconds(45);
     llama_memory_clear(llama_get_memory(_context), true);
-    std::string prompt = "<|im_start|>system\nInspect only visible desk activity. Do not infer concentration or understanding. Return JSON with activity, subject, and cue. Activity: study, work, reading, away, other, unknown. Subject: math, english, japanese, science, social, programming, creative, other, unknown. Cue: engaged, distracted, absent, unclear. Engaged means visible hands working or a person reading. Distracted requires clear unrelated activity; a phone may be a study tool. Absent requires a clearly empty workstation. Books alone do not prove engagement. When uncertain choose unknown and unclear.<|im_end|>\n<|im_start|>user\n";
-    prompt += mtmd_default_marker();
-    prompt += "\nClassify this image. JSON only.<|im_end|>\n<|im_start|>assistant\n<think>\n</think>\n";
-    auto bitmap = mtmd_bitmap_init((uint32_t)width, (uint32_t)height, (const unsigned char *)rgb.bytes);
+    std::string prompt = text.UTF8String;
+    auto bitmap = rgb ? mtmd_bitmap_init((uint32_t)width, (uint32_t)height, (const unsigned char *)rgb.bytes) : nullptr;
     auto chunks = mtmd_input_chunks_init();
     mtmd_input_text input = {prompt.c_str(), prompt.size(), true, true};
     const mtmd_bitmap *bitmaps[] = {bitmap};
-    int status = mtmd_tokenize(_vision, chunks, &input, bitmaps, 1);
+    int status = mtmd_tokenize(_vision, chunks, &input, bitmaps, bitmap ? 1 : 0);
     llama_pos past = 0;
     const auto batch = llama_n_batch(_context);
 #ifdef FOLOG_VISION_BENCHMARK
@@ -167,24 +200,21 @@ static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv
 #endif
     if (status == 0) status = mtmd_helper_eval_chunks(_vision, _context, chunks, 0, 0, batch, true, &past);
     mtmd_input_chunks_free(chunks);
-    mtmd_bitmap_free(bitmap);
+    if (bitmap) mtmd_bitmap_free(bitmap);
     std::string result;
     auto vocab = llama_model_get_vocab(_model);
     auto sampler = llama_sampler_chain_init(llama_sampler_chain_default_params());
-    const char *grammar = R"GBNF(root ::= "{" ws "\"activity\"" ws ":" ws activity ws "," ws "\"subject\"" ws ":" ws subject ws "," ws "\"cue\"" ws ":" ws cue ws "}"
-activity ::= "\"study\"" | "\"work\"" | "\"reading\"" | "\"away\"" | "\"other\"" | "\"unknown\""
-subject ::= "\"math\"" | "\"english\"" | "\"japanese\"" | "\"science\"" | "\"social\"" | "\"programming\"" | "\"creative\"" | "\"other\"" | "\"unknown\""
-cue ::= "\"engaged\"" | "\"distracted\"" | "\"absent\"" | "\"unclear\""
-ws ::= [ \t\n\r]*
-)GBNF";
-    llama_sampler_chain_add(sampler, llama_sampler_init_grammar(vocab, grammar, "root"));
+    auto constraint = llama_sampler_init_grammar(vocab, grammarText.UTF8String, "root");
+    if (!constraint) status = 1;
+    else llama_sampler_chain_add(sampler, constraint);
     llama_sampler_chain_add(sampler, llama_sampler_init_greedy());
 #ifdef FOLOG_VISION_BENCHMARK
     std::vector<llama_token> tokens;
-    tokens.reserve(96);
+    tokens.reserve(maxTokens);
     auto generationStart = BenchmarkClock::now();
 #endif
-    for (int i = 0; status == 0 && i < 96 && !_cancelled && std::chrono::steady_clock::now() < _deadline; ++i) {
+    NSInteger produced = 0;
+    for (; status == 0 && produced < maxTokens && !_cancelled && std::chrono::steady_clock::now() < _deadline; ++produced) {
         auto token = llama_sampler_sample(sampler, _context, -1);
 #ifdef FOLOG_VISION_BENCHMARK
         tokens.push_back(token);
@@ -205,7 +235,9 @@ ws ::= [ \t\n\r]*
 #ifdef FOLOG_VISION_BENCHMARK
     recordVisionBenchmarkTokens(tokens);
 #endif
-    if (status != 0 || _cancelled || std::chrono::steady_clock::now() >= _deadline || result.find('}') == std::string::npos) {
+    // A reply that used its whole token budget is returned as far as it got; the caller reads what is there.
+    const bool complete = result.find('}') != std::string::npos || (produced >= maxTokens && !result.empty());
+    if (status != 0 || _cancelled || std::chrono::steady_clock::now() >= _deadline || !complete) {
         [self fail:@"この時間帯は判定できませんでした" error:error]; return nil;
     }
     return [[NSString alloc] initWithBytes:result.data() length:result.size() encoding:NSUTF8StringEncoding];

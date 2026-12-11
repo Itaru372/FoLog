@@ -10,6 +10,8 @@ settings:
     ARCHS: arm64
     CLANG_CXX_LANGUAGE_STANDARD: c++17
     ENABLE_USER_SCRIPT_SANDBOXING: NO
+    MARKETING_VERSION: '0.1.0'
+    CURRENT_PROJECT_VERSION: '1'
 packages:
   MLXSwiftLM:
     url: https://github.com/ml-explore/mlx-swift-lm
@@ -33,12 +35,11 @@ targets:
         INFOPLIST_KEY_NSCameraUsageDescription: 勉強の動画の撮影と教科の判定、招待QRの読み取りに使います。動画は自分で共有するまで公開されません。
         INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: 動画を写真に保存するために使います。
         INFOPLIST_KEY_NSAppleMusicUsageDescription: 曲を選んで再生するためにApple Musicを使います。
+        INFOPLIST_KEY_NSScreenCaptureUsageDescription: 集中中にほかのアプリを使っているあいだ、画面をこのiPhoneの中で確認します。画像は保存も送信もしません。
         CODE_SIGN_ENTITLEMENTS: FoLog/FoLog.entitlements
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: ZXPF859N6C
         TARGETED_DEVICE_FAMILY: '1'
-        MARKETING_VERSION: '0.1.0'
-        CURRENT_PROJECT_VERSION: '1'
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_OBJC_BRIDGING_HEADER: Native/LFMBridge/FoLog-Bridging-Header.h
         OTHER_LDFLAGS: ['$(inherited)', '-lc++']
@@ -66,6 +67,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSSupportsLiveActivities: true
+        UIBackgroundModes: [screen-capture]
         UILaunchScreen:
           UIColorName: LaunchStage
         UISupportedInterfaceOrientations:
@@ -90,8 +92,6 @@ targets:
         TARGETED_DEVICE_FAMILY: '1'
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
-        MARKETING_VERSION: '0.1.0'
-        CURRENT_PROJECT_VERSION: '1'
         GENERATE_INFOPLIST_FILE: YES
     info:
       path: FoLogWidgets/Info.plist

@@ -135,15 +135,21 @@ actor GGUFService {
     private let choice: AIModelChoice
     nonisolated private let box = NativeEngineBox()
     private var ready = false
+    private var usesGPU = true
+    private var wantsGPU = true
     init(choice: AIModelChoice = .current) { self.choice = choice }
 
+    // The system does not let a backgrounded app use the GPU, so the model is reloaded for the CPU.
+    func setBackground(_ background: Bool) { wantsGPU = !background }
     func prepare() async throws {
         #if targetEnvironment(simulator)
         throw NSError(domain: "FoLog", code: 2, userInfo: [NSLocalizedDescriptionKey: "画像AIは実機のiPhoneで使えます。シミュレーターではタイマーだけ使えます。"])
         #else
+        if ready, usesGPU != wantsGPU { box.engine.unload(); ready = false }
         guard !ready else { return }
         guard choice.downloaded else { throw NSError(domain: "FoLog", code: 1, userInfo: [NSLocalizedDescriptionKey: "AI自動分類の準備が必要です。"]) }
-        try box.engine.loadModel(choice.directory.appending(path: choice.modelFile).path, projector: choice.directory.appending(path: choice.projectorFile).path)
+        try box.engine.loadModel(choice.directory.appending(path: choice.modelFile).path, projector: choice.directory.appending(path: choice.projectorFile).path, useGPU: wantsGPU)
+        usesGPU = wantsGPU
         ready = true
         #endif
     }
@@ -152,6 +158,19 @@ actor GGUFService {
         let dimension = CameraService.dimension
         let text = try box.engine.classifyRGB(rgb, width: UInt(dimension), height: UInt(dimension))
         return try DeskResult.parse(text)
+    }
+    func classifyScreen(_ rgb: Data) async throws -> ScreenVerdict {
+        try await prepare()
+        let dimension = CameraService.dimension
+        let text = try box.engine.classifyScreenRGB(rgb, width: UInt(dimension), height: UInt(dimension))
+        return try ScreenVerdict.parse(text)
+    }
+    func appeal(_ turns: [AppealTurn], subject: Subject) async throws -> AppealReply {
+        try await prepare()
+        let text = try box.engine.generate(AppealPrompt.chat(turns: turns, subject: subject), rgb: nil,
+                                           width: 0, height: 0, grammar: AppealPrompt.grammar, maxTokens: 160)
+        guard let reply = AppealReply.parse(text) else { throw CancellationError() }
+        return reply
     }
     nonisolated func cancel() { box.engine.cancel() }
 }
@@ -178,4 +197,16 @@ actor LFMService {
         }
     }
     nonisolated func cancel() { gguf.cancel(); mlx.cancel() }
+
+    // Checking another app's screen and the unblock conversation run on the CPU-capable runtime only.
+    nonisolated var supportsScreen: Bool { choice.runtime == .gguf }
+    func setBackground(_ background: Bool) async { await gguf.setBackground(background) }
+    func classifyScreen(_ rgb: Data) async throws -> ScreenVerdict {
+        guard supportsScreen else { throw CancellationError() }
+        return try await gguf.classifyScreen(rgb)
+    }
+    func appeal(_ turns: [AppealTurn], subject: Subject) async throws -> AppealReply {
+        guard supportsScreen else { throw CancellationError() }
+        return try await gguf.appeal(turns, subject: subject)
+    }
 }
