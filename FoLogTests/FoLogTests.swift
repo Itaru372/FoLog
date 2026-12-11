@@ -1120,6 +1120,38 @@ final class FoLogTests: XCTestCase {
         XCTAssertNil(social.userID)
         XCTAssertEqual(social.errorMessage, SocialError.expired.localizedDescription)
     }
+
+    func testTokenChoiceConstraintResolvesAndConsumesDeterministicTail() {
+        var constraint = TokenChoiceConstraint(choices: [[1, 2, 10, 11, 12], [1, 3, 20, 21, 22]], endToken: 99)
+        XCTAssertFalse(constraint.isResolved)
+        XCTAssertNil(constraint.resolvedTokens)
+        let prefix = constraint.consumeDeterministicTokens()
+        XCTAssertEqual(prefix, [1])
+        XCTAssertEqual(constraint.allowedTokens, [2, 3])
+        constraint.accept(2)
+        XCTAssertTrue(constraint.isResolved)
+        XCTAssertEqual(constraint.resolvedTokens, [1, 2, 10, 11, 12])
+        XCTAssertEqual(constraint.consumeDeterministicTokens(), [10, 11, 12])
+        XCTAssertEqual(constraint.allowedTokens, [99])
+    }
+
+    func testDeskFrameGateSkipsStaticClearFramesUpToMaxAndResetsOnMotionOrUnclear() {
+        var gate = DeskFrameGate()
+        let clear = DeskResult(activity: .study, subject: .math, cue: .engaged)
+        XCTAssertNil(gate.cachedResult(usable: true, motion: 0.001))
+        gate.record(clear)
+        XCTAssertEqual(gate.cachedResult(usable: true, motion: 0.002), clear)
+        XCTAssertEqual(gate.cachedResult(usable: true, motion: 0.002), clear)
+        // Forces periodic refresh after maxConsecutiveSkips.
+        XCTAssertNil(gate.cachedResult(usable: true, motion: 0.002))
+        // Unusable or high-motion frames bypass cache.
+        gate.record(clear)
+        XCTAssertNil(gate.cachedResult(usable: false, motion: 0.001))
+        XCTAssertNil(gate.cachedResult(usable: true, motion: 0.02))
+        // Unclear results do not populate cache.
+        gate.record(DeskResult(activity: .unknown, subject: .unknown, cue: .unclear))
+        XCTAssertNil(gate.cachedResult(usable: true, motion: 0.001))
+    }
 }
 
 private extension JSONDecoder {

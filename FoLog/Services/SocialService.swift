@@ -125,15 +125,15 @@ struct ShareIdentity: Hashable {
         return config != nil
         #endif
     }
+    private static let emptySessionKey = "folog.sessionKnownEmpty"
     private let encoder: JSONEncoder = { let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601; return e }()
     private let decoder: JSONDecoder = {
         let d = JSONDecoder()
         d.dateDecodingStrategy = .custom { decoder in
             let text = try decoder.singleValueContainer().decode(String.self)
-            let formatter = ISO8601DateFormatter(); formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            if let date = formatter.date(from: text) { return date }
-            formatter.formatOptions = [.withInternetDateTime]
-            guard let date = formatter.date(from: text) else { throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Invalid date")) }
+            guard let date = DateFormatCache.parseISO8601(text) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Invalid date"))
+            }
             return date
         }; return d
     }()
@@ -145,9 +145,14 @@ struct ShareIdentity: Hashable {
         if ProcessInfo.processInfo.arguments.contains("--ui-test") || ProcessInfo.processInfo.arguments.contains("--design-preview") { return }
         #endif
         guard available else { return }
-        if let data = SecureStore.read(), let session = try? decoder.decode(AuthSession.self, from: data) {
-            self.session = session; userID = session.user.id; expiration = Date(timeIntervalSince1970: session.expires_at ?? 0)
-            sharePresence = defaults.bool(forKey: Self.presenceKey(session.user.id))
+        // Avoid synchronous Keychain IPC on cold launch when the last state was already confirmed empty.
+        if !defaults.bool(forKey: Self.emptySessionKey) {
+            if let data = SecureStore.read(), let session = try? decoder.decode(AuthSession.self, from: data) {
+                self.session = session; userID = session.user.id; expiration = Date(timeIntervalSince1970: session.expires_at ?? 0)
+                sharePresence = defaults.bool(forKey: Self.presenceKey(session.user.id))
+            } else {
+                defaults.set(true, forKey: Self.emptySessionKey)
+            }
         }
     }
     #if DEBUG
@@ -192,7 +197,10 @@ struct ShareIdentity: Hashable {
         self.session = session; userID = session.user.id
         expiration = Date(timeIntervalSince1970: session.expires_at ?? Date.now.timeIntervalSince1970 + (session.expires_in ?? 3600))
         sharePresence = defaults.bool(forKey: Self.presenceKey(session.user.id))
-        if storesSession { try SecureStore.write(try encoder.encode(session)) }
+        if storesSession {
+            try SecureStore.write(try encoder.encode(session))
+            defaults.set(false, forKey: Self.emptySessionKey)
+        }
     }
     private func accessToken() async throws -> String {
         guard let session else { throw SocialError.expired }
@@ -249,8 +257,12 @@ struct ShareIdentity: Hashable {
         guard userID == account, refreshVersion == version, !Task.isCancelled else { return }
         do {
             let reactionSnapshot = reactionVersion
-            let friendData = try await request("/rest/v1/rpc/friend_list", method: "POST", object: [:])
-            let cardData = try await request("/rest/v1/rpc/friend_cards", method: "POST", object: [:])
+            async let friendDataTask = request("/rest/v1/rpc/friend_list", method: "POST", object: [:])
+            async let cardDataTask = request("/rest/v1/rpc/friend_cards", method: "POST", object: [:])
+            async let groupDataTask = request("/rest/v1/rpc/group_list", method: "POST", object: [:])
+            async let invitationDataTask: Data? = try? await request("/rest/v1/rpc/group_invitations", method: "POST", object: [:])
+
+            let cardData = try await cardDataTask
             let newCards = try decoder.decode([FriendCard].self, from: cardData)
             var newReactions: [UUID: CardReaction] = [:]
             if !newCards.isEmpty {
@@ -259,8 +271,9 @@ struct ShareIdentity: Hashable {
                 let data = try await request("/rest/v1/reactions?select=card_id,emoji&user_id=eq.\(account)&card_id=in.(\(ids))")
                 for row in try decoder.decode([OwnReaction].self, from: data) { newReactions[row.card_id] = row.emoji }
             }
-            let groupData = try await request("/rest/v1/rpc/group_list", method: "POST", object: [:])
-            let invitationData = try? await request("/rest/v1/rpc/group_invitations", method: "POST", object: [:])
+            let friendData = try await friendDataTask
+            let groupData = try await groupDataTask
+            let invitationData = await invitationDataTask
             guard userID == account, refreshVersion == version, !Task.isCancelled else { return }
             friends = try decoder.decode([FriendProfile].self, from: friendData)
             groups = try decoder.decode([FriendGroup].self, from: groupData)
@@ -686,7 +699,10 @@ struct ShareIdentity: Hashable {
         } catch { context.rollback() }
     }
     private func clearSession() {
-        if storesSession { SecureStore.delete() }
+        if storesSession {
+            SecureStore.delete()
+            defaults.set(true, forKey: Self.emptySessionKey)
+        }
         session = nil; userID = nil; friends = []; cards = []; groups = []; groupInvitations = []; ownReactions = [:]; inviteCode = nil; incomingInvite = nil; sharePresence = false
         refreshFailed = false; hasLoadedFeed = false; profileSyncFailed = false
         shareChecks.removeAll(); shareStatusCache.removeAll()
@@ -712,6 +728,25 @@ struct ShareIdentity: Hashable {
         }
     }
 }
+private enum DateFormatCache {
+    private static let lock = NSLock()
+    private static let fractional: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+    private static let standard: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        return f
+    }()
+    static func parseISO8601(_ text: String) -> Date? {
+        lock.lock()
+        defer { lock.unlock() }
+        return fractional.date(from: text) ?? standard.date(from: text)
+    }
+}
+
 private enum SecureStore {
     static let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "jp.folog.auth", kSecAttrAccount as String: "session"]
     static func read() -> Data? { var q = query; q[kSecReturnData as String] = true; var value: CFTypeRef?; guard SecItemCopyMatching(q as CFDictionary, &value) == errSecSuccess else { return nil }; return value as? Data }

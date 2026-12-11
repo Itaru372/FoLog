@@ -215,6 +215,44 @@ import UserNotifications
         XCTAssertEqual(rig.screen.starts, 0)
         XCTAssertFalse(rig.focus.screenWatching)
     }
+
+    func testScreenFrameGateCachesStaticStudyOrLeisureFramesWithRefreshLimit() {
+        let side = CameraService.dimension
+        var bytesA = [UInt8](repeating: 0, count: side * side * 3)
+        for i in 0..<(side * side) {
+            let v: UInt8 = (i % 2 == 0) ? 50 : 210
+            bytesA[i * 3] = v; bytesA[i * 3 + 1] = v; bytesA[i * 3 + 2] = v
+        }
+        var bytesB = bytesA
+        // Tiny change inside a single corner pixel leaves MotionSignature virtually identical.
+        bytesB[0] = 52
+        var bytesDifferent = [UInt8](repeating: 0, count: side * side * 3)
+        for i in 0..<(side * side) {
+            let v: UInt8 = ((i / side) % 2 == 0) ? 30 : 230
+            bytesDifferent[i * 3] = v; bytesDifferent[i * 3 + 1] = v; bytesDifferent[i * 3 + 2] = v
+        }
+        let sigA = MotionSignature(rgb: Data(bytesA), dimension: side)
+        let sigB = MotionSignature(rgb: Data(bytesB), dimension: side)
+        let sigDiff = MotionSignature(rgb: Data(bytesDifferent), dimension: side)
+        XCTAssertTrue(sigA.usable)
+        XCTAssertTrue(sigB.usable)
+        XCTAssertTrue(sigDiff.usable)
+
+        var gate = ScreenFrameGate()
+        XCTAssertNil(gate.cachedVerdict(signature: sigA))
+        gate.record(.study, signature: sigA)
+        for _ in 0..<ScreenFrameGate.maxConsecutiveSkips {
+            XCTAssertEqual(gate.cachedVerdict(signature: sigB), .study)
+        }
+        XCTAssertNil(gate.cachedVerdict(signature: sigB))
+        gate.record(.leisure, signature: sigA)
+        XCTAssertNil(gate.cachedVerdict(signature: sigDiff))
+        // `other` / `unclear` are not cached.
+        gate.record(.other, signature: sigA)
+        XCTAssertNil(gate.cachedVerdict(signature: sigB))
+        // Unusable frames (e.g., blank or test fixtures) always bypass the gate.
+        XCTAssertNil(gate.cachedVerdict(signature: MotionSignature(rgb: Data(count: 12), dimension: side)))
+    }
 }
 
 // A session wired to stand-ins for the screen, the model, Screen Time and notifications.

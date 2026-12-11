@@ -8,17 +8,21 @@
 #include <mtmd.h>
 #include <mtmd-helper.h>
 #endif
+#include <algorithm>
 #include <atomic>
 #include <chrono>
-#include <vector>
+#include <cstring>
+#include <limits>
 #include <string>
+#include <vector>
 #include <TargetConditionals.h>
 #if TARGET_OS_IOS
 #include <os/proc.h>
 #endif
+#include <sys/sysctl.h>
 
 static bool hasVisionBatchHeadroom() {
-    constexpr size_t contextMiB = 256;
+    constexpr size_t contextMiB = 192;
     constexpr size_t extraBatchMiB = 24;
     constexpr size_t reserveMiB = 256;
     constexpr size_t requiredBytes = (contextMiB + extraBatchMiB + reserveMiB) * 1024 * 1024;
@@ -30,6 +34,15 @@ static bool hasVisionBatchHeadroom() {
     const size_t availableBytes = 0;
 #endif
     return availableBytes > requiredBytes;
+}
+
+static int32_t optimalThreadCount(bool useGPU) {
+    int32_t perfCores = 0;
+    size_t size = sizeof(perfCores);
+    if (sysctlbyname("hw.perflevel0.physicalcpu", &perfCores, &size, nullptr, 0) != 0 || perfCores <= 0) {
+        return 4;
+    }
+    return useGPU ? std::clamp(perfCores, 2, 4) : std::clamp(perfCores, 2, 6);
 }
 
 #ifdef FOLOG_VISION_BENCHMARK
@@ -48,7 +61,7 @@ struct VisionProfile {
     }
 
     int prefill(mtmd_context *vision, llama_context *context, const mtmd_input_chunks *chunks,
-                int batch, llama_pos *past) {
+                int batch, llama_pos *past, bool logitsLast) {
         const size_t count = mtmd_input_chunks_size(chunks);
         for (size_t i = 0; i < count; ++i) {
             const auto chunk = mtmd_input_chunks_get(chunks, i);
@@ -66,7 +79,7 @@ struct VisionProfile {
                 imagePrefill += milliseconds(start);
             } else {
                 textTokens += mtmd_input_chunk_get_n_tokens(chunk);
-                status = mtmd_helper_eval_chunk_single(vision, context, chunk, *past, 0, batch, i + 1 == count, past);
+                status = mtmd_helper_eval_chunk_single(vision, context, chunk, *past, 0, batch, logitsLast && (i + 1 == count), past);
                 llama_synchronize(context);
                 textPrefill += milliseconds(start);
             }
@@ -83,6 +96,83 @@ struct VisionProfile {
 };
 #endif
 
+namespace {
+
+struct JumpOption {
+    std::string label;
+    std::vector<llama_token> suffixTokens;
+};
+
+struct JumpStage {
+    std::vector<llama_token> prefixTokens;
+    std::vector<JumpOption> options;
+    bool valid() const { return !prefixTokens.empty() && !options.empty(); }
+};
+
+struct DeskJumpPlan {
+    JumpStage activity;
+    JumpStage subject;
+    JumpStage cue;
+    bool ready = false;
+};
+
+struct ScreenJumpPlan {
+    JumpStage screen;
+    bool ready = false;
+};
+
+struct PrefixCache {
+    std::string key;
+    llama_pos nPast = 0;
+    std::vector<uint8_t> stateData;
+    void clear() {
+        key.clear();
+        nPast = 0;
+        stateData.clear();
+    }
+};
+
+std::vector<llama_token> tokenizeText(const llama_vocab *vocab, const std::string &text, bool addSpecial, bool parseSpecial) {
+    const int needed = -llama_tokenize(vocab, text.c_str(), (int)text.size(), nullptr, 0, addSpecial, parseSpecial);
+    if (needed <= 0) return {};
+    std::vector<llama_token> tokens((size_t)needed);
+    const int actual = llama_tokenize(vocab, text.c_str(), (int)text.size(), tokens.data(), needed, addSpecial, parseSpecial);
+    if (actual < 0) return {};
+    tokens.resize((size_t)actual);
+    return tokens;
+}
+
+JumpStage buildJumpStage(const llama_vocab *vocab, const std::string &prefix, const std::vector<const char *> &labels, const std::string &suffix) {
+    JumpStage stage;
+    stage.prefixTokens = tokenizeText(vocab, prefix, false, false);
+    if (stage.prefixTokens.empty()) return {};
+
+    for (const char *label : labels) {
+        std::vector<llama_token> combined = tokenizeText(vocab, prefix + label + suffix, false, false);
+        if (combined.size() <= stage.prefixTokens.size()) return {};
+        if (!std::equal(stage.prefixTokens.begin(), stage.prefixTokens.end(), combined.begin())) {
+            return {};
+        }
+        JumpOption option;
+        option.label = label;
+        option.suffixTokens.assign(combined.begin() + (ptrdiff_t)stage.prefixTokens.size(), combined.end());
+        if (option.suffixTokens.empty()) return {};
+        stage.options.push_back(std::move(option));
+    }
+    return stage;
+}
+
+bool checkBoundaryContinuity(const llama_vocab *vocab, const std::string &left, const std::string &right) {
+    auto combined = tokenizeText(vocab, left + right, false, false);
+    auto leftToks = tokenizeText(vocab, left, false, false);
+    auto rightToks = tokenizeText(vocab, right, false, false);
+    if (leftToks.empty() || rightToks.empty() || combined.size() != leftToks.size() + rightToks.size()) return false;
+    return std::equal(leftToks.begin(), leftToks.end(), combined.begin()) &&
+           std::equal(rightToks.begin(), rightToks.end(), combined.begin() + (ptrdiff_t)leftToks.size());
+}
+
+} // namespace
+
 static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv("FOLOG_DIAGNOSTICS")) fputs(text, stderr); }
 
 @implementation LFMNativeEngine {
@@ -91,6 +181,9 @@ static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv
     mtmd_context *_vision;
     std::atomic_bool _cancelled;
     std::chrono::steady_clock::time_point _deadline;
+    PrefixCache _prefixCache;
+    DeskJumpPlan _deskPlan;
+    ScreenJumpPlan _screenPlan;
 }
 - (instancetype)init {
     if ((self = [super init])) {
@@ -101,6 +194,7 @@ static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv
     return self;
 }
 - (void)dealloc {
+    _prefixCache.clear();
     if (_vision) mtmd_free(_vision);
     if (_context) llama_free(_context);
     if (_model) llama_model_free(_model);
@@ -113,28 +207,70 @@ static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv
     return [self loadModel:model projector:projector useGPU:YES error:error];
 }
 - (void)unload {
+    _prefixCache.clear();
+    _deskPlan = DeskJumpPlan{};
+    _screenPlan = ScreenJumpPlan{};
     if (_vision) { mtmd_free(_vision); _vision = nullptr; }
     if (_context) { llama_free(_context); _context = nullptr; }
     if (_model) { llama_model_free(_model); _model = nullptr; }
 }
 + (NSString *)imageMarker { return @(mtmd_default_marker()); }
+
+- (void)buildJumpPlans {
+    _deskPlan = DeskJumpPlan{};
+    _screenPlan = ScreenJumpPlan{};
+    if (!_model) return;
+    const llama_vocab *vocab = llama_model_get_vocab(_model);
+    if (!vocab) return;
+
+    _deskPlan.activity = buildJumpStage(vocab, "{\"activity\":\"",
+        {"study", "work", "reading", "away", "other", "unknown"}, "\",\"subject\":\"");
+    _deskPlan.subject = buildJumpStage(vocab, "\",\"subject\":\"",
+        {"math", "english", "japanese", "science", "social", "programming", "creative", "other", "unknown"}, "\",\"cue\":\"");
+    _deskPlan.cue = buildJumpStage(vocab, "\",\"cue\":\"",
+        {"engaged", "distracted", "absent", "unclear"}, "\"}");
+
+    _deskPlan.ready = _deskPlan.activity.valid() && _deskPlan.subject.valid() && _deskPlan.cue.valid() &&
+        checkBoundaryContinuity(vocab, "\n", "{\"activity\":\"") &&
+        checkBoundaryContinuity(vocab, "{\"activity\":\"study", "\",\"subject\":\"math") &&
+        checkBoundaryContinuity(vocab, "\",\"subject\":\"math", "\",\"cue\":\"engaged\"}");
+
+    _screenPlan.screen = buildJumpStage(vocab, "{\"screen\":\"",
+        {"study", "leisure", "other", "unclear"}, "\"}");
+    _screenPlan.ready = _screenPlan.screen.valid() &&
+        checkBoundaryContinuity(vocab, "\n", "{\"screen\":\"");
+}
+
 - (BOOL)loadModel:(NSString *)model projector:(NSString *)projector useGPU:(BOOL)useGPU error:(NSError **)error {
     if (_context && _vision) return YES;
+    _prefixCache.clear();
     auto mp = llama_model_default_params();
     mp.n_gpu_layers = useGPU ? 99 : 0;
     _model = llama_model_load_from_file(model.UTF8String, mp);
     if (!_model) return [self fail:@"AIモデルを読み込めませんでした" error:error];
+    const int32_t threads = optimalThreadCount(useGPU);
     auto vp = mtmd_context_params_default();
-    vp.use_gpu = useGPU; vp.n_threads = 4; vp.print_timings = false;
-    vp.image_max_tokens = 1024;
+    vp.use_gpu = useGPU;
+    vp.n_threads = threads;
+    vp.print_timings = false;
+    vp.warmup = false;
+    vp.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_AUTO;
+    vp.image_max_tokens = 576;
     _vision = mtmd_init_from_file(projector.UTF8String, _model, vp);
     if (_vision && mtmd_support_vision(_vision)) {
         auto cp = llama_context_default_params();
         auto largerBatch = hasVisionBatchHeadroom();
-        cp.n_ctx = 4096;
+        cp.n_ctx = 1536;
         cp.n_batch = largerBatch ? 576 : 512;
         cp.n_ubatch = largerBatch ? 288 : 256;
-        cp.n_threads = 4; cp.n_threads_batch = 4;
+        cp.n_threads = threads;
+        cp.n_threads_batch = threads;
+        cp.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_AUTO;
+        cp.offload_kqv = useGPU;
+        cp.op_offload = useGPU;
+#ifndef FOLOG_VISION_BENCHMARK
+        cp.no_perf = true;
+#endif
         cp.abort_callback = [](void *data) {
             LFMNativeEngine *engine = (__bridge LFMNativeEngine *)data;
             return engine->_cancelled.load() || std::chrono::steady_clock::now() > engine->_deadline;
@@ -148,22 +284,218 @@ static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv
         llama_model_free(_model); _model = nullptr;
         return [self fail:@"画像AIを準備できませんでした" error:error];
     }
+    [self buildJumpPlans];
     return YES;
 }
 - (void)cancel { _cancelled = true; }
+
+- (int)evalTokens:(const std::vector<llama_token> &)tokens past:(llama_pos *)past logitsLast:(bool)logitsLast {
+    if (tokens.empty()) return 0;
+    const int32_t maxBatch = std::max<int32_t>(1, (int32_t)llama_n_batch(_context));
+    size_t offset = 0;
+    while (offset < tokens.size()) {
+        const int32_t chunk = (int32_t)std::min<size_t>((size_t)maxBatch, tokens.size() - offset);
+        llama_batch batch = llama_batch_init(chunk, 0, 1);
+        for (int32_t i = 0; i < chunk; ++i) {
+            batch.token[i] = tokens[offset + (size_t)i];
+            batch.pos[i] = (*past)++;
+            batch.n_seq_id[i] = 1;
+            batch.seq_id[i][0] = 0;
+            batch.logits[i] = (logitsLast && (offset + (size_t)i + 1 == tokens.size())) ? 1 : 0;
+        }
+        batch.n_tokens = chunk;
+        int status = llama_decode(_context, batch);
+        llama_batch_free(batch);
+        if (status != 0) return status;
+        offset += (size_t)chunk;
+    }
+    return 0;
+}
+
+- (int)prefillPrompt:(const std::string &)prompt rgb:(nullable NSData *)rgb width:(NSUInteger)width height:(NSUInteger)height past:(llama_pos *)past logitsLast:(bool)logitsLast
+#ifdef FOLOG_VISION_BENCHMARK
+profile:(VisionProfile *)profilePtr
+#endif
+{
+    static const char *kSplitMarker = "<|im_end|>\n<|im_start|>user\n";
+    const size_t splitPos = prompt.find(kSplitMarker);
+    const bool canSplit = (splitPos != std::string::npos);
+    std::string prefix;
+    std::string suffix;
+    if (canSplit) {
+        const size_t boundary = splitPos + std::strlen(kSplitMarker);
+        prefix = prompt.substr(0, boundary);
+        suffix = prompt.substr(boundary);
+    }
+
+    *past = 0;
+    llama_memory_clear(llama_get_memory(_context), false);
+
+    bool restoredFromCache = false;
+    if (canSplit && !prefix.empty() && _prefixCache.key == prefix && !_prefixCache.stateData.empty()) {
+        const size_t restored = llama_state_seq_set_data_ext(_context, _prefixCache.stateData.data(), _prefixCache.stateData.size(), 0, LLAMA_STATE_SEQ_FLAGS_NONE);
+        if (restored > 0) {
+            *past = _prefixCache.nPast;
+            restoredFromCache = true;
+        } else {
+            _prefixCache.clear();
+            llama_memory_clear(llama_get_memory(_context), false);
+        }
+    }
+
+    if (canSplit && !restoredFromCache && !prefix.empty()) {
+        const llama_vocab *vocab = llama_model_get_vocab(_model);
+        std::vector<llama_token> prefixTokens = tokenizeText(vocab, prefix, true, true);
+        if (!prefixTokens.empty()) {
+            int pStatus = [self evalTokens:prefixTokens past:past logitsLast:false];
+            if (pStatus != 0) return pStatus;
+#ifdef FOLOG_VISION_BENCHMARK
+            if (profilePtr) profilePtr->textTokens += prefixTokens.size();
+#endif
+            constexpr size_t kMaxCacheBytes = 64 * 1024 * 1024;
+            const size_t stateSize = llama_state_seq_get_size_ext(_context, 0, LLAMA_STATE_SEQ_FLAGS_NONE);
+            if (stateSize > 0 && stateSize <= kMaxCacheBytes) {
+                std::vector<uint8_t> buffer(stateSize);
+                const size_t written = llama_state_seq_get_data_ext(_context, buffer.data(), buffer.size(), 0, LLAMA_STATE_SEQ_FLAGS_NONE);
+                if (written > 0) {
+                    buffer.resize(written);
+                    _prefixCache.key = prefix;
+                    _prefixCache.nPast = *past;
+                    _prefixCache.stateData = std::move(buffer);
+                }
+            }
+            restoredFromCache = true;
+        }
+    }
+
+    const std::string &activeText = restoredFromCache ? suffix : prompt;
+    const bool addSpecial = !restoredFromCache;
+    auto bitmap = rgb ? mtmd_bitmap_init((uint32_t)width, (uint32_t)height, (const unsigned char *)rgb.bytes) : nullptr;
+    auto chunks = mtmd_input_chunks_init();
+    mtmd_input_text input = {activeText.c_str(), activeText.size(), addSpecial, true};
+    const mtmd_bitmap *bitmaps[] = {bitmap};
+    int status = mtmd_tokenize(_vision, chunks, &input, bitmaps, bitmap ? 1 : 0);
+    const auto batch = llama_n_batch(_context);
+#ifdef FOLOG_VISION_BENCHMARK
+    if (profilePtr && status == 0) status = profilePtr->prefill(_vision, _context, chunks, batch, past, logitsLast);
+    else
+#endif
+    if (status == 0) status = mtmd_helper_eval_chunks(_vision, _context, chunks, *past, 0, batch, logitsLast, past);
+    mtmd_input_chunks_free(chunks);
+    if (bitmap) mtmd_bitmap_free(bitmap);
+    return status;
+}
+
+// Resolves one JumpStage by evaluating only the allowed candidate tokens at each branching point.
+// When `decodeTail` is YES, all remaining deterministic suffix tokens (including the bridge to the next stage)
+// are decoded in a single batched `llama_decode` call.
+- (const JumpOption *)resolveStage:(const JumpStage &)stage decodeTail:(BOOL)decodeTail past:(llama_pos *)past tokensOut:(std::vector<llama_token> *)tokensOut statusOut:(int *)statusOut {
+    std::vector<const JumpOption *> active;
+    active.reserve(stage.options.size());
+    for (const auto &opt : stage.options) active.push_back(&opt);
+
+    size_t depth = 0;
+    size_t decodedCount = 0;
+    while (active.size() > 1 && *statusOut == 0 && !_cancelled && std::chrono::steady_clock::now() < _deadline) {
+        const float *logits = llama_get_logits_ith(_context, -1);
+        if (!logits) { *statusOut = 1; return nullptr; }
+
+        llama_token bestToken = LLAMA_TOKEN_NULL;
+        float bestScore = -std::numeric_limits<float>::infinity();
+        for (const JumpOption *opt : active) {
+            if (depth >= opt->suffixTokens.size()) continue;
+            const llama_token candidate = opt->suffixTokens[depth];
+            const float score = logits[candidate];
+            if (score > bestScore) {
+                bestScore = score;
+                bestToken = candidate;
+            }
+        }
+        if (bestToken == LLAMA_TOKEN_NULL) { *statusOut = 1; return nullptr; }
+
+        std::vector<const JumpOption *> next;
+        for (const JumpOption *opt : active) {
+            if (depth < opt->suffixTokens.size() && opt->suffixTokens[depth] == bestToken) {
+                next.push_back(opt);
+            }
+        }
+        active.swap(next);
+        ++depth;
+
+        if (active.size() > 1) {
+            *statusOut = [self evalTokens:{bestToken} past:past logitsLast:true];
+            decodedCount = depth;
+        }
+    }
+    if (*statusOut != 0 || active.empty()) return nullptr;
+    const JumpOption *chosen = active.front();
+    if (tokensOut) {
+        tokensOut->insert(tokensOut->end(), chosen->suffixTokens.begin(), chosen->suffixTokens.end());
+    }
+    if (decodeTail && decodedCount < chosen->suffixTokens.size()) {
+        std::vector<llama_token> tail(chosen->suffixTokens.begin() + (ptrdiff_t)decodedCount, chosen->suffixTokens.end());
+        *statusOut = [self evalTokens:tail past:past logitsLast:true];
+    }
+    return chosen;
+}
+
 - (NSString *)classifyRGB:(NSData *)rgb width:(NSUInteger)width height:(NSUInteger)height error:(NSError **)error {
+    if (!_context || !_vision || rgb.length != width * height * 3) {
+        [self fail:@"画像AIがまだ準備できていません" error:error]; return nil;
+    }
     std::string prompt = "<|im_start|>system\nInspect only visible desk activity. Do not infer concentration or understanding. Return JSON with activity, subject, and cue. Activity: study, work, reading, away, other, unknown. Subject: math, english, japanese, science, social, programming, creative, other, unknown. Cue: engaged, distracted, absent, unclear. Engaged means visible hands working or a person reading. Distracted requires clear unrelated activity; a phone may be a study tool. Absent requires a clearly empty workstation. Books alone do not prove engagement. When uncertain choose unknown and unclear.<|im_end|>\n<|im_start|>user\n";
     prompt += mtmd_default_marker();
     prompt += "\nClassify this image. JSON only.<|im_end|>\n<|im_start|>assistant\n<think>\n</think>\n";
-    const char *grammar = R"GBNF(root ::= "{" ws "\"activity\"" ws ":" ws activity ws "," ws "\"subject\"" ws ":" ws subject ws "," ws "\"cue\"" ws ":" ws cue ws "}"
+
+    if (!_deskPlan.ready) {
+        const char *grammar = R"GBNF(root ::= "{" ws "\"activity\"" ws ":" ws activity ws "," ws "\"subject\"" ws ":" ws subject ws "," ws "\"cue\"" ws ":" ws cue ws "}"
 activity ::= "\"study\"" | "\"work\"" | "\"reading\"" | "\"away\"" | "\"other\"" | "\"unknown\""
 subject ::= "\"math\"" | "\"english\"" | "\"japanese\"" | "\"science\"" | "\"social\"" | "\"programming\"" | "\"creative\"" | "\"other\"" | "\"unknown\""
 cue ::= "\"engaged\"" | "\"distracted\"" | "\"absent\"" | "\"unclear\""
 ws ::= [ \t\n\r]*
 )GBNF";
-    return [self generate:@(prompt.c_str()) rgb:rgb width:width height:height grammar:@(grammar) maxTokens:96 error:error];
+        return [self generate:@(prompt.c_str()) rgb:rgb width:width height:height grammar:@(grammar) maxTokens:96 error:error];
+    }
+
+    _cancelled = false;
+    _deadline = std::chrono::steady_clock::now() + std::chrono::seconds(45);
+    prompt += "{\"activity\":\"";
+
+    llama_pos past = 0;
+#ifdef FOLOG_VISION_BENCHMARK
+    const bool profile = shouldProfileVisionBenchmark();
+    VisionProfile timings;
+    int status = [self prefillPrompt:prompt rgb:rgb width:width height:height past:&past logitsLast:true profile:(profile ? &timings : nullptr)];
+    auto generationStart = BenchmarkClock::now();
+    std::vector<llama_token> tokens = _deskPlan.activity.prefixTokens;
+    std::vector<llama_token> *tokensPtr = &tokens;
+#else
+    int status = [self prefillPrompt:prompt rgb:rgb width:width height:height past:&past logitsLast:true];
+    std::vector<llama_token> *tokensPtr = nullptr;
+#endif
+
+    const JumpOption *act = (status == 0) ? [self resolveStage:_deskPlan.activity decodeTail:YES past:&past tokensOut:tokensPtr statusOut:&status] : nullptr;
+    const JumpOption *sub = (status == 0 && act) ? [self resolveStage:_deskPlan.subject decodeTail:YES past:&past tokensOut:tokensPtr statusOut:&status] : nullptr;
+    const JumpOption *cue = (status == 0 && sub) ? [self resolveStage:_deskPlan.cue decodeTail:NO past:&past tokensOut:tokensPtr statusOut:&status] : nullptr;
+
+#ifdef FOLOG_VISION_BENCHMARK
+    if (profile) timings.report(VisionProfile::milliseconds(generationStart), tokens.size());
+#endif
+    llama_memory_clear(llama_get_memory(_context), false);
+#ifdef FOLOG_VISION_BENCHMARK
+    recordVisionBenchmarkTokens(tokens);
+#endif
+    if (status != 0 || _cancelled || std::chrono::steady_clock::now() >= _deadline || !act || !sub || !cue) {
+        [self fail:@"この時間帯は判定できませんでした" error:error]; return nil;
+    }
+    return [NSString stringWithFormat:@"{\"activity\":\"%s\",\"subject\":\"%s\",\"cue\":\"%s\"}",
+            act->label.c_str(), sub->label.c_str(), cue->label.c_str()];
 }
+
 - (NSString *)classifyScreenRGB:(NSData *)rgb width:(NSUInteger)width height:(NSUInteger)height error:(NSError **)error {
+    if (!_context || !_vision || rgb.length != width * height * 3) {
+        [self fail:@"画像AIがまだ準備できていません" error:error]; return nil;
+    }
     std::string prompt = "<|im_start|>system\n"
         "Classify what this phone screenshot is being used for during a study session. Return JSON with one field, screen.\n"
         "study: learning or schoolwork, such as textbooks, notes, dictionaries, translation, search results or articles about a school topic, lecture or explanation videos, coding, calculators, documents, slides, or a study timer.\n"
@@ -174,33 +506,59 @@ ws ::= [ \t\n\r]*
         "<|im_start|>user\n";
     prompt += mtmd_default_marker();
     prompt += "\nClassify this screenshot. JSON only.<|im_end|>\n<|im_start|>assistant\n<think>\n</think>\n";
-    NSString *grammar = @"root ::= \"{\" ws \"\\\"screen\\\"\" ws \":\" ws screen ws \"}\"\nscreen ::= \"\\\"study\\\"\" | \"\\\"leisure\\\"\" | \"\\\"other\\\"\" | \"\\\"unclear\\\"\"\nws ::= [ \\t\\n\\r]*\n";
-    return [self generate:@(prompt.c_str()) rgb:rgb width:width height:height grammar:grammar maxTokens:24 error:error];
+
+    if (!_screenPlan.ready) {
+        NSString *grammar = @"root ::= \"{\" ws \"\\\"screen\\\"\" ws \":\" ws screen ws \"}\"\nscreen ::= \"\\\"study\\\"\" | \"\\\"leisure\\\"\" | \"\\\"other\\\"\" | \"\\\"unclear\\\"\"\nws ::= [ \\t\\n\\r]*\n";
+        return [self generate:@(prompt.c_str()) rgb:rgb width:width height:height grammar:grammar maxTokens:24 error:error];
+    }
+
+    _cancelled = false;
+    _deadline = std::chrono::steady_clock::now() + std::chrono::seconds(45);
+    prompt += "{\"screen\":\"";
+
+    llama_pos past = 0;
+#ifdef FOLOG_VISION_BENCHMARK
+    const bool profile = shouldProfileVisionBenchmark();
+    VisionProfile timings;
+    int status = [self prefillPrompt:prompt rgb:rgb width:width height:height past:&past logitsLast:true profile:(profile ? &timings : nullptr)];
+    auto generationStart = BenchmarkClock::now();
+    std::vector<llama_token> tokens = _screenPlan.screen.prefixTokens;
+    std::vector<llama_token> *tokensPtr = &tokens;
+#else
+    int status = [self prefillPrompt:prompt rgb:rgb width:width height:height past:&past logitsLast:true];
+    std::vector<llama_token> *tokensPtr = nullptr;
+#endif
+
+    const JumpOption *verdict = (status == 0) ? [self resolveStage:_screenPlan.screen decodeTail:NO past:&past tokensOut:tokensPtr statusOut:&status] : nullptr;
+
+#ifdef FOLOG_VISION_BENCHMARK
+    if (profile) timings.report(VisionProfile::milliseconds(generationStart), tokens.size());
+#endif
+    llama_memory_clear(llama_get_memory(_context), false);
+#ifdef FOLOG_VISION_BENCHMARK
+    recordVisionBenchmarkTokens(tokens);
+#endif
+    if (status != 0 || _cancelled || std::chrono::steady_clock::now() >= _deadline || !verdict) {
+        [self fail:@"この時間帯は判定できませんでした" error:error]; return nil;
+    }
+    return [NSString stringWithFormat:@"{\"screen\":\"%s\"}", verdict->label.c_str()];
 }
+
 - (NSString *)generate:(NSString *)text rgb:(NSData *)rgb width:(NSUInteger)width height:(NSUInteger)height grammar:(NSString *)grammarText maxTokens:(NSInteger)maxTokens error:(NSError **)error {
     if (!_context || !_vision || (rgb && rgb.length != width * height * 3)) {
         [self fail:@"画像AIがまだ準備できていません" error:error]; return nil;
     }
     _cancelled = false;
     _deadline = std::chrono::steady_clock::now() + std::chrono::seconds(45);
-    llama_memory_clear(llama_get_memory(_context), true);
     std::string prompt = text.UTF8String;
-    auto bitmap = rgb ? mtmd_bitmap_init((uint32_t)width, (uint32_t)height, (const unsigned char *)rgb.bytes) : nullptr;
-    auto chunks = mtmd_input_chunks_init();
-    mtmd_input_text input = {prompt.c_str(), prompt.size(), true, true};
-    const mtmd_bitmap *bitmaps[] = {bitmap};
-    int status = mtmd_tokenize(_vision, chunks, &input, bitmaps, bitmap ? 1 : 0);
     llama_pos past = 0;
-    const auto batch = llama_n_batch(_context);
 #ifdef FOLOG_VISION_BENCHMARK
     const bool profile = shouldProfileVisionBenchmark();
     VisionProfile timings;
-    if (profile && status == 0) status = timings.prefill(_vision, _context, chunks, batch, &past);
-    else
+    int status = [self prefillPrompt:prompt rgb:rgb width:width height:height past:&past logitsLast:true profile:(profile ? &timings : nullptr)];
+#else
+    int status = [self prefillPrompt:prompt rgb:rgb width:width height:height past:&past logitsLast:true];
 #endif
-    if (status == 0) status = mtmd_helper_eval_chunks(_vision, _context, chunks, 0, 0, batch, true, &past);
-    mtmd_input_chunks_free(chunks);
-    if (bitmap) mtmd_bitmap_free(bitmap);
     std::string result;
     auto vocab = llama_model_get_vocab(_model);
     auto sampler = llama_sampler_chain_init(llama_sampler_chain_default_params());
@@ -231,7 +589,7 @@ ws ::= [ \t\n\r]*
 #ifdef FOLOG_VISION_BENCHMARK
     if (profile) timings.report(VisionProfile::milliseconds(generationStart), tokens.size());
 #endif
-    llama_memory_clear(llama_get_memory(_context), true);
+    llama_memory_clear(llama_get_memory(_context), false);
 #ifdef FOLOG_VISION_BENCHMARK
     recordVisionBenchmarkTokens(tokens);
 #endif

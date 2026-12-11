@@ -109,6 +109,10 @@ import SwiftData
     private var previousSignature: MotionSignature?
     private var previousSampleAt: Double?
     private var evidence = FocusEvidence()
+    private var deskGate = DeskFrameGate()
+    private var screenGate = ScreenFrameGate()
+    private var lastSavedBucket = 0
+    @ObservationIgnored private var warmupTask: Task<Void, Never>?
     var isAnalyzing = false
     var lastInferenceSeconds: Double?
     private static let maximumObservationSpan: TimeInterval = 10
@@ -116,7 +120,8 @@ import SwiftData
     private var finalizingClip: Task<Void, Never>?
     private var backgroundClipFinalization: Task<Void, Never>?
     private func resetEvidence() {
-        previousSignature?.clear(); previousSignature = nil; previousSampleAt = nil; evidence.reset()
+        previousSignature?.clear(); previousSignature = nil; previousSampleAt = nil
+        evidence.reset(); deskGate.reset(); screenGate.reset()
     }
     private func cancelSampling() {
         generation = UUID()
@@ -171,6 +176,7 @@ import SwiftData
         aiStatus = cameraEnabled ? "カメラを準備中" : "時間だけ記録"
         context?.insert(session); active = session; completed = nil
         clock = FocusClock(); elapsed = 0; isPaused = false; isResting = false; targetReached = false
+        lastSavedBucket = 0
         resetEvidence(); lastInferenceSeconds = nil
         generation = UUID(); latestResult = nil; lastResultAt = nil; resultIsFresh = false
         let token = generation
@@ -180,6 +186,7 @@ import SwiftData
         let offset: Double = reviewing ? (arguments.contains("--design-focus-target") ? Double(minutes * 60 - 1) : 768) : 0
         clock.start(at: uptime() - offset)
         elapsed = offset; session.activeSeconds = offset
+        lastSavedBucket = Int(offset) / 10
         #else
         clock.start(at: uptime())
         #endif
@@ -194,6 +201,14 @@ import SwiftData
             }
         }
         if cameraEnabled {
+            #if !targetEnvironment(simulator)
+            if !AIModelInstaller.allowsTestSession && AIModelChoice.current.installed {
+                let lfm = self.lfm ?? LFMService()
+                self.lfm = lfm
+                warmupTask?.cancel()
+                warmupTask = Task { try? await lfm.prepare() }
+            }
+            #endif
             let camera = self.camera ?? CameraService()
             self.camera = camera
             do { try await camera.beginRecording(id: session.id) }
@@ -251,7 +266,8 @@ import SwiftData
             if restRemaining == 0 { isResting = false; isPaused = true; restEnds = nil; aiStatus = "休憩が終わりました"; liveActivity.update(activityState) }
         }
         if !isResting, case .granted(let until?) = block, wallClock() >= until { applyBlock(.expired) }
-        if Int(elapsed) % 10 == 0 { save() }
+        let saveBucket = Int(elapsed) / 10
+        if saveBucket > lastSavedBucket { lastSavedBucket = saveBucket; save() }
         if !isPaused && !isResting && !targetReached && elapsed >= Double(active.targetMinutes * 60) {
             targetReached = true
             liveActivity.update(activityState)
@@ -300,15 +316,22 @@ import SwiftData
         defer { rgb.resetBytes(in: 0..<rgb.count) }
         guard generation == token, canWatch else { return }
         let capturedAt = clock.elapsed(at: uptime())
+        let signature = MotionSignature(rgb: rgb)
         let began = uptime()
         do {
             let verdict: ScreenVerdict
-            if let screenJudge { verdict = try await screenJudge(rgb) }
-            else {
-                let lfm = self.lfm ?? LFMService()
-                self.lfm = lfm
-                await lfm.setBackground(true)
-                verdict = try await lfm.classifyScreen(rgb)
+            if let cached = screenGate.cachedVerdict(signature: signature) {
+                verdict = cached
+            } else {
+                if let screenJudge { verdict = try await screenJudge(rgb) }
+                else {
+                    let lfm = self.lfm ?? LFMService()
+                    self.lfm = lfm
+                    await lfm.setBackground(true)
+                    verdict = try await lfm.classifyScreen(rgb)
+                }
+                guard generation == token, canWatch else { return }
+                screenGate.record(verdict, signature: signature)
             }
             guard generation == token, canWatch, let session = active else { return }
             let start = max(previousScreenAt ?? capturedAt, capturedAt - Self.maximumScreenSpan)
@@ -323,6 +346,7 @@ import SwiftData
         } catch {
             guard generation == token else { return }
             previousScreenAt = nil
+            screenGate.reset()
         }
     }
 
@@ -389,12 +413,26 @@ import SwiftData
         let sampleInterval = previousSampleAt.map { capturedAt - $0 } ?? 0
         let motion = previousSignature.flatMap { signature.difference(from: $0) }
         let began = uptime()
-        let lfm = self.lfm ?? LFMService()
-        self.lfm = lfm
         do {
-            let result = try await lfm.classify(rgb)
+            let result: DeskResult
+            let seconds: Double
+            if !signature.usable {
+                // Occluded or uniform frames always resolve to unknown/unclear in FocusEvidence.
+                result = DeskResult(activity: .unknown, subject: .unknown, cue: .unclear)
+                seconds = 0
+                deskGate.reset()
+            } else if let cached = deskGate.cachedResult(usable: true, motion: motion) {
+                result = cached
+                seconds = 0
+            } else {
+                let lfm = self.lfm ?? LFMService()
+                self.lfm = lfm
+                result = try await lfm.classify(rgb)
+                guard generation == token, !isPaused, !isResting else { return }
+                seconds = uptime() - began
+                deskGate.record(result)
+            }
             guard generation == token, !isPaused, !isResting, let session = active else { return }
-            let seconds = uptime() - began
             // Slower sampling leaves gaps in the recorded evidence instead of extending coverage.
             let start = max(previousSampleAt ?? capturedAt, capturedAt - Self.maximumObservationSpan)
             let decision = evidence.evaluate(result: result, motion: motion, sampleInterval: sampleInterval,
