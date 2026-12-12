@@ -116,6 +116,7 @@ struct ShareIdentity: Hashable {
     private var shareChecks: [ShareIdentity: UUID] = [:]
     private var signingOut = false
     private var storesSession = true
+    private let sessionStore: any AuthSessionStore
     private let config: BackendConfig?
     private let transport: (URLRequest) async throws -> (Data, URLResponse)
     var available: Bool {
@@ -126,6 +127,7 @@ struct ShareIdentity: Hashable {
         #endif
     }
     private static let emptySessionKey = "folog.sessionKnownEmpty"
+    private static let pendingSessionDeletionKey = "folog.sessionDeletionPending"
     private let encoder: JSONEncoder = { let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601; return e }()
     private let decoder: JSONDecoder = {
         let d = JSONDecoder()
@@ -137,22 +139,33 @@ struct ShareIdentity: Hashable {
             return date
         }; return d
     }()
-    init(config: BackendConfig? = .bundled, defaults: UserDefaults = .standard, transport: @escaping (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }) {
+    init(config: BackendConfig? = .bundled, defaults: UserDefaults = .standard, sessionStore: any AuthSessionStore = SecureStore(),
+         transport: @escaping (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }) {
         self.config = config
         self.defaults = defaults
+        self.sessionStore = sessionStore
         self.transport = transport
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--ui-test") || ProcessInfo.processInfo.arguments.contains("--design-preview") { return }
         #endif
         guard available else { return }
+        if defaults.bool(forKey: Self.pendingSessionDeletionKey) {
+            // A failed logout deletion must never restore the old session on launch.
+            deleteStoredSession()
+            return
+        }
         // Avoid synchronous Keychain IPC on cold launch when the last state was already confirmed empty.
-        if !defaults.bool(forKey: Self.emptySessionKey) {
-            if let data = SecureStore.read(), let session = try? decoder.decode(AuthSession.self, from: data) {
-                self.session = session; userID = session.user.id; expiration = Date(timeIntervalSince1970: session.expires_at ?? 0)
-                sharePresence = defaults.bool(forKey: Self.presenceKey(session.user.id))
-            } else {
+        guard !defaults.bool(forKey: Self.emptySessionKey) else { return }
+        do {
+            guard let data = try sessionStore.read() else {
                 defaults.set(true, forKey: Self.emptySessionKey)
+                return
             }
+            let session = try decoder.decode(AuthSession.self, from: data)
+            self.session = session; userID = session.user.id; expiration = Date(timeIntervalSince1970: session.expires_at ?? 0)
+            sharePresence = defaults.bool(forKey: Self.presenceKey(session.user.id))
+        } catch {
+            // Leave the Keychain eligible for another read at the next launch.
         }
     }
     #if DEBUG
@@ -198,8 +211,9 @@ struct ShareIdentity: Hashable {
         expiration = Date(timeIntervalSince1970: session.expires_at ?? Date.now.timeIntervalSince1970 + (session.expires_in ?? 3600))
         sharePresence = defaults.bool(forKey: Self.presenceKey(session.user.id))
         if storesSession {
-            try SecureStore.write(try encoder.encode(session))
+            try sessionStore.write(try encoder.encode(session))
             defaults.set(false, forKey: Self.emptySessionKey)
+            defaults.removeObject(forKey: Self.pendingSessionDeletionKey)
         }
     }
     private func accessToken() async throws -> String {
@@ -698,11 +712,14 @@ struct ShareIdentity: Hashable {
             try context.save()
         } catch { context.rollback() }
     }
+    private func deleteStoredSession() {
+        defaults.set(true, forKey: Self.pendingSessionDeletionKey)
+        guard sessionStore.delete() else { return }
+        defaults.set(true, forKey: Self.emptySessionKey)
+        defaults.removeObject(forKey: Self.pendingSessionDeletionKey)
+    }
     private func clearSession() {
-        if storesSession {
-            SecureStore.delete()
-            defaults.set(true, forKey: Self.emptySessionKey)
-        }
+        if storesSession { deleteStoredSession() }
         session = nil; userID = nil; friends = []; cards = []; groups = []; groupInvitations = []; ownReactions = [:]; inviteCode = nil; incomingInvite = nil; sharePresence = false
         refreshFailed = false; hasLoadedFeed = false; profileSyncFailed = false
         shareChecks.removeAll(); shareStatusCache.removeAll()
@@ -747,12 +764,32 @@ private enum DateFormatCache {
     }
 }
 
-private enum SecureStore {
-    static let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "jp.folog.auth", kSecAttrAccount as String: "session"]
-    static func read() -> Data? { var q = query; q[kSecReturnData as String] = true; var value: CFTypeRef?; guard SecItemCopyMatching(q as CFDictionary, &value) == errSecSuccess else { return nil }; return value as? Data }
-    static func write(_ data: Data) throws {
-        delete(); var q = query; q[kSecValueData as String] = data; q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+protocol AuthSessionStore {
+    func read() throws -> Data?
+    func write(_ data: Data) throws
+    func delete() -> Bool
+}
+
+struct SecureStore: AuthSessionStore {
+    private static let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "jp.folog.auth", kSecAttrAccount as String: "session"]
+    func read() throws -> Data? {
+        var q = Self.query
+        q[kSecReturnData as String] = true
+        var value: CFTypeRef?
+        let status = SecItemCopyMatching(q as CFDictionary, &value)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = value as? Data else { throw SocialError.expired }
+        return data
+    }
+    func write(_ data: Data) throws {
+        guard delete() else { throw SocialError.expired }
+        var q = Self.query
+        q[kSecValueData as String] = data
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         guard SecItemAdd(q as CFDictionary, nil) == errSecSuccess else { throw SocialError.expired }
     }
-    static func delete() { SecItemDelete(query as CFDictionary) }
+    func delete() -> Bool {
+        let status = SecItemDelete(Self.query as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
+    }
 }

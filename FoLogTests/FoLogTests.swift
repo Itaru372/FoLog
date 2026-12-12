@@ -1,6 +1,7 @@
 import XCTest
 import SwiftData
 import CoreImage
+import Security
 @testable import FoLog
 
 final class FoLogTests: XCTestCase {
@@ -784,6 +785,54 @@ final class FoLogTests: XCTestCase {
         XCTAssertEqual(social.shareStatus(identities[1], jobs: []), .shared)
     }
 
+    @MainActor func testSessionRestorationRetriesAfterTemporaryKeychainFailure() throws {
+        let suite = "FoLogTests.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let userID = UUID()
+        let store = AuthSessionStoreStub(userID: userID)
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+
+        store.unavailable = true
+        XCTAssertNil(SocialService(config: config, defaults: defaults, sessionStore: store).userID)
+        store.unavailable = false
+        XCTAssertEqual(SocialService(config: config, defaults: defaults, sessionStore: store).userID, userID)
+
+        store.data = nil
+        XCTAssertNil(SocialService(config: config, defaults: defaults, sessionStore: store).userID)
+        XCTAssertNil(SocialService(config: config, defaults: defaults, sessionStore: store).userID)
+        XCTAssertEqual(store.readCount, 3)
+    }
+
+    @MainActor func testSignOutRetriesKeychainDeletionWithoutRestoringSession() async throws {
+        let suite = "FoLogTests.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self, ShareJob.self,
+            configurations: .init(isStoredInMemoryOnly: true))
+        let userID = UUID()
+        let store = AuthSessionStoreStub(userID: userID)
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+        let social = SocialService(config: config, defaults: defaults, sessionStore: store) { request in
+            (Data(), HTTPURLResponse(url: try XCTUnwrap(request.url), statusCode: 204, httpVersion: nil, headerFields: nil)!)
+        }
+        XCTAssertEqual(social.userID, userID)
+
+        store.unavailable = true
+        await social.signOut(context: container.mainContext)
+        XCTAssertNil(social.userID)
+        XCTAssertNotNil(store.data)
+        XCTAssertNil(SocialService(config: config, defaults: defaults, sessionStore: store).userID)
+        XCTAssertNotNil(store.data)
+
+        store.unavailable = false
+        XCTAssertNil(SocialService(config: config, defaults: defaults, sessionStore: store).userID)
+        XCTAssertNil(store.data)
+        XCTAssertNil(SocialService(config: config, defaults: defaults, sessionStore: store).userID)
+        XCTAssertEqual(store.deleteCount, 3)
+        XCTAssertEqual(store.readCount, 1)
+    }
+
     @MainActor func testActivitySharingIsRememberedForEachAccountUntilSignOut() async throws {
         let suite = "FoLogTests.\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -1151,6 +1200,32 @@ final class FoLogTests: XCTestCase {
         // Unclear results do not populate cache.
         gate.record(DeskResult(activity: .unknown, subject: .unknown, cue: .unclear))
         XCTAssertNil(gate.cachedResult(usable: true, motion: 0.001))
+    }
+}
+
+private final class AuthSessionStoreStub: AuthSessionStore {
+    var data: Data?
+    var unavailable = false
+    private(set) var readCount = 0
+    private(set) var deleteCount = 0
+
+    init(userID: UUID) {
+        data = Data(#"{"access_token":"test-token","refresh_token":"test-refresh","expires_at":4102444800,"user":{"id":"\#(userID)"}}"#.utf8)
+    }
+
+    func read() throws -> Data? {
+        readCount += 1
+        if unavailable { throw NSError(domain: NSOSStatusErrorDomain, code: Int(errSecInteractionNotAllowed)) }
+        return data
+    }
+
+    func write(_ data: Data) throws { self.data = data }
+
+    func delete() -> Bool {
+        deleteCount += 1
+        guard !unavailable else { return false }
+        data = nil
+        return true
     }
 }
 

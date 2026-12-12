@@ -151,6 +151,33 @@ import UserNotifications
         XCTAssertFalse(rig.focus.screenWatching)
     }
 
+    func testStrictRechecksACachedLeisureFrameBeforeBlocking() async throws {
+        let rig = await Rig(level: .strict, verdicts: [.leisure, .study])
+        defer { rig.focus.finish() }
+        let side = CameraService.dimension
+        let pixels: [UInt8] = (0..<(side * side * 3)).map { ($0 / 3).isMultiple(of: 2) ? 50 : 210 }
+        let leisure = Data(pixels)
+        // This corner pixel falls outside the motion signature's sample region.
+        var study = leisure
+        study[0] = 200
+        let signature = MotionSignature(rgb: leisure)
+        XCTAssertTrue(signature.usable)
+        XCTAssertEqual(try XCTUnwrap(MotionSignature(rgb: study).difference(from: signature)), 0)
+
+        rig.screen.pixels = leisure
+        rig.focus.backgrounded()
+        rig.uptime += 10; await rig.focus.sampleScreen()
+        rig.uptime += 40; await rig.focus.sampleScreen()
+        XCTAssertEqual(rig.focus.active?.observations.map(\.focusReason), [.screenLeisure, .screenLeisure])
+        XCTAssertFalse(rig.shield.blocked)
+
+        rig.screen.pixels = study
+        rig.uptime += 5; await rig.focus.sampleScreen()
+        XCTAssertEqual(rig.focus.active?.observations.last?.focusReason, .screenStudy)
+        XCTAssertFalse(rig.shield.blocked)
+        XCTAssertEqual(rig.focus.block, .clear)
+    }
+
     func testAllowedTimeRunsOutAndBreakLiftsTheBlock() async {
         let rig = await Rig(level: .strict, verdicts: [.leisure, .leisure])
         defer { rig.focus.finish() }
@@ -381,13 +408,14 @@ private final class VerdictQueue: @unchecked Sendable {
 @MainActor private final class ScreenStub: ScreenSource {
     let shares: Bool
     var isAvailable = true
+    var pixels = Data(count: 12)
     var onStopped: (() -> Void)?
     private(set) var running = false
     private(set) var starts = 0
     init(shares: Bool) { self.shares = shares }
     func start() async -> Bool { starts += 1; running = shares; return shares }
     func stop() { running = false }
-    func frame() async -> Data? { running ? Data(count: 12) : nil }
+    func frame() async -> Data? { running ? pixels : nil }
     func end() { running = false; onStopped?() }
 }
 

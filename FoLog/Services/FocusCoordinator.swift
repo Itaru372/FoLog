@@ -323,8 +323,10 @@ import SwiftData
         let began = uptime()
         do {
             let verdict: ScreenVerdict
-            if let cached = screenGate.cachedVerdict(signature: signature) {
+            let isFresh: Bool
+            if let cached = screenGate.cachedVerdict(signature: signature), !wouldBlock(using: cached, at: capturedAt) {
                 verdict = cached
+                isFresh = false
             } else {
                 if let screenJudge { verdict = try await screenJudge(rgb) }
                 else {
@@ -335,6 +337,7 @@ import SwiftData
                 }
                 guard generation == token, canWatch else { return }
                 screenGate.record(verdict, signature: signature)
+                isFresh = true
             }
             guard generation == token, canWatch, let session = active else { return }
             let start = max(previousScreenAt ?? capturedAt, capturedAt - Self.maximumScreenSpan)
@@ -344,7 +347,7 @@ import SwiftData
             previousScreenAt = capturedAt
             session.activeSeconds = clock.elapsed(at: uptime())
             session.observations.append(observation)
-            respond(to: verdict, at: capturedAt, session: session)
+            respond(to: verdict, at: capturedAt, isFresh: isFresh, session: session)
             save()
         } catch {
             guard generation == token else { return }
@@ -353,14 +356,27 @@ import SwiftData
         }
     }
 
-    private func respond(to verdict: ScreenVerdict, at time: Double, session: FocusSession) {
+    private func wouldBlock(using verdict: ScreenVerdict, at time: Double) -> Bool {
+        guard verdict == .leisure, supportLevel == .strict else { return false }
+        // Preview the threshold without recording the same screen twice.
+        var projected = drift
+        let seconds = projected.record(verdict, at: time)
+        return supportAction(driftSeconds: seconds, nudges: projected.nudgesSent) == .block
+    }
+
+    private func supportAction(driftSeconds: Double, nudges: Int) -> SupportAction {
+        FocusSupportPolicy.action(level: supportLevel, drift: driftSeconds, nudges: nudges,
+                                  canBlock: shield.ready && !block.isBlocked)
+    }
+
+    private func respond(to verdict: ScreenVerdict, at time: Double, isFresh: Bool, session: FocusSession) {
         let seconds = drift.record(verdict, at: time)
-        switch FocusSupportPolicy.action(level: supportLevel, drift: seconds, nudges: drift.nudgesSent,
-                                         canBlock: shield.ready && !block.isBlocked) {
+        switch supportAction(driftSeconds: seconds, nudges: drift.nudgesSent) {
         case .none: break
         case .nudge: drift.markNudgeSent(); reminders.nudge(.drift, sessionID: session.id)
         case .warn: drift.markNudgeSent(); reminders.nudge(.warning, sessionID: session.id)
-        case .block: applyBlock(.blocked)
+        case .block:
+            if isFresh { applyBlock(.blocked) }
         }
     }
 
@@ -428,12 +444,7 @@ import SwiftData
         do {
             let result: DeskResult
             let seconds: Double
-            if !signature.usable {
-                // Occluded or uniform frames always resolve to unknown/unclear in FocusEvidence.
-                result = DeskResult(activity: .unknown, subject: .unknown, cue: .unclear)
-                seconds = 0
-                deskGate.reset()
-            } else if let cached = deskGate.cachedResult(usable: true, motion: motion) {
+            if let cached = deskGate.cachedResult(usable: signature.usable, motion: motion) {
                 result = cached
                 seconds = 0
             } else {
@@ -442,7 +453,8 @@ import SwiftData
                 result = try await lfm.classify(rgb)
                 guard generation == token, !isPaused, !isResting else { return }
                 seconds = uptime() - began
-                deskGate.record(result)
+                // Motion samples can be unusable even when the full image shows the activity.
+                if signature.usable { deskGate.record(result) } else { deskGate.reset() }
             }
             guard generation == token, !isPaused, !isResting, let session = active else { return }
             // Slower sampling leaves gaps in the recorded evidence instead of extending coverage.
