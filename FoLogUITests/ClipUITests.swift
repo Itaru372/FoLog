@@ -133,6 +133,14 @@ final class SetupFlowUITests: XCTestCase {
         XCTAssertFalse(app.buttons["onboardingNext"].exists)
         capture("setup-optional-ai", app)
         app.buttons["onboardingSkip"].tap()
+        // How firmly to step in is one tap, and can be left as it is.
+        let gentle = app.buttons["supportLevel-gentle"]
+        XCTAssertTrue(gentle.waitForExistence(timeout: 5))
+        gentle.tap()
+        XCTAssertTrue(gentle.isSelected)
+        XCTAssertFalse(app.buttons["blockApps"].exists)
+        capture("setup-support", app)
+        next.tap()
         let goal = app.descendants(matching: .any)["onboardingGoal"]
         XCTAssertTrue(goal.waitForExistence(timeout: 5))
         XCTAssertEqual(goal.value as? String, "1時間")
@@ -230,7 +238,7 @@ final class SetupFlowUITests: XCTestCase {
             XCTAssertTrue(forward.isHittable)
             forward.tap()
         }
-        for step in ["onboardingNext", "onboardingStart"] {
+        for step in ["onboardingNext", "onboardingNext", "onboardingStart"] {
             XCTAssertTrue(app.buttons[step].waitForExistence(timeout: 5))
             XCTAssertTrue(app.buttons[step].isHittable)
             app.buttons[step].tap()
