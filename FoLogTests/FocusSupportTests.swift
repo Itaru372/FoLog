@@ -3,6 +3,17 @@ import UserNotifications
 @testable import FoLog
 
 @MainActor final class FocusSupportTests: XCTestCase {
+    func testLaunchClearsStaleShieldBeforeOpeningAnUnavailableStore() {
+        struct StoreUnavailable: Error {}
+        let shield = ShieldStub()
+        shield.block()
+        _ = FoLogApp(clearStaleShield: { shield.unblock() }, openStore: {
+            XCTAssertFalse(shield.blocked)
+            return .failure(StoreUnavailable())
+        })
+        XCTAssertFalse(shield.blocked)
+    }
+
     func testEarlierNotificationSettingCarriesOverOnce() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "FocusSupportTests.\(UUID().uuidString)"))
         FocusSupportLevel.migrate(defaults: defaults)
@@ -165,6 +176,81 @@ import UserNotifications
         XCTAssertTrue(rig.shield.blocked)
     }
 
+    func testStoppingScreenSharingEndsTimedGrantBeforeItsDeadline() async {
+        let rig = await Rig(level: .strict, verdicts: [.leisure, .leisure])
+        defer { rig.focus.finish() }
+        rig.focus.backgrounded()
+        rig.uptime += 10; await rig.focus.sampleScreen()
+        rig.uptime += 50; await rig.focus.sampleScreen()
+        rig.focus.foregrounded()
+        rig.focus.grant(minutes: 5)
+        rig.focus.backgrounded()
+        XCTAssertFalse(rig.shield.blocked)
+
+        rig.screen.end()
+        XCTAssertTrue(rig.focus.isPaused)
+        XCTAssertTrue(rig.shield.blocked)
+        XCTAssertEqual(rig.focus.block, .blocked)
+    }
+
+    func testStoppingScreenSharingDuringBreakRestoresBlockOnResume() async {
+        let rig = await Rig(level: .strict, verdicts: [.leisure, .leisure])
+        defer { rig.focus.finish() }
+        rig.focus.backgrounded()
+        rig.uptime += 10; await rig.focus.sampleScreen()
+        rig.uptime += 50; await rig.focus.sampleScreen()
+        rig.focus.foregrounded()
+        rig.focus.grant(minutes: 5)
+        rig.focus.takeBreak()
+        rig.focus.backgrounded()
+
+        rig.screen.end()
+        XCTAssertTrue(rig.focus.isResting)
+        XCTAssertFalse(rig.shield.blocked)
+        rig.focus.foregrounded()
+        await rig.focus.resume()
+        XCTAssertTrue(rig.shield.blocked)
+    }
+
+    func testThermalPauseLeavesTheGapOutOfTheFocusScore() async {
+        let rig = await Rig(level: .firm, verdicts: [.study, .study, .study, .study])
+        defer { rig.focus.finish() }
+        rig.focus.backgrounded()
+        rig.uptime += 50; await rig.focus.sampleScreen()
+        rig.uptime += 10; await rig.focus.sampleScreen()
+        XCTAssertEqual(rig.focus.active?.focusSummary.focused, 10)
+
+        rig.thermalState = .serious
+        rig.focus.tick()
+        rig.uptime += 60
+        await rig.focus.sampleScreen()
+        XCTAssertEqual(rig.focus.active?.observations.count, 2)
+
+        rig.thermalState = .nominal
+        await rig.focus.sampleScreen()
+        XCTAssertEqual(rig.focus.active?.observations.last?.offset, 120)
+        XCTAssertEqual(rig.focus.active?.observations.last?.coveredUntil, 120)
+        XCTAssertEqual(rig.focus.active?.focusSummary.focused, 10)
+        rig.uptime += 10; await rig.focus.sampleScreen()
+        XCTAssertEqual(rig.focus.active?.focusSummary.focused, 20)
+    }
+
+    func testLongUnknownGapStartsTheNotificationSequenceAgain() async {
+        for level in [FocusSupportLevel.firm, .strict] {
+            let rig = await Rig(level: level, verdicts: [.leisure, .leisure, .unclear, .leisure, .leisure])
+            defer { rig.focus.finish() }
+            rig.focus.backgrounded()
+            for gap in [10.0, 20, 91, 5, 20] {
+                rig.uptime += gap
+                await rig.focus.sampleScreen()
+            }
+            await rig.reminders.waitForPendingWork()
+            let nudge: FocusNudge = level == .strict ? .warning : .drift
+            XCTAssertEqual(rig.client.requests.map(\.content.body), [nudge.body, nudge.body])
+            XCTAssertFalse(rig.shield.blocked)
+        }
+    }
+
     func testGentleOnlyNotifiesAndNeverBlocks() async {
         let rig = await Rig(level: .gentle, verdicts: Array(repeating: .leisure, count: 4))
         defer { rig.focus.finish() }
@@ -221,6 +307,7 @@ import UserNotifications
 @MainActor private final class Rig {
     var uptime: TimeInterval = 100
     var date = Date(timeIntervalSince1970: 2_000_000)
+    var thermalState: ProcessInfo.ThermalState = .nominal
     let screen: ScreenStub
     let shield = ShieldStub()
     let client = NotificationSpy()
@@ -233,7 +320,8 @@ import UserNotifications
         await reminders.prepare(mode: level.reminderMode)
         let queue = VerdictQueue(verdicts)
         focus = FocusCoordinator(reminders: reminders, modelIsReady: { true }, uptime: { [unowned self] in self.uptime },
-                                 wallClock: { [unowned self] in self.date }, screen: screen, shield: shield,
+                                 wallClock: { [unowned self] in self.date }, thermalState: { [unowned self] in self.thermalState },
+                                 screen: screen, shield: shield,
                                  canJudgeScreen: { true }, screenJudge: { _ in try queue.next() })
         focus.samplesAutomatically = false
         await focus.start(minutes: 25, cameraEnabled: false, reminderMode: level.reminderMode, support: level,
