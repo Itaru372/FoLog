@@ -366,10 +366,86 @@ struct DeskFrameGate {
     }
 }
 
+// Full-frame RGB grid signature for another app's screen so changes at edges or corners are never ignored.
+struct ScreenSignature {
+    private static let grid = 32
+    private static let meanThreshold: Double = 0.004
+    private static let maxCellThreshold: Double = 0.02
+    private var channels: [Double]
+    let usable: Bool
+
+    init(rgb: Data, dimension: Int = CameraService.dimension) {
+        let cellCount = Self.grid * Self.grid
+        guard dimension >= Self.grid, rgb.count == dimension * dimension * 3 else {
+            channels = []; usable = false; return
+        }
+        var sums = [Double](repeating: 0, count: cellCount * 3)
+        var counts = [Int](repeating: 0, count: cellCount)
+        var lumaSum = 0.0
+        var lumaSquareSum = 0.0
+        rgb.withUnsafeBytes { raw in
+            let bytes = raw.bindMemory(to: UInt8.self)
+            for y in 0..<dimension {
+                let cellY = (y * Self.grid) / dimension
+                for x in 0..<dimension {
+                    let cellX = (x * Self.grid) / dimension
+                    let cellIndex = cellY * Self.grid + cellX
+                    let pixelIndex = (y * dimension + x) * 3
+                    let r = Double(bytes[pixelIndex]) / 255
+                    let g = Double(bytes[pixelIndex + 1]) / 255
+                    let b = Double(bytes[pixelIndex + 2]) / 255
+                    let luma = r * 0.299 + g * 0.587 + b * 0.114
+                    lumaSum += luma
+                    lumaSquareSum += luma * luma
+                    let base = cellIndex * 3
+                    sums[base] += r
+                    sums[base + 1] += g
+                    sums[base + 2] += b
+                    counts[cellIndex] += 1
+                }
+            }
+        }
+        let totalPixels = Double(dimension * dimension)
+        let mean = lumaSum / totalPixels
+        let variance = max(0, lumaSquareSum / totalPixels - mean * mean)
+        usable = mean > 0.02 && mean < 0.98 && variance > 0.001
+        guard usable else { channels = []; return }
+        var averaged = [Double](repeating: 0, count: cellCount * 3)
+        for cellIndex in 0..<cellCount {
+            let count = Double(max(1, counts[cellIndex]))
+            let base = cellIndex * 3
+            averaged[base] = sums[base] / count
+            averaged[base + 1] = sums[base + 1] / count
+            averaged[base + 2] = sums[base + 2] / count
+        }
+        channels = averaged
+    }
+
+    func matches(_ previous: ScreenSignature) -> Bool {
+        guard usable, previous.usable, channels.count == previous.channels.count, !channels.isEmpty else { return false }
+        var totalDiff = 0.0
+        var maxCellDiff = 0.0
+        let cellCount = Self.grid * Self.grid
+        for cellIndex in 0..<cellCount {
+            let base = cellIndex * 3
+            let cellDiff = (abs(channels[base] - previous.channels[base])
+                + abs(channels[base + 1] - previous.channels[base + 1])
+                + abs(channels[base + 2] - previous.channels[base + 2])) / 3
+            totalDiff += cellDiff
+            if cellDiff > maxCellDiff { maxCellDiff = cellDiff }
+        }
+        return (totalDiff / Double(cellCount)) < Self.meanThreshold && maxCellDiff < Self.maxCellThreshold
+    }
+
+    mutating func clear() {
+        for index in channels.indices { channels[index] = 0 }
+        channels.removeAll()
+    }
+}
+
 struct ScreenFrameGate {
-    static let motionThreshold: Double = 0.004
     static let maxConsecutiveSkips = 3
-    private var lastSignature: MotionSignature?
+    private var lastSignature: ScreenSignature?
     private var lastVerdict: ScreenVerdict?
     private var consecutiveSkips = 0
 
@@ -380,18 +456,19 @@ struct ScreenFrameGate {
         consecutiveSkips = 0
     }
 
-    mutating func cachedVerdict(signature: MotionSignature) -> ScreenVerdict? {
+    mutating func cachedVerdict(signature: ScreenSignature) -> ScreenVerdict? {
         guard signature.usable, let previous = lastSignature, let verdict = lastVerdict,
-              let diff = signature.difference(from: previous), diff < Self.motionThreshold,
+              signature.matches(previous),
               consecutiveSkips < Self.maxConsecutiveSkips else { return nil }
         consecutiveSkips += 1
         return verdict
     }
 
-    mutating func record(_ verdict: ScreenVerdict, signature: MotionSignature) {
+    mutating func record(_ verdict: ScreenVerdict, signature: ScreenSignature) {
         consecutiveSkips = 0
         lastSignature?.clear()
-        if signature.usable && (verdict == .study || verdict == .leisure) {
+        // Cache only `.study`; `.leisure` is always freshly judged so transitions back to study and drift timing are never delayed.
+        if signature.usable && verdict == .study {
             lastSignature = signature
             lastVerdict = verdict
         } else {

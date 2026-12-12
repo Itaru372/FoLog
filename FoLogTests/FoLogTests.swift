@@ -1201,6 +1201,40 @@ final class FoLogTests: XCTestCase {
         gate.record(DeskResult(activity: .unknown, subject: .unknown, cue: .unclear))
         XCTAssertNil(gate.cachedResult(usable: true, motion: 0.001))
     }
+
+    func testAsyncSingleFlightSharesConcurrentLoadAndRetriesAfterFailure() async throws {
+        actor Counter {
+            var count = 0
+            func next() -> Int { count += 1; return count }
+        }
+        enum StubError: Error { case boom }
+
+        let flight = AsyncSingleFlight<Int>()
+        let counter = Counter()
+        async let first = flight.load {
+            try await Task.sleep(for: .milliseconds(40))
+            return await counter.next()
+        }
+        async let second = flight.load {
+            await counter.next()
+        }
+        let values = try await [first, second]
+        let loadCount = await counter.count
+        XCTAssertEqual(values, [1, 1])
+        XCTAssertEqual(loadCount, 1)
+
+        let failing = AsyncSingleFlight<Int>()
+        let failCounter = Counter()
+        do {
+            _ = try await failing.load {
+                _ = await failCounter.next()
+                throw StubError.boom
+            }
+            XCTFail("Expected load to fail")
+        } catch StubError.boom {}
+        let recovered = try await failing.load { await failCounter.next() }
+        XCTAssertEqual(recovered, 2)
+    }
 }
 
 private final class AuthSessionStoreStub: AuthSessionStore {

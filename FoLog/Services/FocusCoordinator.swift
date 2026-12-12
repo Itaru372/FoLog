@@ -319,14 +319,15 @@ import SwiftData
         defer { rgb.resetBytes(in: 0..<rgb.count) }
         guard generation == token, canWatch else { return }
         let capturedAt = clock.elapsed(at: uptime())
-        let signature = MotionSignature(rgb: rgb)
+        var signature = ScreenSignature(rgb: rgb)
         let began = uptime()
         do {
             let verdict: ScreenVerdict
             let isFresh: Bool
-            if let cached = screenGate.cachedVerdict(signature: signature), !wouldBlock(using: cached, at: capturedAt) {
+            if let cached = screenGate.cachedVerdict(signature: signature) {
                 verdict = cached
                 isFresh = false
+                signature.clear()
             } else {
                 if let screenJudge { verdict = try await screenJudge(rgb) }
                 else {
@@ -335,7 +336,7 @@ import SwiftData
                     await lfm.setBackground(true)
                     verdict = try await lfm.classifyScreen(rgb)
                 }
-                guard generation == token, canWatch else { return }
+                guard generation == token, canWatch else { signature.clear(); return }
                 screenGate.record(verdict, signature: signature)
                 isFresh = true
             }
@@ -347,21 +348,15 @@ import SwiftData
             previousScreenAt = capturedAt
             session.activeSeconds = clock.elapsed(at: uptime())
             session.observations.append(observation)
-            respond(to: verdict, at: capturedAt, isFresh: isFresh, session: session)
+            // Cached approximate matches must not extend drift or trigger restrictions.
+            if isFresh { respond(to: verdict, at: capturedAt, session: session) }
             save()
         } catch {
+            signature.clear()
             guard generation == token else { return }
             previousScreenAt = nil
             screenGate.reset()
         }
-    }
-
-    private func wouldBlock(using verdict: ScreenVerdict, at time: Double) -> Bool {
-        guard verdict == .leisure, supportLevel == .strict else { return false }
-        // Preview the threshold without recording the same screen twice.
-        var projected = drift
-        let seconds = projected.record(verdict, at: time)
-        return supportAction(driftSeconds: seconds, nudges: projected.nudgesSent) == .block
     }
 
     private func supportAction(driftSeconds: Double, nudges: Int) -> SupportAction {
@@ -369,14 +364,13 @@ import SwiftData
                                   canBlock: shield.ready && !block.isBlocked)
     }
 
-    private func respond(to verdict: ScreenVerdict, at time: Double, isFresh: Bool, session: FocusSession) {
+    private func respond(to verdict: ScreenVerdict, at time: Double, session: FocusSession) {
         let seconds = drift.record(verdict, at: time)
         switch supportAction(driftSeconds: seconds, nudges: drift.nudgesSent) {
         case .none: break
         case .nudge: drift.markNudgeSent(); reminders.nudge(.drift, sessionID: session.id)
         case .warn: drift.markNudgeSent(); reminders.nudge(.warning, sessionID: session.id)
-        case .block:
-            if isFresh { applyBlock(.blocked) }
+        case .block: applyBlock(.blocked)
         }
     }
 

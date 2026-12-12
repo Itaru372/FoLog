@@ -152,7 +152,7 @@ import UserNotifications
     }
 
     func testStrictRechecksACachedLeisureFrameBeforeBlocking() async throws {
-        let rig = await Rig(level: .strict, verdicts: [.leisure, .study])
+        let rig = await Rig(level: .strict, verdicts: [.leisure, .leisure, .study, .leisure])
         defer { rig.focus.finish() }
         let side = CameraService.dimension
         let pixels: [UInt8] = (0..<(side * side * 3)).map { ($0 / 3).isMultiple(of: 2) ? 50 : 210 }
@@ -176,6 +176,11 @@ import UserNotifications
         XCTAssertEqual(rig.focus.active?.observations.last?.focusReason, .screenStudy)
         XCTAssertFalse(rig.shield.blocked)
         XCTAssertEqual(rig.focus.block, .clear)
+
+        // Returning to leisure starts a fresh drift episode instead of continuing the earlier one.
+        rig.screen.pixels = leisure
+        rig.uptime += 10; await rig.focus.sampleScreen()
+        XCTAssertFalse(rig.shield.blocked)
     }
 
     func testAllowedTimeRunsOutAndBreakLiftsTheBlock() async {
@@ -329,43 +334,103 @@ import UserNotifications
         XCTAssertFalse(rig.focus.screenWatching)
     }
 
-    func testScreenFrameGateCachesStaticStudyOrLeisureFramesWithRefreshLimit() {
+    func testScreenFrameGateCachesStaticStudyFramesAndSkipsLeisure() {
         let side = CameraService.dimension
-        var bytesA = [UInt8](repeating: 0, count: side * side * 3)
-        for i in 0..<(side * side) {
-            let v: UInt8 = (i % 2 == 0) ? 50 : 210
-            bytesA[i * 3] = v; bytesA[i * 3 + 1] = v; bytesA[i * 3 + 2] = v
-        }
-        var bytesB = bytesA
-        // Tiny change inside a single corner pixel leaves MotionSignature virtually identical.
-        bytesB[0] = 52
-        var bytesDifferent = [UInt8](repeating: 0, count: side * side * 3)
-        for i in 0..<(side * side) {
-            let v: UInt8 = ((i / side) % 2 == 0) ? 30 : 230
-            bytesDifferent[i * 3] = v; bytesDifferent[i * 3 + 1] = v; bytesDifferent[i * 3 + 2] = v
-        }
-        let sigA = MotionSignature(rgb: Data(bytesA), dimension: side)
-        let sigB = MotionSignature(rgb: Data(bytesB), dimension: side)
-        let sigDiff = MotionSignature(rgb: Data(bytesDifferent), dimension: side)
+        let base = screenImage(dimension: side, fill: 60, accentRect: (0..<side/2, 0..<side), accentColor: (180, 180, 180))
+        // Tiny sub-threshold noise across the screen stays within ScreenSignature tolerance.
+        var nearSame = base
+        nearSame[0] = 61
+        // Change only at the bottom-right corner outside MotionSignature's desk grid.
+        let edgeChanged = screenImage(dimension: side, fill: 60, accentRect: (0..<side/2, 0..<side), accentColor: (180, 180, 180),
+                                      extraRect: ((side - 32)..<side, (side - 32)..<side), extraColor: (250, 250, 250))
+
+        let sigA = ScreenSignature(rgb: base, dimension: side)
+        let sigNear = ScreenSignature(rgb: nearSame, dimension: side)
+        let sigEdge = ScreenSignature(rgb: edgeChanged, dimension: side)
         XCTAssertTrue(sigA.usable)
-        XCTAssertTrue(sigB.usable)
-        XCTAssertTrue(sigDiff.usable)
+        XCTAssertTrue(sigNear.usable)
+        XCTAssertTrue(sigEdge.usable)
 
         var gate = ScreenFrameGate()
         XCTAssertNil(gate.cachedVerdict(signature: sigA))
         gate.record(.study, signature: sigA)
         for _ in 0..<ScreenFrameGate.maxConsecutiveSkips {
-            XCTAssertEqual(gate.cachedVerdict(signature: sigB), .study)
+            XCTAssertEqual(gate.cachedVerdict(signature: sigNear), .study)
         }
-        XCTAssertNil(gate.cachedVerdict(signature: sigB))
+        XCTAssertNil(gate.cachedVerdict(signature: sigNear))
+        gate.record(.study, signature: sigA)
+        XCTAssertNil(gate.cachedVerdict(signature: sigEdge))
+        // `leisure` / `other` / `unclear` are never cached.
         gate.record(.leisure, signature: sigA)
-        XCTAssertNil(gate.cachedVerdict(signature: sigDiff))
-        // `other` / `unclear` are not cached.
+        XCTAssertNil(gate.cachedVerdict(signature: sigNear))
         gate.record(.other, signature: sigA)
-        XCTAssertNil(gate.cachedVerdict(signature: sigB))
+        XCTAssertNil(gate.cachedVerdict(signature: sigNear))
         // Unusable frames (e.g., blank or test fixtures) always bypass the gate.
-        XCTAssertNil(gate.cachedVerdict(signature: MotionSignature(rgb: Data(count: 12), dimension: side)))
+        XCTAssertNil(gate.cachedVerdict(signature: ScreenSignature(rgb: Data(count: 12), dimension: side)))
     }
+
+    func testScreenCheckDetectsEdgeChangeFromCachedStudyToLeisure() async {
+        let side = CameraService.dimension
+        let studyFrame = screenImage(dimension: side, fill: 40, accentRect: (0..<side/2, 0..<side), accentColor: (160, 160, 160))
+        // Differs only in the right-bottom strip outside MotionSignature's sampling window.
+        let leisureEdgeFrame = screenImage(dimension: side, fill: 40, accentRect: (0..<side/2, 0..<side), accentColor: (160, 160, 160),
+                                           extraRect: ((side * 4 / 5)..<side, (side * 9 / 10)..<side), extraColor: (245, 245, 245))
+
+        let rig = await Rig(level: .strict, verdicts: [.study, .leisure])
+        defer { rig.focus.finish() }
+        rig.focus.backgrounded()
+
+        rig.screen.pixels = studyFrame
+        rig.uptime += 10; await rig.focus.sampleScreen()
+        // Same study frame uses cache without consuming the next queued verdict.
+        rig.uptime += 10; await rig.focus.sampleScreen()
+        // Edge-only change invalidates the study cache and runs fresh inference.
+        rig.screen.pixels = leisureEdgeFrame
+        rig.uptime += 10; await rig.focus.sampleScreen()
+
+        XCTAssertEqual(rig.focus.active?.observations.map(\.focusReason), [.screenStudy, .screenStudy, .screenLeisure])
+    }
+
+    func testStaticLeisureFramesAreAlwaysReevaluatedAndBlockOnTime() async {
+        let side = CameraService.dimension
+        let staticLeisure = screenImage(dimension: side, fill: 40, accentRect: (0..<side/2, 0..<side), accentColor: (190, 190, 190))
+        let rig = await Rig(level: .strict, verdicts: [.leisure, .leisure, .leisure])
+        defer { rig.focus.finish() }
+        rig.screen.pixels = staticLeisure
+        rig.focus.backgrounded()
+
+        rig.uptime += 10; await rig.focus.sampleScreen()
+        rig.uptime += 25; await rig.focus.sampleScreen()
+        await rig.reminders.waitForPendingWork()
+        XCTAssertFalse(rig.shield.blocked)
+        XCTAssertEqual(rig.client.requests.map(\.content.body), [FocusNudge.warning.body])
+
+        rig.uptime += 25; await rig.focus.sampleScreen()
+        await rig.reminders.waitForPendingWork()
+        XCTAssertTrue(rig.shield.blocked)
+        XCTAssertEqual(rig.focus.block, .blocked)
+    }
+}
+
+private func screenImage(dimension: Int, fill: UInt8,
+                         accentRect: (Range<Int>, Range<Int>), accentColor: (UInt8, UInt8, UInt8),
+                         extraRect: (Range<Int>, Range<Int>)? = nil, extraColor: (UInt8, UInt8, UInt8) = (0, 0, 0)) -> Data {
+    var bytes = [UInt8](repeating: fill, count: dimension * dimension * 3)
+    for y in accentRect.1 {
+        for x in accentRect.0 {
+            let idx = (y * dimension + x) * 3
+            bytes[idx] = accentColor.0; bytes[idx + 1] = accentColor.1; bytes[idx + 2] = accentColor.2
+        }
+    }
+    if let extraRect {
+        for y in extraRect.1 {
+            for x in extraRect.0 {
+                let idx = (y * dimension + x) * 3
+                bytes[idx] = extraColor.0; bytes[idx + 1] = extraColor.1; bytes[idx + 2] = extraColor.2
+            }
+        }
+    }
+    return Data(bytes)
 }
 
 // A session wired to stand-ins for the screen, the model, Screen Time and notifications.
