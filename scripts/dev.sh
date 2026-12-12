@@ -68,6 +68,14 @@ for runtime in json.load(sys.stdin)["devices"].values():
 sys.exit("error: no Simulator named " + repr(name) + ". Set FOLOG_SIM.")' "$SIM_NAME"
 }
 
+prepare_simulator() {
+  local sim=$1
+  local app="$DERIVED/Build/Products/Debug-iphonesimulator/FoLog.app"
+  [ -d "$app" ] || { echo "error: no build at $app. Run: scripts/dev.sh build" >&2; exit 66; }
+  xcrun simctl bootstatus "$sim" -b >/dev/null
+  xcrun simctl install "$sim" "$app"
+}
+
 source_flags() { grep -rhoE '"--[a-z][a-z0-9-]+"' FoLog FoLogWidgets | tr -d '"' | sort -u; }
 
 preset_args() {
@@ -123,10 +131,7 @@ case "$command" in
     fi
     args=$(launch_args "$@")
     sim=$(sim_id)
-    app="$DERIVED/Build/Products/Debug-iphonesimulator/FoLog.app"
-    [ -d "$app" ] || { echo "error: no build at $app. Run: scripts/dev.sh build" >&2; exit 66; }
-    xcrun simctl bootstatus "$sim" -b >/dev/null
-    xcrun simctl install "$sim" "$app"
+    prepare_simulator "$sim"
     xcrun simctl terminate "$sim" "$BUNDLE" >/dev/null 2>&1 || true
     # shellcheck disable=SC2086
     xcrun simctl launch "$sim" "$BUNDLE" $args ;;
@@ -141,13 +146,15 @@ case "$command" in
       grep -qxF "$name" <<<"$known" || { echo "error: no capture test '$name'. Try: scripts/dev.sh capture --list" >&2; exit 64; }
     done
     lock; generate; xcb build-for-testing | brief
-    scripts/design-capture.sh "$(sim_id)" "$out" "$@" ;;
+    FOLOG_DERIVED="$DERIVED" scripts/design-capture.sh "$(sim_id)" "$out" "$@" ;;
   motion)
     [ $# -ge 4 ] || { usage; exit 64; }
     out=$1; seconds=$2; fps=$3; shift 3
     args=$(launch_args "$@")
+    sim=$(sim_id)
+    prepare_simulator "$sim"
     # shellcheck disable=SC2086
-    scripts/motion-capture.sh "$(sim_id)" "$out" "$seconds" "$fps" $args ;;
+    scripts/motion-capture.sh "$sim" "$out" "$seconds" "$fps" $args ;;
   check) exec scripts/check.sh "$@" ;;
   help|-h|--help) usage ;;
   *) usage; exit 64 ;;

@@ -19,6 +19,21 @@ import SwiftData
     let reminders: FocusReminderService
     let liveActivity = FocusLiveActivityService()
     private var reminderMode = FocusReminderMode.off
+    private(set) var supportLevel = FocusSupportLevel.off
+    // True while the screen of other apps is being shared with the on-device AI.
+    private(set) var screenWatching = false
+    private(set) var block = FocusBlock.clear
+    private(set) var supportNotice: String?
+    var showAppeal = false
+    private var drift = DriftTracker()
+    private var previousScreenAt: Double?
+    @ObservationIgnored private let screen: (any ScreenSource)?
+    @ObservationIgnored private let injectedShield: (any AppShield)?
+    private var shield: any AppShield { injectedShield ?? ScreenTimeShield.shared }
+    @ObservationIgnored private let screenJudge: (@Sendable (Data) async throws -> ScreenVerdict)?
+    @ObservationIgnored private let advisor: (@Sendable ([AppealTurn], Subject) async throws -> AppealReply)?
+    private let canJudgeScreen: () -> Bool
+    private static let maximumScreenSpan: TimeInterval = 30
     private var isInBackground = false
     private var attached = false
     private var resuming = false
@@ -31,7 +46,16 @@ import SwiftData
          modelIsReady: @escaping () -> Bool = { AIModelChoice.current.installed || AIModelInstaller.allowsTestSession },
          uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
          wallClock: @escaping () -> Date = { .now },
-         thermalState: @escaping () -> ProcessInfo.ThermalState = { ProcessInfo.processInfo.thermalState }) {
+         thermalState: @escaping () -> ProcessInfo.ThermalState = { ProcessInfo.processInfo.thermalState },
+         screen: (any ScreenSource)? = nil, shield: (any AppShield)? = nil,
+         canJudgeScreen: @escaping () -> Bool = { FocusCoordinator.deviceCanJudgeScreen },
+         screenJudge: (@Sendable (Data) async throws -> ScreenVerdict)? = nil,
+         advisor: (@Sendable ([AppealTurn], Subject) async throws -> AppealReply)? = nil) {
+        self.screen = screen ?? ScreenSources.system()
+        injectedShield = shield
+        self.canJudgeScreen = canJudgeScreen
+        self.screenJudge = screenJudge
+        self.advisor = advisor
         self.reminders = reminders ?? FocusReminderService()
         self.modelIsReady = modelIsReady
         self.uptime = uptime
@@ -39,6 +63,16 @@ import SwiftData
         self.thermalState = thermalState
     }
 
+    // The screen check needs the model that can run on the CPU, on a real iPhone.
+    nonisolated static var deviceCanJudgeScreen: Bool {
+        #if targetEnvironment(simulator)
+        false
+        #else
+        AIModelChoice.current.runtime == .gguf && AIModelChoice.current.installed && !AIModelInstaller.allowsTestSession
+        #endif
+    }
+    // Whether this iPhone can check the screen of other apps at all, for the settings copy.
+    var screenCheckSupported: Bool { screen?.isAvailable == true && AIModelChoice.current.runtime == .gguf }
     var remainingSeconds: Int { max(0, Int(ceil(Double((active?.targetMinutes ?? 25) * 60) - elapsed))) }
     private var activityState: FoLogFocusAttributes.ContentState {
         let phase: FoLogFocusAttributes.ContentState.Phase = isResting ? .resting : awaySince != nil ? .away : isPaused ? .paused : .focusing
@@ -112,7 +146,8 @@ import SwiftData
         if !AIModelInstaller.allowsTestSession { await reminders.prepare(mode: mode) }
     }
     func start(minutes: Int, rest: Int = 5, subject: Subject = .unknown, cameraEnabled: Bool = true,
-               reminderMode: FocusReminderMode = .off, liveActivityEnabled: Bool = true) async {
+               reminderMode: FocusReminderMode = .off, support: FocusSupportLevel = .off,
+               liveActivityEnabled: Bool = true) async {
         await finalizingClip?.value
         await backgroundClipFinalization?.value
         guard active == nil, !isInBackground else { return }
@@ -121,6 +156,9 @@ import SwiftData
             return
         }
         self.reminderMode = reminderMode
+        supportLevel = support
+        block = .clear; supportNotice = nil; showAppeal = false
+        drift.reset(); previousScreenAt = nil
         awaySince = nil; reminders.cancel()
         let session = FocusSession(targetMinutes: minutes, breakMinutes: rest, subject: subject)
         session.clipState = cameraEnabled ? "recording" : nil
@@ -162,6 +200,22 @@ import SwiftData
         let ready = cameraEnabled && !thermalPaused ? (await camera?.start() ?? false) : false
         guard generation == token, active?.id == session.id, !isPaused, !isResting else { camera?.stop(); return }
         setCameraReady(ready)
+        await beginScreenWatch(for: session)
+    }
+    private func beginScreenWatch(for session: FocusSession) async {
+        guard supportLevel != .off, let screen, screen.isAvailable, canJudgeScreen() else { return }
+        screen.onStopped = { [weak self] in self?.screenSharingEnded() }
+        let started = await screen.start()
+        guard active?.id == session.id else { screen.stop(); return }
+        screenWatching = started
+        if !started { supportNotice = "画面の確認はオフです。FoLogを離れると記録を止めて通知します。" }
+    }
+    private func screenSharingEnded() {
+        guard screenWatching else { return }
+        screenWatching = false
+        supportNotice = "画面の確認が止まりました。FoLogを離れると記録を止めます。"
+        if isInBackground && !isResting { leaveUnwatched() }
+        endTimedGrantWithoutScreen()
     }
     private func setCameraReady(_ ready: Bool) {
         cameraReady = ready
@@ -169,18 +223,24 @@ import SwiftData
         if recordWithCamera && !ready && !thermalPaused && active?.clipState != "failed" { active?.clipState = "unavailable" }
         aiStatus = !ready ? "時間だけ記録" : AIModelChoice.current.installed ? "AIの判定待ち" : "AIを使えません"
     }
-    private func tick() {
+    func tick() {
         guard let active else { return }
         let now = uptime()
         elapsed = clock.elapsed(at: now); active.activeSeconds = elapsed
         if resultIsFresh, let lastResultAt, elapsed - lastResultAt >= 30 { resultIsFresh = false }
         if recordWithCamera && camera?.recordingFailed == true { active.clipState = "failed" }
         let tooHot = self.tooHot
+        if tooHot && screenWatching && isInBackground,
+           previousScreenAt != nil || sampling?.isCancelled == false {
+            previousScreenAt = nil
+            drift.reset()
+            cancelSampling()
+        }
         if cameraReady && tooHot {
             camera?.stop(); cameraReady = false; thermalPaused = true; cancelSampling(); resetEvidence()
             latestResult = nil; lastResultAt = nil; resultIsFresh = false
         }
-        if thermalPaused && !tooHot && !isPaused && !isResting && !recoveringCamera {
+        if thermalPaused && !tooHot && !isPaused && !isResting && !recoveringCamera && !isInBackground {
             recoveringCamera = true
             let token = generation
             Task {
@@ -193,6 +253,7 @@ import SwiftData
             restRemaining = max(0, Int(ceil(end.timeIntervalSince(wallClock()))))
             if restRemaining == 0 { isResting = false; isPaused = true; restEnds = nil; aiStatus = "休憩が終わりました"; liveActivity.update(activityState) }
         }
+        if !isResting, case .granted(let until?) = block, wallClock() >= until { applyBlock(.expired) }
         if Int(elapsed) % 10 == 0 { save() }
         if !isPaused && !isResting && !targetReached && elapsed >= Double(active.targetMinutes * 60) {
             targetReached = true
@@ -205,25 +266,123 @@ import SwiftData
         cameraReady && !isPaused && !isResting && !isInBackground && !tooHot && AIModelChoice.current.installed
     }
 
-    static func samplingInterval(processingTime: TimeInterval) -> TimeInterval {
+    static func samplingInterval(processingTime: TimeInterval, minimum: TimeInterval = 10) -> TimeInterval {
         // Allow at least one second of idle time even when processing takes longer than usual.
-        max(10, (processingTime + 1).rounded(.up))
+        max(minimum, (processingTime + 1).rounded(.up))
+    }
+
+    // While FoLog is behind another app, that app's screen is judged in place of the desk.
+    private var canWatch: Bool {
+        screenWatching && isInBackground && active != nil && !isPaused && !isResting && !tooHot
     }
 
     private func startSamplingIfNeeded() {
-        guard sampling == nil, canSample else { return }
+        guard samplesAutomatically, sampling == nil, canSample || canWatch else { return }
         let token = generation
+        let watching = canWatch
         sampling = Task { [weak self] in
             defer { self?.sampling = nil }
             // The sampling deadline is independent of the one-second session timer.
-            while !Task.isCancelled, self?.generation == token, self?.canSample == true,
+            while !Task.isCancelled, self?.generation == token, (watching ? self?.canWatch : self?.canSample) == true,
                   let startedAt = self?.uptime() {
-                await self?.sample(generation: token)
+                if watching { await self?.sampleScreen(generation: token) } else { await self?.sample(generation: token) }
                 guard !Task.isCancelled, let finishedAt = self?.uptime() else { return }
                 let processingTime = finishedAt - startedAt
-                let remaining = Self.samplingInterval(processingTime: processingTime) - processingTime
+                let remaining = Self.samplingInterval(processingTime: processingTime, minimum: watching ? 5 : 10) - processingTime
                 try? await Task.sleep(for: .seconds(remaining))
             }
+        }
+    }
+
+    // Tests drive the screen check one sample at a time.
+    @ObservationIgnored var samplesAutomatically = true
+    func sampleScreen() async { await sampleScreen(generation: generation) }
+
+    private func sampleScreen(generation token: UUID) async {
+        guard var rgb = await screen?.frame() else { return }
+        defer { rgb.resetBytes(in: 0..<rgb.count) }
+        guard generation == token, canWatch else { return }
+        let capturedAt = clock.elapsed(at: uptime())
+        let began = uptime()
+        do {
+            let verdict: ScreenVerdict
+            if let screenJudge { verdict = try await screenJudge(rgb) }
+            else {
+                let lfm = self.lfm ?? LFMService()
+                self.lfm = lfm
+                await lfm.setBackground(true)
+                verdict = try await lfm.classifyScreen(rgb)
+            }
+            guard generation == token, canWatch, let session = active else { return }
+            let start = max(previousScreenAt ?? capturedAt, capturedAt - Self.maximumScreenSpan)
+            let observation = DeskObservation(offset: start, screen: verdict)
+            observation.coveredUntil = capturedAt
+            observation.inferenceDuration = uptime() - began
+            previousScreenAt = capturedAt
+            session.activeSeconds = clock.elapsed(at: uptime())
+            session.observations.append(observation)
+            respond(to: verdict, at: capturedAt, session: session)
+            save()
+        } catch {
+            guard generation == token else { return }
+            previousScreenAt = nil
+        }
+    }
+
+    private func respond(to verdict: ScreenVerdict, at time: Double, session: FocusSession) {
+        let seconds = drift.record(verdict, at: time)
+        switch FocusSupportPolicy.action(level: supportLevel, drift: seconds, nudges: drift.nudgesSent,
+                                         canBlock: shield.ready && !block.isBlocked) {
+        case .none: break
+        case .nudge: drift.markNudgeSent(); reminders.nudge(.drift, sessionID: session.id)
+        case .warn: drift.markNudgeSent(); reminders.nudge(.warning, sessionID: session.id)
+        case .block: applyBlock(.blocked)
+        }
+    }
+
+    private func applyBlock(_ nudge: FocusNudge) {
+        guard let session = active, shield.ready else { block = .clear; return }
+        shield.block()
+        block = .blocked
+        drift.reset()
+        reminders.nudge(nudge, sessionID: session.id)
+    }
+
+    private func endTimedGrantWithoutScreen() {
+        guard case .granted(until: _?) = block else { return }
+        // The app can suspend once sharing stops. During a break, restore the block on resume.
+        if isResting {
+            block = .blocked
+        } else {
+            applyBlock(.blocked)
+        }
+    }
+
+    // The student explained why they need the phone and chose how long. `minutes` is nil for no limit.
+    func grant(minutes: Int?) {
+        guard active != nil, block.isBlocked else { return }
+        shield.unblock()
+        block = .granted(until: minutes.map { wallClock().addingTimeInterval(Double($0) * 60) })
+        drift.reset()
+        showAppeal = false
+    }
+
+    #if DEBUG
+    // Design review shows the stopped and allowed states without Screen Time.
+    func previewBlock(_ state: FocusBlock) { block = state }
+    #endif
+
+    func advise(_ turns: [AppealTurn]) async -> AppealReply {
+        let subject = active?.clipSubject ?? .unknown
+        do {
+            if let advisor { return try await advisor(turns, subject) }
+            guard canJudgeScreen() else { return ScriptedAdvisor.reply(to: turns) }
+            let lfm = self.lfm ?? LFMService()
+            self.lfm = lfm
+            await lfm.setBackground(false)
+            return try await lfm.appeal(turns, subject: subject)
+        } catch {
+            return AppealReply(offersTime: false, text: "うまく答えられなかった。もう一度送ってみて。")
         }
     }
 
@@ -295,11 +454,14 @@ import SwiftData
         guard active != nil, generation == token, !isInBackground else { camera?.stop(); return }
         setCameraReady(ready)
         generation = UUID(); isPaused = false
+        if block.isBlocked { shield.block() }
         clock.start(at: uptime())
         UIApplication.shared.isIdleTimerDisabled = true
         liveActivity.update(activityState)
     }
     func takeBreak() {
+        // A break is free time: the block is lifted for its length and returns with the session.
+        if block.isBlocked { shield.unblock() }
         pause(); isResting = true; isPaused = false
         restRemaining = (active?.breakMinutes ?? 5) * 60
         restEnds = wallClock().addingTimeInterval(Double(restRemaining))
@@ -308,6 +470,11 @@ import SwiftData
     func finish() {
         guard let session = active else { return }
         pause(); session.endedAt = .now; session.state = "finished"
+        // Every limit ends with the session.
+        shield.unblock(); block = .clear; showAppeal = false
+        screen?.stop(); screenWatching = false; supportNotice = nil
+        let lfm = self.lfm
+        Task { await lfm?.setBackground(false) }
         var finalState = activityState; finalState.phase = .finished; finalState.countdownEnd = nil
         liveActivity.finish(finalState)
         completed = session; active = nil; timer?.cancel(); timer = nil; isResting = false
@@ -343,18 +510,19 @@ import SwiftData
         guard !alreadyInBackground, let session = active else { return }
         // Keep the writer alive long enough to close the current segment.
         let taskID = UIApplication.shared.beginBackgroundTask(withName: "FocusReturn")
-        // An intentional break or pause is not an escape. Keep break timing intact.
-        if !isResting && (!isPaused || awaySince != nil) {
-            pause()
-            if remainingSeconds > 0 {
-                awaySince = .now
-                reminders.schedule(sessionID: session.id, remainingSeconds: remainingSeconds, mode: reminderMode)
-                liveActivity.update(activityState)
-            }
+        if screenWatching && !isResting && !isPaused {
+            // Using another app is part of studying. The clock runs on and the screen is judged instead of the desk.
+            cancelSampling(); camera?.stop(); cameraReady = false
+            resetEvidence(); latestResult = nil; lastResultAt = nil; resultIsFresh = false
+            previousScreenAt = nil
+        } else if !isResting && (!isPaused || awaySince != nil) {
+            // An intentional break or pause is not an escape. Keep break timing intact.
+            leaveUnwatched()
         } else {
             // Invalidate any camera startup that was awaiting permission while paused.
             cancelSampling(); camera?.stop(); cameraReady = false
         }
+        if !screenWatching { endTimedGrantWithoutScreen() }
         UIApplication.shared.isIdleTimerDisabled = false
         let previousFinalization = backgroundClipFinalization
         let shouldSeal = recordWithCamera
@@ -371,11 +539,50 @@ import SwiftData
             if taskID != .invalid { UIApplication.shared.endBackgroundTask(taskID) }
         }
     }
+    // Without a view of the screen, time away is not study time: stop the record and remind.
+    private func leaveUnwatched() {
+        guard let session = active else { return }
+        pause()
+        if remainingSeconds > 0 {
+            awaySince = .now
+            reminders.schedule(sessionID: session.id, remainingSeconds: remainingSeconds, mode: reminderMode)
+            liveActivity.update(activityState)
+        }
+    }
+    // A locked iPhone shows nothing to judge, so it is treated as leaving.
+    func deviceLocked() {
+        guard screenWatching, isInBackground, active != nil, !isPaused, !isResting else { return }
+        leaveUnwatched()
+    }
     func foregrounded() {
+        let wasWatching = isInBackground && screenWatching && active != nil && !isPaused && !isResting
         isInBackground = false
         reminders.cancel()
+        if wasWatching {
+            // Back at the desk: the camera takes over from the screen.
+            cancelSampling(); previousScreenAt = nil
+            drift.reset()
+            UIApplication.shared.isIdleTimerDisabled = true
+            let lfm = self.lfm
+            Task { await lfm?.setBackground(false) }
+            restartCamera()
+        }
         // Reconcile a break that ended while the process was suspended.
         if active != nil { tick() }
+    }
+    private func restartCamera() {
+        guard recordWithCamera else { setCameraReady(false); return }
+        guard !cameraReady, !recoveringCamera else { return }
+        thermalPaused = tooHot
+        guard !thermalPaused else { return }
+        recoveringCamera = true
+        let token = generation
+        Task {
+            await backgroundClipFinalization?.value
+            let ready = await camera?.start() ?? false; recoveringCamera = false
+            guard generation == token, active != nil, !isPaused, !isResting, !isInBackground else { camera?.stop(); return }
+            setCameraReady(ready)
+        }
     }
     func openFocus(sessionID: UUID) {
         guard active?.id == sessionID else { return }

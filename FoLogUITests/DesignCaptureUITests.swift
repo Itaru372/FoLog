@@ -128,7 +128,7 @@ final class DesignCaptureUITests: XCTestCase {
     func testSignIn() {
         let app = launch(["--ui-test", "-onboarded", "YES"])
         if app.buttons["finishOnboarding"].waitForExistence(timeout: 8) {
-            for step in ["finishOnboarding", "onboardingSkip", "onboardingSkip", "onboardingNext", "onboardingStart"] { app.buttons[step].tap() }
+            for step in ["finishOnboarding", "onboardingSkip", "onboardingSkip", "onboardingNext", "onboardingNext", "onboardingStart"] { app.buttons[step].tap() }
         }
         app.tabBars.buttons["友だち"].tap()
         sleep(2); shot("signin-1")
@@ -145,7 +145,7 @@ final class DesignCaptureUITests: XCTestCase {
         app.swipeUp()
         app.buttons["recordingSettings"].tap(); sleep(1); shot("settings-4-recording")
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        app.buttons["notificationSettings"].tap(); sleep(1); shot("settings-5-notifications")
+        app.buttons["focusSupportSettings"].tap(); sleep(1); shot("settings-5-support")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         app.buttons["AI自動分類"].tap(); sleep(1); shot("settings-6-ai")
     }
@@ -169,7 +169,10 @@ final class DesignCaptureUITests: XCTestCase {
         name.typeText("\n"); sleep(1)
         app.buttons["みどり"].tap(); sleep(1); shot("welcome-6-name-colour")
         app.buttons["onboardingNext"].tap(); sleep(2); shot("welcome-7-ai")
-        app.buttons["onboardingSkip"].tap(); sleep(1); shot("welcome-8-goal")
+        app.buttons["onboardingSkip"].tap(); sleep(1); shot("welcome-7b-support")
+        app.buttons["supportLevel-strict"].tap(); sleep(1); shot("welcome-7c-support-strict")
+        app.buttons["supportLevel-gentle"].tap(); sleep(1)
+        app.buttons["onboardingNext"].tap(); sleep(1); shot("welcome-8-goal")
         app.descendants(matching: .any)["onboardingGoal"].swipeLeft(); sleep(1); shot("welcome-9-goal-turned")
         app.buttons["onboardingNext"].tap(); sleep(2); shot("welcome-10-ready")
         app.buttons["onboardingStart"].tap(); sleep(2); shot("welcome-11-home")
@@ -180,6 +183,7 @@ final class DesignCaptureUITests: XCTestCase {
         var app = launch(["--ui-test", "--onboarding-step", "model", "--design-ai-downloading"])
         XCTAssertTrue(app.buttons["onboardingNext"].waitForExistence(timeout: 15))
         sleep(2); shot("welcome-state-1-ai-downloading")
+        app.buttons["onboardingNext"].tap(); sleep(1); shot("welcome-state-1b-support-while-downloading")
         app.buttons["onboardingNext"].tap(); sleep(1); shot("welcome-state-2-goal-while-downloading")
         app.buttons["onboardingNext"].tap(); sleep(2); shot("welcome-state-3-ready-while-downloading")
         app.terminate()
@@ -206,7 +210,9 @@ final class DesignCaptureUITests: XCTestCase {
         app.swipeUp(); sleep(1); shot("welcome-large-3-name-lower")
         (skip.exists ? skip : next).tap(); sleep(2); shot("welcome-large-4-ai")
         app.swipeUp(); sleep(1); shot("welcome-large-5-ai-lower")
-        (skip.exists ? skip : next).tap(); sleep(1); shot("welcome-large-6-goal")
+        (skip.exists ? skip : next).tap(); sleep(1); shot("welcome-large-5b-support")
+        app.swipeUp(); sleep(1); shot("welcome-large-5c-support-lower")
+        next.tap(); sleep(1); shot("welcome-large-6-goal")
         next.tap(); sleep(2); shot("welcome-large-7-ready")
     }
 
@@ -224,8 +230,36 @@ final class DesignCaptureUITests: XCTestCase {
         sample.tap(); sleep(1); shot("welcome-landscape-3-friends")
         app.buttons["finishOnboarding"].tap(); sleep(1); shot("welcome-landscape-4-name")
         (skip.exists ? skip : next).tap(); sleep(2); shot("welcome-landscape-5-ai")
-        (skip.exists ? skip : next).tap(); sleep(1); shot("welcome-landscape-6-goal")
+        (skip.exists ? skip : next).tap(); sleep(1); shot("welcome-landscape-5b-support")
+        next.tap(); sleep(1); shot("welcome-landscape-6-goal")
         next.tap(); sleep(2); shot("welcome-landscape-7-ready")
+    }
+
+    // MARK: Focus support
+
+    // The levels in settings, then a stopped app talked back into use. Screen Time and the screen check are stood in for.
+    func testSupport() {
+        var app = launch(["--ui-test", "--design-preview", "--reset-controls"])
+        XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 15))
+        app.buttons["設定"].tap(); app.swipeUp()
+        app.buttons["focusSupportSettings"].tap(); sleep(1); shot("support-1-settings")
+        app.buttons["supportLevel-strict"].tap(); sleep(1); shot("support-2-settings-strict")
+        app.buttons["supportLevel-firm"].tap()
+        app.terminate()
+        app = launch(["--ui-test", "--design-preview", "--design-focus", "--design-blocked"])
+        XCTAssertTrue(app.buttons["openAppeal"].waitForExistence(timeout: 15))
+        sleep(1); shot("support-3-blocked")
+        app.buttons["openAppeal"].tap(); sleep(1); shot("support-4-appeal")
+        let field = app.textFields["appealField"]
+        field.tap(); field.typeText("ゲームがしたい"); app.buttons["appealSend"].tap(); sleep(2); shot("support-5-appeal-declined")
+        field.tap(); field.typeText("英単語を調べたい"); app.buttons["appealSend"].tap(); sleep(2); shot("support-6-appeal-offer")
+        app.buttons["grantUse"].tap(); sleep(2); shot("support-7-granted")
+        app.terminate()
+        app = launch(["--ui-test", "--onboarding-step", "support"])
+        XCTAssertTrue(app.buttons["supportLevel-strict"].waitForExistence(timeout: 15))
+        sleep(2); shot("support-8-welcome")
+        app.buttons["supportLevel-strict"].tap(); sleep(1); shot("support-9-welcome-strict")
+        app.buttons["supportLevel-firm"].tap()
     }
 
     // MARK: Live Activity
