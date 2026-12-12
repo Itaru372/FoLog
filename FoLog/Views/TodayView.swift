@@ -13,7 +13,7 @@ struct TodayView: View {
     @AppStorage("dailyGoal") private var dailyGoal = 60
     @AppStorage("preferredBreakMinutes") private var breakMinutes = 5
     @AppStorage("preferredCameraEnabled") private var cameraEnabled = true
-    @AppStorage("focusReminderMode") private var reminderMode = FocusReminderMode.frequent
+    @AppStorage(FocusSupportLevel.key) private var supportLevel = FocusSupportLevel.firm
     @State private var showSettings = false
     @State private var showSchedules = false
     @State private var starting = false
@@ -113,9 +113,9 @@ struct TodayView: View {
         starting = true
         let selectedMinutes = minutes
         Task {
-            if !AIModelInstaller.allowsTestSession { await focus.reminders.prepare(mode: reminderMode) }
+            if !AIModelInstaller.allowsTestSession { await focus.reminders.prepare(mode: supportLevel.reminderMode) }
             await focus.start(minutes: selectedMinutes, rest: breakMinutes, subject: .unknown,
-                              cameraEnabled: cameraEnabled, reminderMode: reminderMode)
+                              cameraEnabled: cameraEnabled, reminderMode: supportLevel.reminderMode, support: supportLevel)
             starting = false
         }
     }
@@ -307,7 +307,7 @@ struct SessionSetupView: View {
     @State private var starting = false
     @State private var showAIInstall = false
     @State private var startAfterInstall = false
-    @AppStorage("focusReminderMode") private var reminderMode = FocusReminderMode.frequent
+    @AppStorage(FocusSupportLevel.key) private var supportLevel = FocusSupportLevel.firm
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: Space.lg) {
@@ -347,10 +347,10 @@ struct SessionSetupView: View {
         guard !starting else { return }
         starting = true
         Task {
-            if !AIModelInstaller.allowsTestSession { await focus.reminders.prepare(mode: reminderMode) }
+            if !AIModelInstaller.allowsTestSession { await focus.reminders.prepare(mode: supportLevel.reminderMode) }
             focus.showSetup = false; dismiss()
             await focus.start(minutes: minutes, rest: breakMinutes, subject: subject, cameraEnabled: cameraEnabled,
-                              reminderMode: reminderMode)
+                              reminderMode: supportLevel.reminderMode, support: supportLevel)
         }
     }
 }
@@ -372,6 +372,7 @@ struct FocusRoomView: View {
     }
 
     var body: some View {
+        @Bindable var focus = focus
         ZStack {
             backdrop
             Group {
@@ -404,6 +405,8 @@ struct FocusRoomView: View {
         .preferredColorScheme(.dark)
         .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: paused)
         .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: focus.awaySince != nil)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: focus.block)
+        .sheet(isPresented: $focus.showAppeal) { FocusAppealView() }
         .confirmationDialog("記録を終える？", isPresented: $confirmFinish, titleVisibility: .visible) {
             Button("記録して終える") { focus.finish() }
         }
@@ -449,6 +452,13 @@ struct FocusRoomView: View {
 
     @ViewBuilder private var notices: some View {
         if focus.awaySince != nil { FocusReturnCard() }
+        if !focus.isResting {
+            switch focus.block {
+            case .blocked: FocusBlockCard { focus.showAppeal = true }
+            case .granted(let until): FocusGrantNotice(until: until)
+            case .clear: EmptyView()
+            }
+        }
         if focus.thermalPaused && !paused {
             RoomNotice(text: "iPhoneが熱いため撮影とAIを休んでいます。時間は記録しています。") { EmptyView() }
         } else if focus.active?.clipState == "unavailable" && !paused {
@@ -462,7 +472,7 @@ struct FocusRoomView: View {
         } else if !focus.aiStatus.isEmpty {
             RoomNotice(text: focus.aiStatus) { EmptyView() }
         }
-        if let notice = focus.reminders.notice ?? focus.liveActivity.notice {
+        if let notice = focus.supportNotice ?? focus.reminders.notice ?? focus.liveActivity.notice {
             RoomNotice(text: notice) { EmptyView() }
         }
     }

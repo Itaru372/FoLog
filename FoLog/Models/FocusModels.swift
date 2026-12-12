@@ -159,6 +159,12 @@ extension FocusSession {
         id = UUID(); takenAt = .now; self.offset = offset; coveredUntil = offset
         activity = result.activity.rawValue; subject = result.subject.rawValue; source = "model"
     }
+    // Judged from the screen of another app instead of the camera.
+    convenience init(offset: Double, screen: ScreenVerdict) {
+        self.init(offset: offset, result: screen.deskResult)
+        source = "screen"
+        focusStateRaw = screen.focusState.rawValue; focusReasonRaw = screen.focusReason.rawValue
+    }
     var focusState: FocusState { FocusState(rawValue: focusStateRaw ?? "") ?? .unknown }
     var focusReason: FocusReason { FocusReason(rawValue: focusReasonRaw ?? "") ?? .unavailable }
 }
@@ -232,9 +238,11 @@ enum FocusState: String, Codable, CaseIterable {
     }
 }
 enum FocusReason: String, Codable {
-    case engaged, lowMotion, distraction, absent, unclear, unavailable, manual
+    case engaged, lowMotion, distraction, absent, unclear, unavailable, manual, screenStudy, screenLeisure
     var label: String {
         switch self {
+        case .screenStudy: "画面で学習の利用を確認"
+        case .screenLeisure: "画面で勉強以外の利用を確認"
         case .engaged: "学習・作業の様子を確認"
         case .lowMotion: "手元の変化が30秒以上小さい"
         case .distraction: "別の活動の様子を確認"

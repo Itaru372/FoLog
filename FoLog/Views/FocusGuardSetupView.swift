@@ -1,42 +1,5 @@
 import SwiftUI
 
-struct NotificationPreferencesView: View {
-    @Environment(FocusCoordinator.self) private var focus
-    @Environment(\.openURL) private var openURL
-    @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @AppStorage("focusReminderMode") private var reminderMode = FocusReminderMode.frequent
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.xl) {
-                Card {
-                    let layout = typeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs)) : AnyLayout(HStackLayout())
-                    layout {
-                        Text("離れたら通知").font(.headline)
-                        if !typeSize.isAccessibilitySize { Spacer() }
-                        Picker("戻る通知", selection: $reminderMode) {
-                            ForEach(FocusReminderMode.allCases) { mode in Text(mode.label).tag(mode) }
-                        }.accessibilityIdentifier("returnReminderMode")
-                    }
-                    Text(reminderMode.explanation).font(.caption).foregroundStyle(Palette.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Button("iPhoneの通知設定を開く") {
-                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
-                }.buttonStyle(SecondaryButton())
-                if let notice = focus.reminders.notice {
-                    Text(notice).font(.footnote).foregroundStyle(Palette.secondary)
-                }
-            }.padding(Space.xl).readableContent()
-        }.background(Palette.background).navigationTitle("通知").navigationBarTitleDisplayMode(.inline)
-        .onChange(of: reminderMode) { Task { await focus.updateReminderPreference(reminderMode) } }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await focus.updateReminderPreference(reminderMode) } }
-        }
-    }
-}
-
 struct RecordingPreferencesView: View {
     @AppStorage("preferredFocusMinutes") private var minutes = 25
     @AppStorage("preferredBreakMinutes") private var breakMinutes = 5

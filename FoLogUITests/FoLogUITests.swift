@@ -294,24 +294,65 @@ final class FoLogUITests: XCTestCase {
         app.buttons["finishFocus"].tap(); app.buttons["記録して終える"].tap()
     }
 
-    func testNotificationsMoveToSettingsAndPersistWithoutLiveActivityToggle() {
+    func testFocusSupportLevelIsChosenInSettingsAndPersists() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview"]
         app.launch()
         XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 10))
         app.buttons["設定"].tap()
-        let notifications = app.buttons["notificationSettings"]
-        scrollTo(notifications, in: app); notifications.tap()
-        let mode = app.buttons["returnReminderMode"]
-        XCTAssertTrue(mode.waitForExistence(timeout: 5)); mode.tap()
-        app.buttons["オフ"].tap()
-        XCTAssertTrue(app.staticTexts["戻る通知は送りません"].exists)
+        let support = app.buttons["focusSupportSettings"]
+        scrollTo(support, in: app); support.tap()
+        let off = app.buttons["supportLevel-off"], strict = app.buttons["supportLevel-strict"]
+        XCTAssertTrue(strict.waitForExistence(timeout: 5))
+        XCTAssertEqual(FocusSupportLevelNames.all.filter { app.buttons["supportLevel-" + $0].exists }.count, 4)
+        // The apps to stop are chosen only for the strictest level.
+        strict.tap()
+        XCTAssertTrue(strict.isSelected)
+        XCTAssertTrue(app.buttons["blockApps"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["iPhoneの通知設定を開く"].exists)
+        capture("focus-support-settings", app)
+        off.tap()
+        XCTAssertTrue(off.isSelected)
+        XCTAssertTrue(app.buttons["blockApps"].waitForNonExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["iPhoneの通知設定を開く"].exists)
         XCTAssertFalse(app.switches["focusLiveActivity"].exists)
-        capture("notification-settings", app)
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        notifications.tap()
-        XCTAssertTrue(app.staticTexts["戻る通知は送りません"].waitForExistence(timeout: 5))
+        XCTAssertEqual(support.value as? String, "オフ")
+        support.tap()
+        XCTAssertTrue(off.waitForExistence(timeout: 5))
+        XCTAssertTrue(off.isSelected)
+        app.buttons["supportLevel-firm"].tap()
+    }
+
+    func testStoppedAppsAreAllowedOnlyAfterAStudyReason() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "--design-preview", "--design-focus", "--design-blocked"]
+        app.launch()
+        let card = app.descendants(matching: .any)["focusBlockCard"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        app.buttons["openAppeal"].tap()
+        let field = app.textFields["appealField"], send = app.buttons["appealSend"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(send.isEnabled)
+        field.tap(); field.typeText("ゲームがしたい")
+        send.tap()
+        XCTAssertTrue(app.staticTexts["AI：それは休憩のときにしよう。勉強に必要なら理由を教えて。"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["grantUse"].exists)
+        field.tap(); field.typeText("英単語を調べたい")
+        send.tap()
+        // The time control arrives inside the conversation once the reason is accepted.
+        let use = app.buttons["grantUse"]
+        XCTAssertTrue(use.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.sliders["grantMinutes"].exists)
+        XCTAssertEqual(use.label, "10分使う")
+        capture("focus-appeal-offer", app)
+        app.switches["grantUnlimited"].switches.firstMatch.tap()
+        XCTAssertEqual(use.label, "制限なしで使う")
+        use.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["focusGrantNotice"].waitForExistence(timeout: 5))
+        XCTAssertFalse(card.exists)
+        capture("focus-appeal-granted", app)
+        app.buttons["finishFocus"].tap(); app.buttons["記録して終える"].tap()
     }
 
     func testRecurringScheduleSaves() {
@@ -884,6 +925,10 @@ final class FoLogUITests: XCTestCase {
         // A step is put off when nothing is entered, and moved on from when a name was kept from an earlier run.
         let skip = app.buttons["onboardingSkip"], next = app.buttons["onboardingNext"]
         for _ in 0..<2 { (skip.exists ? skip : next).tap() }
+        // Focus support and the goal keep what is already chosen.
+        XCTAssertTrue(app.buttons["supportLevel-firm"].waitForExistence(timeout: 5))
+        next.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["onboardingGoal"].waitForExistence(timeout: 5))
         next.tap()
         app.buttons["onboardingStart"].tap()
     }
@@ -898,4 +943,8 @@ final class FoLogUITests: XCTestCase {
         XCTAssertTrue(element.isHittable)
     }
 
+}
+
+private enum FocusSupportLevelNames {
+    static let all = ["off", "gentle", "firm", "strict"]
 }

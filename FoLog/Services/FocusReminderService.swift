@@ -103,6 +103,28 @@ enum FocusNotificationPermission { case notDetermined, allowed, denied }
         }
     }
 
+    // Sent at once, for a drift the screen check has seen. Removed with the rest on return.
+    func nudge(_ kind: FocusNudge, sessionID: UUID) {
+        guard permitted else { return }
+        let content = UNMutableNotificationContent()
+        content.title = kind.title
+        content.body = kind.body
+        content.sound = .default
+        content.threadIdentifier = "folog.return"
+        content.userInfo = ["focusSessionID": sessionID.uuidString]
+        content.interruptionLevel = .active
+        let request = UNNotificationRequest(identifier: "\(Self.prefix)nudge.\(UUID().uuidString)", content: content, trigger: nil)
+        currentIDs.append(request.identifier)
+        let token = revision
+        let previous = pendingWork
+        pendingWork = Task {
+            await previous?.value
+            guard revision == token else { return }
+            try? await client.add(request)
+            guard revision == token else { client.remove([request.identifier]); return }
+        }
+    }
+
     func cancel() {
         revision = UUID()
         client.remove(currentIDs)

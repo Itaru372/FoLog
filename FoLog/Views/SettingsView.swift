@@ -11,7 +11,7 @@ struct SettingsView: View {
     @AppStorage("weeklyGoal") private var weeklyGoal = 300
     @AppStorage("preferredFocusMinutes") private var minutes = 25
     @AppStorage("preferredCameraEnabled") private var cameraEnabled = true
-    @AppStorage("focusReminderMode") private var reminderMode = FocusReminderMode.frequent
+    @AppStorage(FocusSupportLevel.key) private var supportLevel = FocusSupportLevel.firm
     @State private var editingProfile = false
     @State private var deleting = false
     @State private var signingOut = false
@@ -46,9 +46,9 @@ struct SettingsView: View {
                                 settingsRow("撮影", symbol: "video.fill", value: "\(minutes)分 · " + (cameraEnabled ? "動画あり" : "時間だけ"))
                             }.accessibilityLabel("撮影").accessibilityIdentifier("recordingSettings")
                             rowDivider
-                            NavigationLink { NotificationPreferencesView() } label: {
-                                settingsRow("通知", symbol: "bell.fill", value: reminderMode.label)
-                            }.accessibilityLabel("通知").accessibilityValue(reminderMode.label).accessibilityIdentifier("notificationSettings")
+                            NavigationLink { FocusSupportView() } label: {
+                                settingsRow("集中サポート", symbol: "shield.lefthalf.filled", value: supportLevel.label)
+                            }.accessibilityLabel("集中サポート").accessibilityValue(supportLevel.label).accessibilityIdentifier("focusSupportSettings")
                             rowDivider
                             NavigationLink { AIModelView() } label: {
                                 settingsRow("AI自動分類", symbol: "sparkles", value: installer.installed ? "準備OK" : "未ダウンロード")
@@ -297,14 +297,16 @@ struct PrivacyDetailsView: View {
                 Text("FoLogが扱う情報について説明します。使う機能によって、このiPhoneの中で扱う情報と外部サービスへ送る情報が変わります。")
                 privacySection("動画とカメラ", text: "「動画を残す」をオンにすると、手元の動画と表紙をこのiPhoneに保存します。撮影中の画像は、iPhone内で教科や活動を推定するためにも使います。判定用の画像自体は保存しません。動画は共有を選ぶまで送信しません。動画だけの削除は、動画画面のメニューからできます。ログごと消すときは、ログの一覧で長押しして「ログを削除」を選びます。動画と記録が消え、友だちに共有していた分も取り消します。")
                 privacySection("端末に保存する情報", text: "集中の開始・終了日時、取り組んだ時間、予定、活動や教科の判定、集中・停滞の推定、自己評価、手動で修正した内容をアプリ内に保存します。目標時間やアプリの設定も端末に保存します。個人の記録をアプリから自動で外部に送信することはありません。ただし、iOSのバックアップ設定によってはアプリのデータがバックアップに含まれる場合があります。")
-                privacySection("AIによる推定", text: "カメラの確認は10秒ごとを目標に行いますが、処理速度や端末の発熱などによって間隔が長くなる場合があります。動きが少ない状態が30秒以上続くと停滞と推定するため、考え中や読書中の時間も停滞と判定されることがあります。判定できなかった時間は未判定として扱います。判定は集中力や理解度を測定するものではなく、記録から修正できます。アプリを離れたときは記録を一時停止します。")
+                privacySection("AIによる推定", text: "カメラの確認は10秒ごとを目標に行いますが、処理速度や端末の発熱などによって間隔が長くなる場合があります。動きが少ない状態が30秒以上続くと停滞と推定するため、考え中や読書中の時間も停滞と判定されることがあります。判定できなかった時間は未判定として扱います。判定は集中力や理解度を測定するものではなく、記録から修正できます。")
                 privacySection("Apple Music", text: "曲を選んで聴く場合に、許可を得てApple Musicへ接続します。曲の情報と選んだ再生範囲をこのiPhoneに保存します。音楽のファイルを保存したり、動画に書き込んだりしません。再生にはApple Musicの利用状況と、その地域での曲の提供状況が適用されます。")
                 privacySection("アカウントとプロフィール", text: "友だち機能を利用する場合、アカウントの識別子、本人確認用メールアドレス、パスキーの公開鍵、プロフィール名、プロフィールの色、友だち関係、グループの情報をSupabaseで扱います。メールアドレスは友だちには表示しません。ログインに必要な認証情報は端末のKeychainに保存します。FoLogが顔や指紋の情報、パスキーの秘密鍵を取得することはありません。")
                 privacySection("共有", text: "記録をFoLogの友だちに共有すると、時間・教科・終了日時が相手に表示されます。動画画面の「共有」では、iPhoneの共有画面で選んだ相手やアプリに動画とメモを渡します。動画を保存しただけで公開することはありません。自己評価やAIの詳しい判定は共有しません。")
                 privacySection("交流に関する情報", text: "友だち機能では、招待、リアクション、ブロック、問題の報告に必要な情報をSupabaseで扱います。プロフィールの一般公開や匿名での閲覧は行いません。招待は受け取った人が追加・参加を選んだときに成立します。友だちをブロックすると、お互いの共有表示を停止します。ブロックは設定の「ブロックした人」から解除できます。解除しても友だちには戻らないため、もう一度招待が必要です。")
                 privacySection("外部サービスとの通信", text: "ログイン画面の提供にはVercel、認証と友だち機能にはSupabase、AIモデルのダウンロードにはHugging Faceを利用します。通信時には、接続先にIPアドレスなど通常の通信情報が渡ります。AIモデルの取得時にカメラ画像や個人のログを送信することはなく、取得後の画像の判定は端末内で実行します。FoLogには広告やトラッキングのためのSDKを組み込んでいません。")
                 privacySection("ログアウトと削除", text: "ログアウトすると、この端末の認証情報と未送信の共有データを削除します。端末内の個人のログは残ります。設定の「アカウントを削除」から本人確認を行うと、クラウド上のアカウントと関連するプロフィール、友だち関係、共有データを削除します。この操作は取り消せません。アカウントを削除した場合も、この端末内の個人のログは残ります。")
-                privacySection("集中サポート", text: "集中中にFoLogを離れると、記録とカメラを一時停止します。戻る通知を有効にした場合、控えめでは30・90・180秒後、こまめでは10・30・60・120・180・300秒後に端末内の通知を予約します。画面ロック中も対象となり、利用中の他アプリや表示内容は取得しません。FoLogに戻ると通知を取り消します。休憩中や自分で一時停止した場合は戻る通知を送りません。集中中は、残り時間と記録の状態をロック画面や対応機種のDynamic Islandに表示します。教科、カメラ画像、AI判定、自己評価は表示しません。通知やLive Activityを開くだけで記録やカメラを再開することはありません。iOSの通知設定や集中モードによって、通知の時刻や表示は変わります。")
+                privacySection("集中サポート", text: "集中サポートをオンにすると、対応するiPhoneでは集中を始めるときに画面の共有を確認します。許可すると、集中中にほかのアプリを使っているあいだ、その画面をiPhoneの中のAIが5〜10秒ごとを目標に確認し、学習の利用か勉強以外の利用かを推定します。処理に時間がかかると間隔は長くなります。画面の画像は判定のあとすぐに破棄し、保存も送信もしません。記録に残るのは判定の結果と時刻だけです。FoLogを開いているあいだは画面を確認しません。")
+                privacySection("通知とアプリの停止", text: "勉強以外の利用が続くと、選んだ段階に応じて通知します。「徹底」では、スクリーンタイムを使って、あらかじめ選んだアプリを集中が終わるまで止めます。選んだアプリの名前はFoLogには見えません。止めたアプリは、FoLogで理由を伝えてAIが認めると、選んだ時間だけ、または制限なしで使えます。そのあとも勉強以外の利用が続いたときと、選んだ時間が過ぎたときは、もう一度止めます。この会話もiPhoneの中だけで処理し、保存しません。休憩中は止めません。集中を終えると制限はすべて解除します。")
+                privacySection("画面を確認できないとき", text: "画面の共有を許可しない場合や対応していないiPhoneでは、FoLogを離れると記録とカメラを一時停止します。やさしいでは30・90・180秒後、しっかりと徹底では10・30・60・120・180・300秒後に端末内の通知を予約します。画面をロックしたときも同じです。FoLogに戻ると通知を取り消します。休憩中や自分で一時停止した場合は通知を送りません。集中中は、残り時間と記録の状態をロック画面や対応機種のDynamic Islandに表示します。教科、カメラ画像、AI判定、自己評価は表示しません。通知やLive Activityを開くだけで記録やカメラを再開することはありません。iOSの通知設定や集中モードによって、通知の時刻や表示は変わります。")
                 privacySection("端末の権限とSiri", text: "カメラと通知の許可は、iPhoneの設定から変更できます。通知をタップしただけでカメラが起動することはありません。Siriやショートカットから集中の設定や記録を開く場合も、集中の開始はアプリ内で確認します。記録の読み上げには端末のロック解除が必要です。Siriの利用には、端末と言語の設定が必要です。")
             }
             .font(.body).foregroundStyle(Palette.ink).lineSpacing(6)

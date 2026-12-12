@@ -1,19 +1,19 @@
 import SwiftUI
 
 enum OnboardingStep: Int, CaseIterable {
-    case intro, name, model, goal, ready
+    case intro, name, model, support, goal, ready
 
     #if DEBUG
     // Design review can open one step directly: `--ui-test --onboarding-step goal`.
     static var requested: OnboardingStep? {
         let arguments = ProcessInfo.processInfo.arguments
         guard let flag = arguments.firstIndex(of: "--onboarding-step"), arguments.indices.contains(flag + 1) else { return nil }
-        return ["name": .name, "model": .model, "goal": .goal, "ready": .ready][arguments[flag + 1]]
+        return ["name": .name, "model": .model, "support": .support, "goal": .goal, "ready": .ready][arguments[flag + 1]]
     }
     #endif
 }
 
-// First launch in one take on the stage: what FoLog does, three small choices, then out through the shutter.
+// First launch in one take on the stage: what FoLog does, four small choices, then out through the shutter.
 // The yellow button never moves; only what it says changes.
 struct OnboardingView: View {
     var includesSetup = false
@@ -68,6 +68,7 @@ struct OnboardingView: View {
                 case .intro: OnboardingIntro(paused: paused)
                 case .name: OnboardingNameStep(profile: $draft, typing: $typing)
                 case .model: OnboardingModelStep()
+                case .support: OnboardingSupportStep()
                 case .goal: OnboardingGoalStep(minutes: $goal)
                 case .ready: OnboardingReadyStep(profile: saved, goal: goal)
                 }
@@ -145,9 +146,9 @@ struct OnboardingView: View {
                     }
                     .buttonStyle(.plain).disabled(saving || launching)
                     .accessibilityLabel("戻る").accessibilityIdentifier("onboardingBack")
-                    StepBars(count: 3, index: min(step.rawValue, 3) - 1, fill: Palette.yellow, track: .white.opacity(0.26))
+                    StepBars(count: 4, index: min(step.rawValue, 4) - 1, fill: Palette.yellow, track: .white.opacity(0.26))
                         .transition(.opacity)
-                    if installer.downloading && (step == .name || step == .goal) {
+                    if installer.downloading && (step == .name || step == .support || step == .goal) {
                         ModelProgressChip().transition(.scale(scale: 0.6).combined(with: .opacity))
                     }
                 }
@@ -215,6 +216,8 @@ struct OnboardingView: View {
         case .name:
             saveName()
         case .model:
+            go(.support)
+        case .support:
             go(.goal)
         case .goal:
             // Untouched, the goals stay as they were. A new daily goal keeps the same five-day week.
