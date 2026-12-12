@@ -5,9 +5,18 @@ import SwiftData
     @State private var focus = FocusCoordinator()
     @State private var social = SocialService()
     @State private var modelInstaller = AIModelInstaller()
-    private let container = FoLogStore.container
+    private let container: Result<ModelContainer, Error>
     private let scheduleService = ScheduleService()
-    init() { FocusSupportLevel.migrate() }
+
+    init() {
+        self.init(clearStaleShield: ScreenTimeShield.clearStaleBlock, openStore: { FoLogStore.container })
+    }
+
+    init(clearStaleShield: () -> Void, openStore: () -> Result<ModelContainer, Error>) {
+        clearStaleShield()
+        container = openStore()
+        FocusSupportLevel.migrate()
+    }
     var body: some Scene {
         WindowGroup {
             switch container {

@@ -15,8 +15,10 @@ import Observation
     static let shared = ScreenTimeShield()
     private static let key = "focusBlockSelection"
     private static let blockedKey = "focusBlockApplied"
-    // True when a block was applied and never lifted, so the next launch knows to lift it.
-    static var leftBlocked: Bool { UserDefaults.standard.bool(forKey: blockedKey) }
+    static func clearStaleBlock() {
+        guard UserDefaults.standard.bool(forKey: blockedKey) else { return }
+        shared.unblock()
+    }
     private(set) var authorized = AuthorizationCenter.shared.authorizationStatus == .approved
     private(set) var notice: String?
     var selection: FamilyActivitySelection {
@@ -56,8 +58,8 @@ import Observation
     }
     // Clears only FoLog's own store; limits set elsewhere on the iPhone stay as they are.
     func unblock() {
-        defaults.set(false, forKey: Self.blockedKey)
         guard authorized else { return }
         store.clearAllSettings()
+        defaults.set(false, forKey: Self.blockedKey)
     }
 }

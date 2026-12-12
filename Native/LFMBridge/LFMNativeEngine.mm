@@ -246,6 +246,9 @@ static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv
     _prefixCache.clear();
     auto mp = llama_model_default_params();
     mp.n_gpu_layers = useGPU ? 99 : 0;
+    // A null pointer auto-selects GPUs, even when no layers are offloaded.
+    ggml_backend_dev_t noDevices[] = {nullptr};
+    if (!useGPU) mp.devices = noDevices;
     _model = llama_model_load_from_file(model.UTF8String, mp);
     if (!_model) return [self fail:@"AIモデルを読み込めませんでした" error:error];
     const int32_t threads = optimalThreadCount(useGPU);
@@ -259,6 +262,10 @@ static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv
     _vision = mtmd_init_from_file(projector.UTF8String, _model, vp);
     if (_vision && mtmd_support_vision(_vision)) {
         auto cp = llama_context_default_params();
+        if (!useGPU) {
+            cp.op_offload = false;
+            cp.offload_kqv = false;
+        }
         auto largerBatch = hasVisionBatchHeadroom();
         cp.n_ctx = 1536;
         cp.n_batch = largerBatch ? 576 : 512;

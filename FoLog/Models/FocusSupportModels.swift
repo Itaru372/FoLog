@@ -60,7 +60,13 @@ struct DriftTracker {
     static let gap: Double = 90
     private var since: Double?
     private var last: Double?
-    mutating func reset() { since = nil; last = nil }
+    private(set) var nudgesSent = 0
+    mutating func reset() {
+        since = nil
+        last = nil
+        nudgesSent = 0
+    }
+    mutating func markNudgeSent() { nudgesSent += 1 }
     // Seconds of continued leisure as of this sample, on the session clock.
     mutating func record(_ verdict: ScreenVerdict, at time: Double) -> Double {
         if let last, time - last > Self.gap { reset() }

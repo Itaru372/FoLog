@@ -26,10 +26,8 @@ import SwiftData
     private(set) var supportNotice: String?
     var showAppeal = false
     private var drift = DriftTracker()
-    private var nudgesSent = 0
     private var previousScreenAt: Double?
     @ObservationIgnored private let screen: (any ScreenSource)?
-    // Screen Time is only reached once a session needs it, never while the app is launching.
     @ObservationIgnored private let injectedShield: (any AppShield)?
     private var shield: any AppShield { injectedShield ?? ScreenTimeShield.shared }
     @ObservationIgnored private let screenJudge: (@Sendable (Data) async throws -> ScreenVerdict)?
@@ -146,8 +144,6 @@ import SwiftData
         if !sessions.isEmpty { save() }
         await reminders.clearStale()
         await liveActivity.clearStale()
-        // A block left behind by a session that never finished.
-        if injectedShield != nil || ScreenTimeShield.leftBlocked { shield.unblock() }
     }
     func updateReminderPreference(_ mode: FocusReminderMode) async {
         reminderMode = mode
@@ -167,7 +163,7 @@ import SwiftData
         self.reminderMode = reminderMode
         supportLevel = support
         block = .clear; supportNotice = nil; showAppeal = false
-        drift.reset(); nudgesSent = 0; previousScreenAt = nil
+        drift.reset(); previousScreenAt = nil
         awaySince = nil; reminders.cancel()
         let session = FocusSession(targetMinutes: minutes, breakMinutes: rest, subject: subject)
         session.clipState = cameraEnabled ? "recording" : nil
@@ -233,7 +229,8 @@ import SwiftData
         guard screenWatching else { return }
         screenWatching = false
         supportNotice = "画面の確認が止まりました。FoLogを離れると記録を止めます。"
-        if isInBackground { leaveUnwatched() }
+        if isInBackground && !isResting { leaveUnwatched() }
+        endTimedGrantWithoutScreen()
     }
     private func setCameraReady(_ ready: Bool) {
         cameraReady = ready
@@ -241,13 +238,19 @@ import SwiftData
         if recordWithCamera && !ready && !thermalPaused && active?.clipState != "failed" { active?.clipState = "unavailable" }
         aiStatus = !ready ? "時間だけ記録" : AIModelChoice.current.installed ? "AIの判定待ち" : "AIを使えません"
     }
-    private func tick() {
+    func tick() {
         guard let active else { return }
         let now = uptime()
         elapsed = clock.elapsed(at: now); active.activeSeconds = elapsed
         if resultIsFresh, let lastResultAt, elapsed - lastResultAt >= 30 { resultIsFresh = false }
         if recordWithCamera && camera?.recordingFailed == true { active.clipState = "failed" }
         let tooHot = self.tooHot
+        if tooHot && screenWatching && isInBackground,
+           previousScreenAt != nil || sampling?.isCancelled == false {
+            previousScreenAt = nil
+            drift.reset()
+            cancelSampling()
+        }
         if cameraReady && tooHot {
             camera?.stop(); cameraReady = false; thermalPaused = true; cancelSampling(); resetEvidence()
             latestResult = nil; lastResultAt = nil; resultIsFresh = false
@@ -352,12 +355,11 @@ import SwiftData
 
     private func respond(to verdict: ScreenVerdict, at time: Double, session: FocusSession) {
         let seconds = drift.record(verdict, at: time)
-        if verdict == .study { nudgesSent = 0 }
-        switch FocusSupportPolicy.action(level: supportLevel, drift: seconds, nudges: nudgesSent,
+        switch FocusSupportPolicy.action(level: supportLevel, drift: seconds, nudges: drift.nudgesSent,
                                          canBlock: shield.ready && !block.isBlocked) {
         case .none: break
-        case .nudge: nudgesSent += 1; reminders.nudge(.drift, sessionID: session.id)
-        case .warn: nudgesSent += 1; reminders.nudge(.warning, sessionID: session.id)
+        case .nudge: drift.markNudgeSent(); reminders.nudge(.drift, sessionID: session.id)
+        case .warn: drift.markNudgeSent(); reminders.nudge(.warning, sessionID: session.id)
         case .block: applyBlock(.blocked)
         }
     }
@@ -366,8 +368,18 @@ import SwiftData
         guard let session = active, shield.ready else { block = .clear; return }
         shield.block()
         block = .blocked
-        drift.reset(); nudgesSent = 0
+        drift.reset()
         reminders.nudge(nudge, sessionID: session.id)
+    }
+
+    private func endTimedGrantWithoutScreen() {
+        guard case .granted(until: _?) = block else { return }
+        // The app can suspend once sharing stops. During a break, restore the block on resume.
+        if isResting {
+            block = .blocked
+        } else {
+            applyBlock(.blocked)
+        }
     }
 
     // The student explained why they need the phone and chose how long. `minutes` is nil for no limit.
@@ -375,7 +387,7 @@ import SwiftData
         guard active != nil, block.isBlocked else { return }
         shield.unblock()
         block = .granted(until: minutes.map { wallClock().addingTimeInterval(Double($0) * 60) })
-        drift.reset(); nudgesSent = 0
+        drift.reset()
         showAppeal = false
     }
 
@@ -548,6 +560,7 @@ import SwiftData
             // Invalidate any camera startup that was awaiting permission while paused.
             cancelSampling(); camera?.stop(); cameraReady = false
         }
+        if !screenWatching { endTimedGrantWithoutScreen() }
         UIApplication.shared.isIdleTimerDisabled = false
         let previousFinalization = backgroundClipFinalization
         let shouldSeal = recordWithCamera
@@ -586,7 +599,7 @@ import SwiftData
         if wasWatching {
             // Back at the desk: the camera takes over from the screen.
             cancelSampling(); previousScreenAt = nil
-            drift.reset(); nudgesSent = 0
+            drift.reset()
             UIApplication.shared.isIdleTimerDisabled = true
             let lfm = self.lfm
             Task { await lfm?.setBackground(false) }
