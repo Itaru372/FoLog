@@ -14,7 +14,7 @@
 6. AI用の画像は録画と並行して処理。「設定 → AI自動分類」から準備でき、未準備の場合は開始前に案内します。
 7. 友だち・グループの時間共有と活動表示も引き続き使えます。動画は共有画面で本人が選んだアプリ・相手に渡します。
 
-[CLIP POPの実装と検証](docs/design-implementation/2026-10-26-clip-pop/README.md) / [Apple Musicのアプリ内再生・設定・検証](docs/design-implementation/2026-10-26-apple-music/README.md)。Apple Musicの音源を動画へ埋め込む機能はありません。実際の接続にはApp IDのMusicKit App Service設定と対応する契約・端末が必要で、公開時の音楽利用の権利確認は別途必要です。Spotify連携は追加していません。
+Apple Musicの音源を動画へ埋め込む機能はありません。実際の接続にはApp IDのMusicKit App Service設定と対応する契約・端末が必要で、公開時の音楽利用の権利確認は別途必要です。Spotify連携は追加していません。
 
 ## 端末内AI
 
@@ -50,10 +50,6 @@ Supabaseの接続先は`FoLog/Resources/Backend.json`の公開用設定。サー
 - Live Activity / Siri: `FoLogWidgets/FoLogFocusWidget.swift`, `FoLog/App/FoLogIntents.swift`
 - DB変更: `supabase/migrations/`
 - DB権限・招待テスト: `supabase/tests/access.sql`, `groups.sql`（一時fixtureをrollback）
-- 現在のUIと検証: [ビューファインダー（2026-11-19）](docs/design-implementation/2026-11-19-viewfinder/README.md) / [2回目の作り直し（2026-11-20）](docs/design-implementation/2026-11-20-second-pass/README.md) / [はじめにの作り直し（2026-11-21）](docs/design-implementation/2026-11-21-onboarding/README.md)
-- 現在の開発手順: [AGENTS.md](AGENTS.md) / [引き継ぎ](docs/CODEX_HANDOFF.md)
-- 実機カメラの検証: [2026-10-28](docs/verification-2026-10-28-physical.md)
-- DB反映の記録: [2026-10-27](docs/verification-2026-10-27-backend.md)
-- 改修前の資料（2026-11-18）: [デザインブリーフ](docs/DESIGN_BRIEF.md) / [UI/UX監査](docs/UI_UX_AUDIT.md) / [再設計計画](docs/REDESIGN_PLAN.md)
+- 開発の手順: `scripts/dev.sh`（引数なしで一覧）と `scripts/check.sh`
 
-`Native/LFMBridge`と`scripts/build_runtime.sh`はGGUFモデルの実行に使用します。`docs/history/`内の旧FocusLog証跡も現在の実機動作の証明にはなりません。
+`Native/LFMBridge`と`scripts/build_runtime.sh`はGGUFモデルの実行に使用します。

@@ -35,8 +35,7 @@
 
 個人記録は登録なしで始められます。カメラなしでも使えます。画像・AI判定全文・自己評価は共有しない設計です。
 
-> 2026-10-17追記：AI間隔・集中推定・集中スコアは [新しい仕様](focus-score.md) を優先。
-> 2026-11-18同期：10-26〜11-01のUI更新（CLIP POP・操作改善・設定刷新）に合わせて「現状」表記を現行コードへ同期しました。「論点」「案」「決定メモ」は相談記録として保持しています（全体の現行インベントリは [APP_INVENTORY.md](../APP_INVENTORY.md)、乖離一覧は [DOC_IMPLEMENTATION_SYNC.md](../DOC_IMPLEMENTATION_SYNC.md) を参照）。
+> 2026-11-18同期：10-26〜11-01のUI更新（CLIP POP・操作改善・設定刷新）に合わせて「現状」表記を現行コードへ同期しました。「論点」「案」「決定メモ」は相談記録として保持しています。
 
 ## F：集中の開始・タイマー・休憩
 
@@ -116,7 +115,7 @@
 
 ### A07 AIのダウンロードと削除【次】
 
-- **現状（2026-11-18同期）**：端末RAM（4.5 GiB境界）に合わせて `LFM2.5-VL-450M` (MLX, 約382MB) と `LFM3-VL-2B` (GGUF, 約1.43GB) を自動選択し、読み込み後に旧1.6B/3Bキャッシュを削除する（`AIModelPolicy.swift:32-47`。なお `FoLog/Resources/Models/manifest.json` に旧3B定義が未参照のまま残存）。手動インストール、進捗、中断、再試行に対応。準備後はオフライン推論。削除やモデル選択のUIはない。
+- **現状（2026-11-18同期）**：端末RAM（4.5 GiB境界）に合わせて `LFM2.5-VL-450M` (MLX, 約382MB) と `LFM3-VL-2B` (GGUF, 約1.43GB) を自動選択し、読み込み後に旧1.6B/3Bキャッシュを削除する（`AIModelPolicy.swift:32-47`）。手動インストール、進捗、中断、再試行に対応。準備後はオフライン推論。削除やモデル選択のUIはない。
 - **論点**：モバイル回線で開始する前に確認するか。容量を空けるための削除、軽いモデルへの切り替えが必要か。アプリを閉じても取得を続けるか。
 - **案**：Wi-Fiでの準備を勧め、ダウンロード前に容量を伝える。AI削除は追加候補。別モデルを選べる仕様は実機性能を見て決める。
 
@@ -304,4 +303,4 @@
 - 友だち：[FriendsView.swift](../../FoLog/Views/FriendsView.swift)、グループ：[GroupViews.swift](../../FoLog/Views/GroupViews.swift)、招待：[InviteViews.swift](../../FoLog/Views/InviteViews.swift)
 - 通信・共有：[SocialService.swift](../../FoLog/Services/SocialService.swift)、権限：[初期DB](../../supabase/migrations/20261007123415_initial_social.sql)、[グループDB](../../supabase/migrations/20261011111716_groups_activity_invites.sql)
 - AI準備：[AIModelView.swift](../../FoLog/Views/AIModelView.swift)、選択ルール：[AIModelPolicy.swift](../../FoLog/Models/AIModelPolicy.swift)
-- 背景資料：[設計](../design.md)、[データの扱い](../privacy.md)、[実装・検証記録](../implementation-2026-10-11.md)、[Web認証](../web-auth.md)
+- 背景資料：[データの扱い](../privacy.md)、[Web認証](../web-auth.md)
