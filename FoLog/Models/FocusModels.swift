@@ -52,9 +52,21 @@ struct TokenChoiceConstraint: Sendable {
         return Self(choices: choices, endToken: endToken)
     }
     var allowedTokens: Set<Int> { Set(choices.map { offset < $0.count ? $0[offset] : endToken }) }
+    var isResolved: Bool { choices.count == 1 }
+    var resolvedTokens: [Int]? { choices.count == 1 ? choices[0] : nil }
     mutating func accept(_ token: Int) {
         choices = choices.filter { offset < $0.count ? $0[offset] == token : token == endToken }
         offset += 1
+    }
+    mutating func consumeDeterministicTokens() -> [Int] {
+        var skipped: [Int] = []
+        while !choices.isEmpty {
+            let allowed = allowedTokens
+            guard allowed.count == 1, let only = allowed.first, only != endToken else { break }
+            skipped.append(only)
+            accept(only)
+        }
+        return skipped
     }
 }
 
@@ -321,5 +333,70 @@ struct FocusSummary {
         let ai = focused / judged * 100
         let personal = Double(rating - 1) / 4 * 100
         return Int((ai * 0.7 + personal * 0.3).rounded())
+    }
+}
+
+// Skips redundant VLM inference when successive frames are practically static,
+// while forcing a periodic refresh so gradual changes are never missed.
+struct DeskFrameGate {
+    static let motionThreshold: Double = 0.006
+    static let maxConsecutiveSkips = 2
+    private var lastClearResult: DeskResult?
+    private var consecutiveSkips = 0
+
+    mutating func reset() {
+        lastClearResult = nil
+        consecutiveSkips = 0
+    }
+
+    mutating func cachedResult(usable: Bool, motion: Double?) -> DeskResult? {
+        guard usable, let lastClearResult, let motion, motion < Self.motionThreshold,
+              consecutiveSkips < Self.maxConsecutiveSkips else { return nil }
+        consecutiveSkips += 1
+        return lastClearResult
+    }
+
+    mutating func record(_ result: DeskResult) {
+        consecutiveSkips = 0
+        if result.activity != .unknown && result.cue != .unclear {
+            lastClearResult = result
+        } else {
+            lastClearResult = nil
+        }
+    }
+}
+
+struct ScreenFrameGate {
+    static let motionThreshold: Double = 0.004
+    static let maxConsecutiveSkips = 3
+    private var lastSignature: MotionSignature?
+    private var lastVerdict: ScreenVerdict?
+    private var consecutiveSkips = 0
+
+    mutating func reset() {
+        lastSignature?.clear()
+        lastSignature = nil
+        lastVerdict = nil
+        consecutiveSkips = 0
+    }
+
+    mutating func cachedVerdict(signature: MotionSignature) -> ScreenVerdict? {
+        guard signature.usable, let previous = lastSignature, let verdict = lastVerdict,
+              let diff = signature.difference(from: previous), diff < Self.motionThreshold,
+              consecutiveSkips < Self.maxConsecutiveSkips else { return nil }
+        consecutiveSkips += 1
+        return verdict
+    }
+
+    mutating func record(_ verdict: ScreenVerdict, signature: MotionSignature) {
+        consecutiveSkips = 0
+        lastSignature?.clear()
+        if signature.usable && (verdict == .study || verdict == .leisure) {
+            lastSignature = signature
+            lastVerdict = verdict
+        } else {
+            lastSignature = nil
+            lastVerdict = nil
+        }
     }
 }

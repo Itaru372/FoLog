@@ -151,6 +151,33 @@ import UserNotifications
         XCTAssertFalse(rig.focus.screenWatching)
     }
 
+    func testStrictRechecksACachedLeisureFrameBeforeBlocking() async throws {
+        let rig = await Rig(level: .strict, verdicts: [.leisure, .study])
+        defer { rig.focus.finish() }
+        let side = CameraService.dimension
+        let pixels: [UInt8] = (0..<(side * side * 3)).map { ($0 / 3).isMultiple(of: 2) ? 50 : 210 }
+        let leisure = Data(pixels)
+        // This corner pixel falls outside the motion signature's sample region.
+        var study = leisure
+        study[0] = 200
+        let signature = MotionSignature(rgb: leisure)
+        XCTAssertTrue(signature.usable)
+        XCTAssertEqual(try XCTUnwrap(MotionSignature(rgb: study).difference(from: signature)), 0)
+
+        rig.screen.pixels = leisure
+        rig.focus.backgrounded()
+        rig.uptime += 10; await rig.focus.sampleScreen()
+        rig.uptime += 40; await rig.focus.sampleScreen()
+        XCTAssertEqual(rig.focus.active?.observations.map(\.focusReason), [.screenLeisure, .screenLeisure])
+        XCTAssertFalse(rig.shield.blocked)
+
+        rig.screen.pixels = study
+        rig.uptime += 5; await rig.focus.sampleScreen()
+        XCTAssertEqual(rig.focus.active?.observations.last?.focusReason, .screenStudy)
+        XCTAssertFalse(rig.shield.blocked)
+        XCTAssertEqual(rig.focus.block, .clear)
+    }
+
     func testAllowedTimeRunsOutAndBreakLiftsTheBlock() async {
         let rig = await Rig(level: .strict, verdicts: [.leisure, .leisure])
         defer { rig.focus.finish() }
@@ -301,6 +328,44 @@ import UserNotifications
         XCTAssertEqual(rig.screen.starts, 0)
         XCTAssertFalse(rig.focus.screenWatching)
     }
+
+    func testScreenFrameGateCachesStaticStudyOrLeisureFramesWithRefreshLimit() {
+        let side = CameraService.dimension
+        var bytesA = [UInt8](repeating: 0, count: side * side * 3)
+        for i in 0..<(side * side) {
+            let v: UInt8 = (i % 2 == 0) ? 50 : 210
+            bytesA[i * 3] = v; bytesA[i * 3 + 1] = v; bytesA[i * 3 + 2] = v
+        }
+        var bytesB = bytesA
+        // Tiny change inside a single corner pixel leaves MotionSignature virtually identical.
+        bytesB[0] = 52
+        var bytesDifferent = [UInt8](repeating: 0, count: side * side * 3)
+        for i in 0..<(side * side) {
+            let v: UInt8 = ((i / side) % 2 == 0) ? 30 : 230
+            bytesDifferent[i * 3] = v; bytesDifferent[i * 3 + 1] = v; bytesDifferent[i * 3 + 2] = v
+        }
+        let sigA = MotionSignature(rgb: Data(bytesA), dimension: side)
+        let sigB = MotionSignature(rgb: Data(bytesB), dimension: side)
+        let sigDiff = MotionSignature(rgb: Data(bytesDifferent), dimension: side)
+        XCTAssertTrue(sigA.usable)
+        XCTAssertTrue(sigB.usable)
+        XCTAssertTrue(sigDiff.usable)
+
+        var gate = ScreenFrameGate()
+        XCTAssertNil(gate.cachedVerdict(signature: sigA))
+        gate.record(.study, signature: sigA)
+        for _ in 0..<ScreenFrameGate.maxConsecutiveSkips {
+            XCTAssertEqual(gate.cachedVerdict(signature: sigB), .study)
+        }
+        XCTAssertNil(gate.cachedVerdict(signature: sigB))
+        gate.record(.leisure, signature: sigA)
+        XCTAssertNil(gate.cachedVerdict(signature: sigDiff))
+        // `other` / `unclear` are not cached.
+        gate.record(.other, signature: sigA)
+        XCTAssertNil(gate.cachedVerdict(signature: sigB))
+        // Unusable frames (e.g., blank or test fixtures) always bypass the gate.
+        XCTAssertNil(gate.cachedVerdict(signature: MotionSignature(rgb: Data(count: 12), dimension: side)))
+    }
 }
 
 // A session wired to stand-ins for the screen, the model, Screen Time and notifications.
@@ -343,13 +408,14 @@ private final class VerdictQueue: @unchecked Sendable {
 @MainActor private final class ScreenStub: ScreenSource {
     let shares: Bool
     var isAvailable = true
+    var pixels = Data(count: 12)
     var onStopped: (() -> Void)?
     private(set) var running = false
     private(set) var starts = 0
     init(shares: Bool) { self.shares = shares }
     func start() async -> Bool { starts += 1; running = shares; return shares }
     func stop() { running = false }
-    func frame() async -> Data? { running ? Data(count: 12) : nil }
+    func frame() async -> Data? { running ? pixels : nil }
     func end() { running = false; onStopped?() }
 }
 
