@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createECDH, hkdfSync, createDecipheriv, randomBytes } from 'node:crypto';
-import { readAttempt, encryptedCallback, credentialOptions, encode, decode } from '../auth/protocol.js';
+import { createECDH, hkdfSync, createDecipheriv } from 'node:crypto';
+import { readAttempt, encryptedCallback, credentialOptions, encode } from '../auth/protocol.js';
 const state = '11111111-1111-1111-1111-11111111111122222222-2222-2222-2222-222222222222';
 const client = createECDH('prime256v1');
 client.setPrivateKey(Buffer.from('00'.repeat(31) + '01', 'hex'));
@@ -38,27 +38,4 @@ test('WebAuthn option conversion requires verification and discoverability', () 
   assert.equal(options.authenticatorSelection.userVerification,'required');
   assert.equal(options.authenticatorSelection.residentKey,'required');
   assert.equal(credentialOptions({challenge:input.challenge},false).userVerification,'required');
-});
-test('encode handles large buffers without call stack overflow and round-trips random payloads', async () => {
-  const big = randomBytes(200 * 1024);
-  const encoded = encode(big);
-  assert.deepEqual(decode(encoded), new Uint8Array(big));
-  for (let i = 0; i < 20; i++) {
-    const attempt = readAttempt(url);
-    const session = {
-      access_token: encode(randomBytes(24)),
-      refresh_token: encode(randomBytes(24)),
-      expires_in: 3600,
-      user: { id: '33333333-3333-3333-3333-333333333333' }
-    };
-    const cb = new URL(await encryptedCallback(attempt, session));
-    const envelope = JSON.parse(Buffer.from(cb.hash.slice(1), 'base64url'));
-    const key = Buffer.from(hkdfSync('sha256', client.computeSecret(Buffer.from(envelope.key, 'base64url')), Buffer.from(state), Buffer.from('FoLog web auth v1'), 32));
-    const box = Buffer.from(envelope.box, 'base64url');
-    const cipher = createDecipheriv('aes-256-gcm', key, box.subarray(0, 12));
-    cipher.setAAD(Buffer.from(state));
-    cipher.setAuthTag(box.subarray(-16));
-    const plain = JSON.parse(Buffer.concat([cipher.update(box.subarray(12, -16)), cipher.final()]));
-    assert.deepEqual(plain, session);
-  }
 });

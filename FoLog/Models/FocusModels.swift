@@ -11,6 +11,10 @@ enum Activity: String, Codable, CaseIterable {
     case .study: "pencil.and.outline"; case .work: "laptopcomputer"; case .reading: "book.closed"
     case .away: "figure.walk"; case .other: "sparkles"; case .unknown: "questionmark"
     } }
+    var emoji: String { switch self {
+    case .study: "✏️"; case .work: "💻"; case .reading: "📖"
+    case .away: "🚶"; case .other: "🎨"; case .unknown: "🌱"
+    } }
 }
 enum Subject: String, Codable, CaseIterable {
     case math, english, japanese, science, social, programming, creative, other, unknown
@@ -22,12 +26,11 @@ enum Subject: String, Codable, CaseIterable {
     } }
 }
 struct DeskResult: Codable, Equatable {
-    private static let decoder = JSONDecoder()
     let activity: Activity
     let subject: Subject
     var cue: VisualCue? = nil
     static func parse(_ json: String) throws -> DeskResult {
-        try decoder.decode(DeskResult.self, from: Data(json.utf8))
+        try JSONDecoder().decode(DeskResult.self, from: Data(json.utf8))
     }
 }
 
@@ -115,10 +118,7 @@ struct TokenChoiceConstraint: Sendable {
     }
     var suggestedCaption: String { ClipCaption.session(subject: clipSubject) }
     var displayCaption: String { clipCaption ?? suggestedCaption }
-    var durationLabel: String {
-        let clamped = activeSeconds.isFinite ? max(0, activeSeconds) : 0
-        return clamped < 60 ? "\(Int(clamped))秒" : "\(Int(clamped) / 60)分"
-    }
+    var durationLabel: String { activeSeconds < 60 ? "\(Int(activeSeconds))秒" : "\(Int(activeSeconds) / 60)分" }
     var estimatedSeconds: Double {
         ObservationCoverage.total(observations.map { ($0.offset, $0.coveredUntil, Activity(rawValue: $0.activity) ?? .unknown) }, elapsed: activeSeconds)
     }
@@ -127,85 +127,6 @@ struct TokenChoiceConstraint: Sendable {
     }
 }
 extension FocusSession {
-    private struct DaySettingsSnapshot {
-        let session: FocusSession
-        let caption: String?
-        let liked: Bool?
-        let musicFile: String?
-        let appleMusicData: Data?
-        init(_ session: FocusSession) {
-            self.session = session
-            caption = session.dayCaption
-            liked = session.dayClipLiked
-            musicFile = session.dayMusicFile
-            appleMusicData = session.dayAppleMusicData
-        }
-        func restore() {
-            session.dayCaption = caption
-            session.dayClipLiked = liked
-            session.dayMusicFile = musicFile
-            session.dayAppleMusicData = appleMusicData
-        }
-    }
-
-    var hasDaySettings: Bool {
-        dayCaption != nil || dayClipLiked != nil || dayMusicFile != nil || dayAppleMusicData != nil
-    }
-    static func dayOrder(_ lhs: FocusSession, _ rhs: FocusSession) -> Bool {
-        lhs.startedAt == rhs.startedAt ? lhs.id.uuidString < rhs.id.uuidString : lhs.startedAt < rhs.startedAt
-    }
-    // Day-level edits live on the day's earliest log. If legacy data saved them on an
-    // equal-startedAt sibling, keep picking that sibling so existing edits stay visible.
-    static func dayAnchor(in sessions: [FocusSession]) -> FocusSession? {
-        let sorted = sessions.sorted(by: dayOrder)
-        guard let earliest = sorted.first else { return nil }
-        return sorted.first { $0.startedAt == earliest.startedAt && $0.hasDaySettings } ?? earliest
-    }
-
-    // Mutates the active day anchor and clears any legacy day settings left on equal-startedAt
-    // siblings so later edits or soundtrack removals never fall back to a stale sibling.
-    // Returns audio filenames that are no longer referenced in `sessions` and can be deleted.
-    @MainActor private static func updateDayAnchor(in sessions: [FocusSession], context: ModelContext,
-                                                   mutate: (FocusSession) -> Void) throws -> [String] {
-        guard let anchor = dayAnchor(in: sessions) else { return [] }
-        let duplicates = sessions.filter { $0.id != anchor.id && $0.startedAt == anchor.startedAt }
-        let backups = ([anchor] + duplicates).map(DaySettingsSnapshot.init)
-        let candidateFiles = Set(backups.compactMap(\.musicFile))
-
-        mutate(anchor)
-        for sibling in duplicates {
-            sibling.dayCaption = nil
-            sibling.dayClipLiked = nil
-            sibling.dayMusicFile = nil
-            sibling.dayAppleMusicData = nil
-        }
-        do {
-            try context.save()
-        } catch {
-            for backup in backups { backup.restore() }
-            throw error
-        }
-        let stillReferenced = Set(sessions.flatMap { [$0.musicFile, $0.dayMusicFile].compactMap { $0 } })
-        return candidateFiles.filter { !stillReferenced.contains($0) }.sorted()
-    }
-
-    @MainActor static func normalizeDayAnchor(in sessions: [FocusSession], context: ModelContext) throws -> [String] {
-        try updateDayAnchor(in: sessions, context: context) { _ in }
-    }
-
-    @MainActor static func setDayLiked(_ value: Bool, in sessions: [FocusSession], context: ModelContext) throws -> [String] {
-        try updateDayAnchor(in: sessions, context: context) { $0.dayClipLiked = value }
-    }
-
-    @MainActor static func setDaySoundtrack(file: String?, selection: ClipMusicSelection?,
-                                            in sessions: [FocusSession], context: ModelContext) throws -> [String] {
-        let data = try selection.map { try JSONEncoder().encode($0) }
-        return try updateDayAnchor(in: sessions, context: context) {
-            $0.dayMusicFile = file
-            $0.dayAppleMusicData = data
-        }
-    }
-
     // Removes the log, its observations and its files. The day's memo, music and like sit on the
     // day's earliest log, so they are handed to the next one before that log goes.
     @MainActor static func delete(_ session: FocusSession, in context: ModelContext, calendar: Calendar = .current) throws {
@@ -214,12 +135,10 @@ extension FocusSession {
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
         let day = try context.fetch(FetchDescriptor<FocusSession>(predicate: #Predicate {
             $0.startedAt >= start && $0.startedAt < end && $0.endedAt != nil
-        })).sorted(by: dayOrder)
+        }, sortBy: [SortDescriptor(\.startedAt)]))
         var files = [session.videoFile ?? ClipFiles.video(id).lastPathComponent,
                      session.thumbnailFile ?? ClipFiles.thumbnail(id).lastPathComponent, session.musicFile]
-        let anchor = dayAnchor(in: day)
-        let remaining = day.filter { $0.id != id }
-        let heir = anchor?.id == id ? dayAnchor(in: remaining) : nil
+        let heir = day.first?.id == id ? day.dropFirst().first : nil
         if let heir {
             heir.dayCaption = heir.dayCaption ?? session.dayCaption
             heir.dayClipLiked = heir.dayClipLiked ?? session.dayClipLiked
@@ -227,8 +146,8 @@ extension FocusSession {
         if let heir, heir.dayMusicFile == nil, heir.dayAppleMusicData == nil {
             heir.dayMusicFile = session.dayMusicFile
             heir.dayAppleMusicData = session.dayAppleMusicData
-        } else if let dayMusic = session.dayMusicFile, !remaining.contains(where: { $0.dayMusicFile == dayMusic }) {
-            files.append(dayMusic)
+        } else if !day.contains(where: { $0.id != id && $0.dayMusicFile == session.dayMusicFile }) {
+            files.append(session.dayMusicFile)
         }
         context.delete(session)
         do { try context.save() } catch { context.rollback(); throw error }
@@ -290,23 +209,8 @@ enum SessionShareStatus: Equatable {
 // The sampled image describes only the following minute, never an unobserved gap.
 enum ObservationCoverage {
     static func total(_ spans: [(Double, Double, Activity)], elapsed: Double) -> Double {
-        guard elapsed.isFinite, elapsed > 0 else { return 0 }
-        let intervals = spans.compactMap { start, end, activity -> (Double, Double)? in
-            guard [.study, .work, .reading].contains(activity), start.isFinite, end.isFinite else { return nil }
-            let clippedStart = max(0, start)
-            let clippedEnd = min(end, start + 60, elapsed)
-            return clippedEnd > clippedStart ? (clippedStart, clippedEnd) : nil
-        }.sorted { $0.0 == $1.0 ? $0.1 < $1.1 : $0.0 < $1.0 }
-        var total: Double = 0
-        var cursor: Double = 0
-        for (start, end) in intervals {
-            let effectiveStart = max(cursor, start)
-            if end > effectiveStart {
-                total += end - effectiveStart
-                cursor = end
-            }
-        }
-        return total
+        spans.filter { [.study, .work, .reading].contains($0.2) }
+            .reduce(0) { $0 + max(0, min($1.1, $1.0 + 60, elapsed) - $1.0) }
     }
 }
 struct FocusClock {
@@ -380,8 +284,7 @@ struct FocusEvidence {
         guard [.study, .work, .reading].contains(result.activity), result.cue == .engaged else {
             reset(); return .init(state: .unknown, reason: .unclear)
         }
-        guard let motion, motion.isFinite, sampleInterval.isFinite, sampleInterval > 0, sampleInterval <= 20,
-              coveredSeconds.isFinite, coveredSeconds >= 0 else {
+        guard let motion, sampleInterval > 0, sampleInterval <= 20 else {
             reset(); return .init(state: .unknown, reason: .unclear)
         }
         // Ignore global exposure changes in MotionSignature; a camera bump resets continuity.
@@ -410,15 +313,12 @@ struct FocusSummary {
     var coveragePercent: Int { Int((coverage * 100).rounded()) }
     var canScore: Bool { judged >= 30 && coverage >= 0.5 }
     init(spans: [FocusSpan], elapsed: Double) {
-        let safeElapsed = elapsed.isFinite ? max(0, elapsed) : 0
-        self.elapsed = safeElapsed
+        self.elapsed = max(0, elapsed)
         var totals: [FocusState: Double] = [:]
         var cursor: Double = 0
-        let sorted = spans.filter { $0.state != .unknown && $0.start.isFinite && $0.end.isFinite }
-            .sorted { $0.start == $1.start ? $0.end < $1.end : $0.start < $1.start }
-        for span in sorted {
+        for span in spans.sorted(by: { $0.start < $1.start }) {
             let start = max(0, cursor, span.start)
-            let end = min(safeElapsed, span.end)
+            let end = min(max(0, elapsed), span.end)
             guard end > start else { continue }
             totals[span.state, default: 0] += end - start
             cursor = end
@@ -479,90 +379,44 @@ struct ScreenSignature {
         guard dimension >= Self.grid, rgb.count == dimension * dimension * 3 else {
             channels = []; usable = false; return
         }
-        var rSums = [UInt64](repeating: 0, count: cellCount)
-        var gSums = [UInt64](repeating: 0, count: cellCount)
-        var bSums = [UInt64](repeating: 0, count: cellCount)
+        var sums = [Double](repeating: 0, count: cellCount * 3)
         var counts = [Int](repeating: 0, count: cellCount)
-        var totalLuma = 0.0
-        var totalLumaSquare = 0.0
+        var lumaSum = 0.0
+        var lumaSquareSum = 0.0
         rgb.withUnsafeBytes { raw in
-            guard let bytes = raw.bindMemory(to: UInt8.self).baseAddress else { return }
-            let grid = Self.grid
-            if dimension % grid == 0 {
-                let cellSize = dimension / grid
-                let rowStride = dimension * 3
-                let cellPixels = cellSize * cellSize
-                for cellY in 0..<grid {
-                    let yStart = cellY * cellSize
-                    for cellX in 0..<grid {
-                        let cellIndex = cellY * grid + cellX
-                        let xByteStart = cellX * cellSize * 3
-                        var rAcc: UInt64 = 0
-                        var gAcc: UInt64 = 0
-                        var bAcc: UInt64 = 0
-                        var lumaAcc: UInt64 = 0
-                        var lumaSqAcc: UInt64 = 0
-                        for dy in 0..<cellSize {
-                            var p = (yStart + dy) * rowStride + xByteStart
-                            for _ in 0..<cellSize {
-                                let r = UInt64(bytes[p])
-                                let g = UInt64(bytes[p + 1])
-                                let b = UInt64(bytes[p + 2])
-                                p += 3
-                                rAcc += r
-                                gAcc += g
-                                bAcc += b
-                                let lumaInt = 299 * r + 587 * g + 114 * b
-                                lumaAcc += lumaInt
-                                lumaSqAcc += lumaInt * lumaInt
-                            }
-                        }
-                        rSums[cellIndex] = rAcc
-                        gSums[cellIndex] = gAcc
-                        bSums[cellIndex] = bAcc
-                        counts[cellIndex] = cellPixels
-                        totalLuma += Double(lumaAcc)
-                        totalLumaSquare += Double(lumaSqAcc)
-                    }
-                }
-            } else {
-                for y in 0..<dimension {
-                    let cellY = (y * grid) / dimension
-                    var rowLuma: UInt64 = 0
-                    var rowLumaSq: UInt64 = 0
-                    let rowBase = y * dimension * 3
-                    for x in 0..<dimension {
-                        let cellX = (x * grid) / dimension
-                        let cellIndex = cellY * grid + cellX
-                        let p = rowBase + x * 3
-                        let r = UInt64(bytes[p])
-                        let g = UInt64(bytes[p + 1])
-                        let b = UInt64(bytes[p + 2])
-                        rSums[cellIndex] += r
-                        gSums[cellIndex] += g
-                        bSums[cellIndex] += b
-                        counts[cellIndex] += 1
-                        let lumaInt = 299 * r + 587 * g + 114 * b
-                        rowLuma += lumaInt
-                        rowLumaSq += lumaInt * lumaInt
-                    }
-                    totalLuma += Double(rowLuma)
-                    totalLumaSquare += Double(rowLumaSq)
+            let bytes = raw.bindMemory(to: UInt8.self)
+            for y in 0..<dimension {
+                let cellY = (y * Self.grid) / dimension
+                for x in 0..<dimension {
+                    let cellX = (x * Self.grid) / dimension
+                    let cellIndex = cellY * Self.grid + cellX
+                    let pixelIndex = (y * dimension + x) * 3
+                    let r = Double(bytes[pixelIndex]) / 255
+                    let g = Double(bytes[pixelIndex + 1]) / 255
+                    let b = Double(bytes[pixelIndex + 2]) / 255
+                    let luma = r * 0.299 + g * 0.587 + b * 0.114
+                    lumaSum += luma
+                    lumaSquareSum += luma * luma
+                    let base = cellIndex * 3
+                    sums[base] += r
+                    sums[base + 1] += g
+                    sums[base + 2] += b
+                    counts[cellIndex] += 1
                 }
             }
         }
         let totalPixels = Double(dimension * dimension)
-        let mean = totalLuma / (totalPixels * 255_000.0)
-        let variance = max(0, totalLumaSquare / (totalPixels * 65_025_000_000.0) - mean * mean)
+        let mean = lumaSum / totalPixels
+        let variance = max(0, lumaSquareSum / totalPixels - mean * mean)
         usable = mean > 0.02 && mean < 0.98 && variance > 0.001
         guard usable else { channels = []; return }
         var averaged = [Double](repeating: 0, count: cellCount * 3)
         for cellIndex in 0..<cellCount {
-            let scale = 255.0 * Double(max(1, counts[cellIndex]))
+            let count = Double(max(1, counts[cellIndex]))
             let base = cellIndex * 3
-            averaged[base] = Double(rSums[cellIndex]) / scale
-            averaged[base + 1] = Double(gSums[cellIndex]) / scale
-            averaged[base + 2] = Double(bSums[cellIndex]) / scale
+            averaged[base] = sums[base] / count
+            averaged[base + 1] = sums[base + 1] / count
+            averaged[base + 2] = sums[base + 2] / count
         }
         channels = averaged
     }

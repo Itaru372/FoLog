@@ -181,38 +181,27 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         guard let request else { return }
         // AI input stays in memory; the separate writer owns the user-requested clip.
         autoreleasepool {
+            let side = Self.dimension
             let image = CIImage(cvPixelBuffer: buffer).oriented(captureRotation.imageOrientation)
-            request.resume(returning: RGBFrameConverter.squareRGB(from: image, dimension: Self.dimension, context: aiContext))
-        }
-    }
-}
-
-enum RGBFrameConverter {
-    private static let colorSpace = CGColorSpaceCreateDeviceRGB()
-
-    static func squareRGB(from image: CIImage, dimension: Int, context: CIContext) -> Data {
-        let extent = image.extent
-        let scale = CGFloat(dimension) / max(1, max(extent.width, extent.height))
-        let scaled = image.transformed(by: .init(scaleX: scale, y: scale))
-        let rect = CGRect(x: 0, y: 0, width: dimension, height: dimension)
-        let centered = scaled.transformed(by: .init(
-            translationX: (CGFloat(dimension) - scaled.extent.width) / 2 - scaled.extent.minX,
-            y: (CGFloat(dimension) - scaled.extent.height) / 2 - scaled.extent.minY
-        ))
-        let composed = centered.composited(over: CIImage(color: .black).cropped(to: rect))
-        var rgba = [UInt8](repeating: 0, count: dimension * dimension * 4)
-        context.render(composed, toBitmap: &rgba, rowBytes: dimension * 4, bounds: rect, format: .RGBA8, colorSpace: colorSpace)
-        var rgb = Data(count: dimension * dimension * 3)
-        rgba.withUnsafeMutableBytes { srcRaw in
-            rgb.withUnsafeMutableBytes { dstRaw in
-                guard let srcBase = srcRaw.baseAddress, let dstBase = dstRaw.baseAddress else { return }
-                var src = vImage_Buffer(data: srcBase, height: vImagePixelCount(dimension), width: vImagePixelCount(dimension), rowBytes: dimension * 4)
-                var dst = vImage_Buffer(data: dstBase, height: vImagePixelCount(dimension), width: vImagePixelCount(dimension), rowBytes: dimension * 3)
-                vImageConvert_RGBA8888toRGB888(&src, &dst, vImage_Flags(kvImageNoFlags))
+            let extent = image.extent
+            let scale = CGFloat(side) / max(extent.width, extent.height)
+            let scaled = image.transformed(by: .init(scaleX: scale, y: scale))
+            let rect = CGRect(x: 0, y: 0, width: side, height: side)
+            let composed = scaled.composited(over: CIImage(color: .black).cropped(to: rect))
+            var rgba = [UInt8](repeating: 0, count: side * side * 4)
+            aiContext.render(composed, toBitmap: &rgba, rowBytes: side * 4, bounds: rect, format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
+            var rgb = Data(count: side * side * 3)
+            rgba.withUnsafeMutableBytes { srcRaw in
+                rgb.withUnsafeMutableBytes { dstRaw in
+                    guard let srcBase = srcRaw.baseAddress, let dstBase = dstRaw.baseAddress else { return }
+                    var src = vImage_Buffer(data: srcBase, height: vImagePixelCount(side), width: vImagePixelCount(side), rowBytes: side * 4)
+                    var dst = vImage_Buffer(data: dstBase, height: vImagePixelCount(side), width: vImagePixelCount(side), rowBytes: side * 3)
+                    vImageConvert_RGBA8888toRGB888(&src, &dst, vImage_Flags(kvImageNoFlags))
+                }
             }
+            _ = rgba.withUnsafeMutableBytes { $0.initializeMemory(as: UInt8.self, repeating: 0) }
+            request.resume(returning: rgb)
         }
-        _ = rgba.withUnsafeMutableBytes { $0.initializeMemory(as: UInt8.self, repeating: 0) }
-        return rgb
     }
 }
 

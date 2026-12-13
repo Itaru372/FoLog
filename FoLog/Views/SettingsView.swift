@@ -6,7 +6,7 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @Environment(SocialService.self) private var social
     @Environment(AIModelInstaller.self) private var installer
-    @Query(filter: #Predicate<FocusSession> { $0.endedAt != nil }) private var sessions: [FocusSession]
+    @Query private var sessions: [FocusSession]
     @AppStorage("dailyGoal") private var dailyGoal = 60
     @AppStorage("weeklyGoal") private var weeklyGoal = 300
     @AppStorage("preferredFocusMinutes") private var minutes = 25
@@ -17,7 +17,13 @@ struct SettingsView: View {
     @State private var signingOut = false
     @State private var showingWelcome = false
     @State private var profile = LocalProfile()
-    private var previewing: Bool { LaunchFlags.previewing }
+    private var previewing: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("--design-preview")
+        #else
+        false
+        #endif
+    }
 
     var body: some View {
         @Bindable var social = social
@@ -107,10 +113,8 @@ struct SettingsView: View {
 
     // Your own page: who you are here, and everything recorded so far.
     private var profileCard: some View {
-        let finished = sessions
+        let finished = sessions.filter { $0.endedAt != nil }
         let total = finished.reduce(0) { $0 + $1.activeSeconds }
-        let existingFiles = ClipFiles.existingFileNames()
-        let videoCount = finished.filter { $0.videoFile.map(existingFiles.contains) == true }.count
         return StageCard(padding: Space.lg) {
             Button { editingProfile = true } label: {
                 HStack(spacing: Space.md) {
@@ -131,7 +135,7 @@ struct SettingsView: View {
             HStack(alignment: .top, spacing: Space.sm) {
                 stat(clipDuration(total), "これまで")
                 stat("\(finished.count)回", "記録")
-                stat("\(videoCount)本", "動画")
+                stat("\(finished.filter { $0.videoURL != nil }.count)本", "動画")
             }
         }
     }
@@ -416,7 +420,13 @@ struct BlockedUsersView: View {
     @State private var failed = false
     @State private var unblocking: FriendProfile?
     @State private var working = false
-    private var previewing: Bool { LaunchFlags.previewing }
+    private var previewing: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("--design-preview")
+        #else
+        false
+        #endif
+    }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.md) {
@@ -546,9 +556,6 @@ private struct SharedLogsView: View {
     }
 }
 struct LicenseView: View {
-    private static let lfmLicense = loadText("LFM-LICENSE")
-    private static let llamaLicense = loadText("LLAMA-LICENSE")
-    private static let thirdPartyLicense = loadText("ThirdParty-LICENSES")
-    var body: some View { ScrollView { VStack(alignment: .leading, spacing: 24) { Text("LFM3-VL-2B").font(.headline); Text(Self.lfmLicense); Text("llama.cpp (MIT)").font(.headline); Text(Self.llamaLicense); Text("MLX Swift / MLX Swift LM (MIT)").font(.headline); Text(Self.thirdPartyLicense) }.font(.caption).textSelection(.enabled).padding(Space.xl).readableContent() }.background(Palette.background).navigationTitle("ライセンス").navigationBarTitleDisplayMode(.inline) }
-    private static func loadText(_ name: String) -> String { Bundle.main.url(forResource: name, withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "ライセンスの本文を表示できませんでした。" }
+    var body: some View { ScrollView { VStack(alignment: .leading, spacing: 24) { Text("LFM3-VL-2B").font(.headline); Text(text("LFM-LICENSE")); Text("llama.cpp (MIT)").font(.headline); Text(text("LLAMA-LICENSE")); Text("MLX Swift / MLX Swift LM (MIT)").font(.headline); Text(text("ThirdParty-LICENSES")) }.font(.caption).textSelection(.enabled).padding(Space.xl).readableContent() }.background(Palette.background).navigationTitle("ライセンス").navigationBarTitleDisplayMode(.inline) }
+    private func text(_ name: String) -> String { Bundle.main.url(forResource: name, withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "ライセンスの本文を表示できませんでした。" }
 }

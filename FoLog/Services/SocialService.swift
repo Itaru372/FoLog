@@ -102,17 +102,13 @@ struct ShareIdentity: Hashable {
     private let defaults: UserDefaults
     private static func presenceKey(_ userID: UUID) -> String { "folog.sharePresence.\(userID.uuidString)" }
     private var presenceTask: Task<Void, Never>?
-    private var presenceTaskID: UUID?
-    private var presenceVersion: UInt64 = 0
-    private var presenceHandledVersion: UInt64 = 0
+    private var presenceVersion = UUID()
     private var pendingActivity: SharedActivity?
     private var session: AuthSession?
     private var expiration = Date.distantPast
     private let webAuthentication = WebAuthentication()
     private var flushing: Task<Void, Never>?
-    private var flushingID: UUID?
-    private var flushVersion: UInt64 = 0
-    private var flushedVersion: UInt64 = 0
+    private var flushVersion = UUID()
     private var refreshingToken: Task<Data, Error>?
     private var withdrawing = Set<ShareIdentity>()
     private var withdrawingSessions = Set<UUID>()
@@ -211,12 +207,6 @@ struct ShareIdentity: Hashable {
     }
     private func acceptAuth(_ data: Data) throws {
         let session = try decoder.decode(AuthSession.self, from: data)
-        let switchedAccount = self.userID != nil && self.userID != session.user.id
-        if switchedAccount {
-            friends = []; cards = []; groups = []; groupInvitations = []; ownReactions = [:]; inviteCode = nil
-            invitationsLoaded = false; hasLoadedFeed = false; refreshFailed = false; profileSyncFailed = false
-            shareChecks.removeAll(); shareStatusCache.removeAll()
-        }
         self.session = session; userID = session.user.id
         expiration = Date(timeIntervalSince1970: session.expires_at ?? Date.now.timeIntervalSince1970 + (session.expires_in ?? 3600))
         sharePresence = defaults.bool(forKey: Self.presenceKey(session.user.id))
@@ -319,6 +309,10 @@ struct ShareIdentity: Hashable {
             inviteCode = try decoder.decode(String.self, from: data)
         } catch { errorMessage = error.localizedDescription }
     }
+    func redeem(_ code: String) async {
+        do { let data = try await request("/rest/v1/rpc/redeem_invite", method: "POST", object: ["invite_code": code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()]); guard try decoder.decode(Bool.self, from: data) else { throw SocialError.failed(409) }; errorMessage = nil; await refresh() }
+        catch { errorMessage = error.localizedDescription }
+    }
     private static let defaultServerProfile = LocalProfile(name: "ともだち", avatar: 0)
 
     private func writeProfile(_ profile: LocalProfile, account: UUID, onlyIfUnset: Bool = false) async throws {
@@ -384,36 +378,24 @@ struct ShareIdentity: Hashable {
         sanitized.save(userID: account, defaults: defaults)
         return true
     }
+    func presence(focusing: Bool) async {
+        await presence(activity: focusing ? .focusing : nil)
+    }
     func presence(activity: SharedActivity?) async {
         guard let account = userID else { return }
         pendingActivity = sharePresence ? activity : nil
-        presenceVersion &+= 1
-        let targetVersion = presenceVersion
-        while let current = presenceTask {
-            await current.value
-            if userID != account || presenceHandledVersion >= targetVersion { return }
-        }
-        guard userID == account, presenceHandledVersion < targetVersion else { return }
-        let taskID = UUID()
-        let task = Task { [weak self] in
-            defer {
-                if self?.presenceTaskID == taskID {
-                    self?.presenceTask = nil
-                    self?.presenceTaskID = nil
-                }
-            }
-            while let self, self.userID == account {
-                let version = self.presenceVersion
-                let value: Any = self.pendingActivity?.rawValue as Any? ?? NSNull()
-                do { _ = try await self.request("/rest/v1/rpc/set_activity_presence", method: "POST", object: ["activity_code": value], account: account) }
+        presenceVersion = UUID()
+        if let presenceTask { await presenceTask.value; return }
+        let task = Task {
+            while userID == account {
+                let version = presenceVersion
+                let value: Any = pendingActivity?.rawValue as Any? ?? NSNull()
+                do { _ = try await request("/rest/v1/rpc/set_activity_presence", method: "POST", object: ["activity_code": value]) }
                 catch { /* Presence expires if the network is unavailable. */ }
-                self.presenceHandledVersion = max(self.presenceHandledVersion, version)
-                if version == self.presenceVersion { break }
+                if version == presenceVersion { break }
             }
         }
-        presenceTaskID = taskID
-        presenceTask = task
-        await task.value
+        presenceTask = task; await task.value; presenceTask = nil
     }
     func createGroup(name: String, emoji: String, friends: Set<UUID>) async -> UUID? {
         do {
@@ -530,8 +512,7 @@ struct ShareIdentity: Hashable {
         do {
             let jobs = try context.fetch(FetchDescriptor<ShareJob>())
             guard !jobs.contains(where: { matches($0, identity: identity) }) else { return }
-            let card = SharedCard(id: session.id, user_id: identity.account,
-                                  duration_seconds: max(0, Int(session.activeSeconds.isFinite ? session.activeSeconds : 0)),
+            let card = SharedCard(id: session.id, user_id: identity.account, duration_seconds: Int(session.activeSeconds),
                                   subject: session.plannedSubject, completed_at: endedAt)
             let job = ShareJob(sessionID: identity.cardID, payload: try encoder.encode(card))
             context.insert(job)
@@ -542,31 +523,16 @@ struct ShareIdentity: Hashable {
     }
     func flush(_ context: ModelContext) async {
         guard available, let account = userID, !signingOut else { return }
-        flushVersion &+= 1
-        let targetVersion = flushVersion
-        while let current = flushing {
-            await current.value
-            if !available || userID != account || signingOut || flushedVersion >= targetVersion { return }
-        }
-        guard available, userID == account, !signingOut, flushedVersion < targetVersion else { return }
-        let taskID = UUID()
-        let task = Task { [weak self] in
-            defer {
-                if self?.flushingID == taskID {
-                    self?.flushing = nil
-                    self?.flushingID = nil
-                }
-            }
-            while let self, self.userID == account && !self.signingOut {
-                let version = self.flushVersion
-                await self.performFlush(context, account: account)
-                self.flushedVersion = max(self.flushedVersion, version)
-                if version == self.flushVersion { break }
+        flushVersion = UUID()
+        if let flushing { await flushing.value; return }
+        let task = Task {
+            while userID == account && !signingOut {
+                let version = flushVersion
+                await performFlush(context, account: account)
+                if version == flushVersion { break }
             }
         }
-        flushingID = taskID
-        flushing = task
-        await task.value
+        flushing = task; await task.value; flushing = nil
     }
     private func performFlush(_ context: ModelContext, account: UUID) async {
         let jobs = (try? context.fetch(FetchDescriptor<ShareJob>())) ?? []
@@ -729,7 +695,7 @@ struct ShareIdentity: Hashable {
         signingOut = true
         defer { signingOut = false }
         await flushing?.value
-        await presence(activity: nil)
+        await presence(focusing: false)
         _ = try? await request("/auth/v1/logout?scope=local", method: "POST", object: [:], account: account)
         guard userID == account else { return }
         clearSession()
@@ -755,7 +721,7 @@ struct ShareIdentity: Hashable {
     private func clearSession() {
         if storesSession { deleteStoredSession() }
         session = nil; userID = nil; friends = []; cards = []; groups = []; groupInvitations = []; ownReactions = [:]; inviteCode = nil; incomingInvite = nil; sharePresence = false
-        invitationsLoaded = false; refreshFailed = false; hasLoadedFeed = false; profileSyncFailed = false
+        refreshFailed = false; hasLoadedFeed = false; profileSyncFailed = false
         shareChecks.removeAll(); shareStatusCache.removeAll()
     }
     func deleteAccount(context: ModelContext) async -> Bool {
