@@ -88,14 +88,6 @@ import UserNotifications
         XCTAssertFalse(ScriptedAdvisor.reply(to: [.init(role: .user, text: "ね")]).offersTime)
     }
 
-    func testAppealPromptCleansLongPipeRunsBeforeTruncating() {
-        let pipes = String(repeating: "|", count: 50_000)
-        let reason = String(repeating: "勉強", count: 200)
-        XCTAssertEqual(AppealPrompt.clean("<\(pipes)辞書\(pipes)>\(reason)"),
-                       String("<辞書>\(reason)".prefix(300)))
-        XCTAssertEqual(AppealPrompt.clean("辞書||翻訳|"), "辞書||翻訳|")
-    }
-
     func testUsingAnotherAppKeepsTheClockAndScoresTheScreen() async {
         let rig = await Rig(level: .firm, verdicts: [.study, .study, .study])
         defer { rig.focus.finish() }

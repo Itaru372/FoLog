@@ -110,8 +110,9 @@ import SwiftData
     private var deskGate = DeskFrameGate()
     private var screenGate = ScreenFrameGate()
     private var lastSavedBucket = 0
-    @ObservationIgnored private var modelInstalledCache = AIModelChoice.current.installed
     @ObservationIgnored private var warmupTask: Task<Void, Never>?
+    var isAnalyzing = false
+    var lastInferenceSeconds: Double?
     private static let maximumObservationSpan: TimeInterval = 10
     private var context: ModelContext?
     private var finalizingClip: Task<Void, Never>?
@@ -129,21 +130,16 @@ import SwiftData
         guard !attached else { return }
         attached = true
         self.context = context
-        let activeDescriptor = FetchDescriptor<FocusSession>(predicate: #Predicate {
+        let descriptor = FetchDescriptor<FocusSession>(predicate: #Predicate {
             $0.endedAt == nil || $0.clipState == "creating"
         })
-        let recordingDescriptor = FetchDescriptor<FocusSession>(predicate: #Predicate {
-            $0.clipState == "recording"
-        })
-        var seen: Set<UUID> = []
-        let sessions = (((try? context.fetch(activeDescriptor)) ?? []) + ((try? context.fetch(recordingDescriptor)) ?? []))
-            .filter { seen.insert($0.id).inserted }
+        let sessions = (try? context.fetch(descriptor)) ?? []
         for session in sessions {
             if session.endedAt == nil {
                 session.state = "interrupted"; session.endedAt = .now
                 if session.clipState == "recording" { session.clipState = "failed" }
             }
-            if session.clipState == "creating" || session.clipState == "recording" { session.clipState = "failed" }
+            if session.clipState == "creating" { session.clipState = "failed" }
         }
         if !sessions.isEmpty { save() }
         await reminders.clearStale()
@@ -164,7 +160,6 @@ import SwiftData
             errorMessage = "始めるにはAIのダウンロードが必要です。"
             return
         }
-        modelInstalledCache = AIModelChoice.current.installed
         self.reminderMode = reminderMode
         supportLevel = support
         block = .clear; supportNotice = nil; showAppeal = false
@@ -178,7 +173,7 @@ import SwiftData
         context?.insert(session); active = session; completed = nil
         clock = FocusClock(); elapsed = 0; isPaused = false; isResting = false; targetReached = false
         lastSavedBucket = 0
-        resetEvidence()
+        resetEvidence(); lastInferenceSeconds = nil
         generation = UUID(); latestResult = nil; lastResultAt = nil; resultIsFresh = false
         let token = generation
         #if DEBUG
@@ -238,11 +233,10 @@ import SwiftData
         endTimedGrantWithoutScreen()
     }
     private func setCameraReady(_ ready: Bool) {
-        modelInstalledCache = AIModelChoice.current.installed
         cameraReady = ready
         if ready, active?.clipState == "unavailable" { active?.clipState = "recording" }
         if recordWithCamera && !ready && !thermalPaused && active?.clipState != "failed" { active?.clipState = "unavailable" }
-        aiStatus = !ready ? "時間だけ記録" : modelInstalledCache ? "AIの判定待ち" : "AIを使えません"
+        aiStatus = !ready ? "時間だけ記録" : AIModelChoice.current.installed ? "AIの判定待ち" : "AIを使えません"
     }
     func tick() {
         guard let active else { return }
@@ -265,19 +259,14 @@ import SwiftData
             recoveringCamera = true
             let token = generation
             Task {
-                await backgroundClipFinalization?.value
                 let ready = await camera?.start() ?? false; recoveringCamera = false
-                guard generation == token, self.active != nil, !isPaused, !isResting, !isInBackground else { camera?.stop(); return }
+                guard generation == token, self.active != nil, !isPaused, !isResting else { camera?.stop(); return }
                 thermalPaused = false; setCameraReady(ready)
             }
         }
         if isResting, let end = restEnds {
             restRemaining = max(0, Int(ceil(end.timeIntervalSince(wallClock()))))
-            if restRemaining == 0 {
-                isResting = false; isPaused = true; restEnds = nil; aiStatus = "休憩が終わりました"
-                if block.isBlocked { shield.block() }
-                liveActivity.update(activityState)
-            }
+            if restRemaining == 0 { isResting = false; isPaused = true; restEnds = nil; aiStatus = "休憩が終わりました"; liveActivity.update(activityState) }
         }
         if !isResting, case .granted(let until?) = block, wallClock() >= until { applyBlock(.expired) }
         let saveBucket = Int(elapsed) / 10
@@ -290,7 +279,7 @@ import SwiftData
     }
 
     private var canSample: Bool {
-        cameraReady && !isPaused && !isResting && !isInBackground && !tooHot && modelInstalledCache
+        cameraReady && !isPaused && !isResting && !isInBackground && !tooHot && AIModelChoice.current.installed
     }
 
     static func samplingInterval(processingTime: TimeInterval, minimum: TimeInterval = 10) -> TimeInterval {
@@ -330,12 +319,7 @@ import SwiftData
         defer { rgb.resetBytes(in: 0..<rgb.count) }
         guard generation == token, canWatch else { return }
         let capturedAt = clock.elapsed(at: uptime())
-        var signature = await Task.detached(priority: .utility) {
-            var snapshot = rgb
-            defer { snapshot.resetBytes(in: 0..<snapshot.count) }
-            return ScreenSignature(rgb: snapshot)
-        }.value
-        guard generation == token, canWatch else { signature.clear(); return }
+        var signature = ScreenSignature(rgb: rgb)
         let began = uptime()
         do {
             let verdict: ScreenVerdict
@@ -437,6 +421,8 @@ import SwiftData
     }
 
     private func sample(generation token: UUID) async {
+        isAnalyzing = true
+        defer { isAnalyzing = false }
         if latestResult == nil { aiStatus = "AIで判定中" }
         guard var rgb = await camera?.frame() else {
             guard generation == token else { return }
@@ -478,6 +464,7 @@ import SwiftData
             previousSignature?.clear(); previousSignature = signature; previousSampleAt = capturedAt
             session.activeSeconds = clock.elapsed(at: uptime())
             session.observations.append(observation); latestResult = result; lastResultAt = capturedAt; resultIsFresh = true
+            lastInferenceSeconds = seconds
             aiStatus = "AIの推定：\(decision.state.label)"
             save()
         } catch {
@@ -486,20 +473,15 @@ import SwiftData
         }
     }
 
-    private func pauseSession(reapplyBlockOnBreakEnd: Bool) {
-        guard active != nil else { return }
-        let wasResting = isResting
+    func pause() {
         reminders.cancel(); awaySince = nil
         resetEvidence(); latestResult = nil; lastResultAt = nil; resultIsFresh = false
         clock.pause(at: uptime()); elapsed = clock.accumulated
-        active?.activeSeconds = elapsed; aiStatus = ""; isResting = false; restEnds = nil; isPaused = true
-        cancelSampling(); camera?.stop(); cameraReady = false
-        if wasResting && reapplyBlockOnBreakEnd && block.isBlocked { shield.block() }
+        active?.activeSeconds = elapsed; aiStatus = ""; isPaused = true; cancelSampling(); camera?.stop(); cameraReady = false
         save()
         UIApplication.shared.isIdleTimerDisabled = false
         liveActivity.update(activityState)
     }
-    func pause() { pauseSession(reapplyBlockOnBreakEnd: true) }
     func resume() async {
         guard active != nil, !isInBackground, !resuming, isPaused || isResting else { return }
         resuming = true
@@ -522,17 +504,16 @@ import SwiftData
         liveActivity.update(activityState)
     }
     func takeBreak() {
-        guard active != nil else { return }
         // A break is free time: the block is lifted for its length and returns with the session.
         if block.isBlocked { shield.unblock() }
-        pauseSession(reapplyBlockOnBreakEnd: false); isResting = true; isPaused = false
+        pause(); isResting = true; isPaused = false
         restRemaining = (active?.breakMinutes ?? 5) * 60
         restEnds = wallClock().addingTimeInterval(Double(restRemaining))
         liveActivity.update(activityState)
     }
     func finish() {
         guard let session = active else { return }
-        pauseSession(reapplyBlockOnBreakEnd: false); session.endedAt = .now; session.state = "finished"
+        pause(); session.endedAt = .now; session.state = "finished"
         // Every limit ends with the session.
         shield.unblock(); block = .clear; showAppeal = false
         screen?.stop(); screenWatching = false; supportNotice = nil
@@ -540,7 +521,7 @@ import SwiftData
         Task { await lfm?.setBackground(false) }
         var finalState = activityState; finalState.phase = .finished; finalState.countdownEnd = nil
         liveActivity.finish(finalState)
-        completed = session; active = nil; timer?.cancel(); timer = nil; isPaused = false; isResting = false
+        completed = session; active = nil; timer?.cancel(); timer = nil; isResting = false
         UIApplication.shared.isIdleTimerDisabled = false; save()
         if recordWithCamera {
             session.clipState = session.clipState == "failed" ? "failed" : "creating"
@@ -630,7 +611,6 @@ import SwiftData
             Task { await lfm?.setBackground(false) }
             restartCamera()
         }
-        modelInstalledCache = AIModelChoice.current.installed
         // Reconcile a break that ended while the process was suspended.
         if active != nil { tick() }
     }

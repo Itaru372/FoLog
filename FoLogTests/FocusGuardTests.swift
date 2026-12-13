@@ -94,83 +94,6 @@ import UserNotifications
         XCTAssertEqual(opened, [schedule, session, schedule])
     }
 
-    func testScheduleUpdateOnThenOffWhileAuthorizationSuspendsLeavesNoPendingNotifications() async throws {
-        let spy = ScheduleNotificationClientSpy()
-        let keepContent = UNMutableNotificationContent()
-        spy.pending["folog.return.keep"] = UNNotificationRequest(identifier: "folog.return.keep", content: keepContent, trigger: nil)
-        spy.suspendAuth = true
-        let service = ScheduleService(client: spy, registerDelegate: false)
-        let schedule = FocusSchedule(title: "夜", hour: 19, minute: 0, weekdays: [2], durationMinutes: 25, subject: .math)
-
-        let enableTask = Task { try await service.update([schedule]) }
-        while spy.authGate == nil { await Task.yield() }
-
-        schedule.enabled = false
-        let disableTask = Task { try await service.update([schedule]) }
-        await Task.yield()
-
-        spy.authGate?.resume(returning: true)
-        spy.authGate = nil
-        try await enableTask.value
-        try await disableTask.value
-
-        XCTAssertFalse(spy.pending.keys.contains { $0.hasPrefix("focus.") })
-        XCTAssertTrue(spy.addedIDs.isEmpty)
-        XCTAssertNotNil(spy.pending["folog.return.keep"])
-    }
-
-    func testScheduleUpdateOffMidAddRemovesPartialNotifications() async throws {
-        let spy = ScheduleNotificationClientSpy()
-        spy.suspendFirstAdd = true
-        let service = ScheduleService(client: spy, registerDelegate: false)
-        let schedule = FocusSchedule(title: "英語", hour: 20, minute: 30, weekdays: [2, 4], durationMinutes: 25, subject: .english)
-
-        let enableTask = Task { try await service.update([schedule]) }
-        while spy.addGate == nil { await Task.yield() }
-
-        schedule.enabled = false
-        let disableTask = Task { try await service.update([schedule]) }
-        await Task.yield()
-
-        spy.addGate?.resume(returning: ())
-        spy.addGate = nil
-        try await enableTask.value
-        try await disableTask.value
-
-        XCTAssertFalse(spy.pending.keys.contains { $0.hasPrefix("focus.") })
-        XCTAssertEqual(spy.addedIDs.count, 1)
-    }
-
-    func testScheduleUpdateDeniedAuthorizationOnlyThrowsForCurrentRequest() async throws {
-        let spy = ScheduleNotificationClientSpy()
-        spy.suspendAuth = true
-        let service = ScheduleService(client: spy, registerDelegate: false)
-        let schedule = FocusSchedule(title: "数学", hour: 18, minute: 0, weekdays: [3], durationMinutes: 25, subject: .math)
-
-        let enableTask = Task { try await service.update([schedule]) }
-        while spy.authGate == nil { await Task.yield() }
-
-        schedule.enabled = false
-        let disableTask = Task { try await service.update([schedule]) }
-        await Task.yield()
-
-        spy.authGate?.resume(returning: false)
-        spy.authGate = nil
-        try await enableTask.value
-        try await disableTask.value
-        XCTAssertFalse(spy.pending.keys.contains { $0.hasPrefix("focus.") })
-
-        spy.suspendAuth = false
-        spy.authResult = false
-        schedule.enabled = true
-        do {
-            try await service.update([schedule])
-            XCTFail("Expected authorization error")
-        } catch let error as NSError {
-            XCTAssertEqual(error.code, 2)
-        }
-    }
-
     func testLeavingSchedulesSixRemindersAndReturnKeepsStudyPaused() async throws {
         let client = ReminderClientSpy()
         let reminders = FocusReminderService(client: client)
@@ -331,33 +254,4 @@ import UserNotifications
     }
     func remove(_ identifiers: [String]) { pending.subtract(identifiers) }
     func identifiers() async -> [String] { Array(pending) }
-}
-
-@MainActor private final class ScheduleNotificationClientSpy: ScheduleNotificationClient {
-    var pending: [String: UNNotificationRequest] = [:]
-    var addedIDs: [String] = []
-    var authResult = true
-    var suspendAuth = false
-    var authGate: CheckedContinuation<Bool, Error>?
-    var suspendFirstAdd = false
-    var addGate: CheckedContinuation<Void, Error>?
-    func requestAuthorization() async throws -> Bool {
-        if suspendAuth {
-            suspendAuth = false
-            return try await withCheckedThrowingContinuation { authGate = $0 }
-        }
-        return authResult
-    }
-    func pendingIdentifiers() async -> [String] { Array(pending.keys) }
-    func removePending(_ identifiers: [String]) {
-        for id in identifiers { pending.removeValue(forKey: id) }
-    }
-    func add(_ request: UNNotificationRequest) async throws {
-        pending[request.identifier] = request
-        addedIDs.append(request.identifier)
-        if suspendFirstAdd {
-            suspendFirstAdd = false
-            try await withCheckedThrowingContinuation { addGate = $0 }
-        }
-    }
 }

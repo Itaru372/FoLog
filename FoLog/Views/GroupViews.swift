@@ -19,7 +19,13 @@ struct CreateGroupView: View {
     @State private var working = false
     @SwiftUI.FocusState private var enteringText: Bool
     private enum Page { case overview, name, emoji, customEmoji, friends }
-    private var previewing: Bool { LaunchFlags.previewing }
+    private var previewing: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("--design-preview")
+        #else
+        false
+        #endif
+    }
     private var title: String {
         switch page {
         case .overview: "グループをつくる"
@@ -41,7 +47,6 @@ struct CreateGroupView: View {
     private var friendPageCount: Int { max(1, (social.friends.count + pageSize - 1) / pageSize) }
     private var emojiPageCount: Int { max(1, (emojis.count + emojiPageSize - 1) / emojiPageSize) }
     var body: some View {
-        let currentEmojis = emojis
         SocialDialogFrame(title: title, back: page == .overview ? nil : { goBack() }) {
             switch page {
             case .overview: overview
@@ -51,8 +56,8 @@ struct CreateGroupView: View {
                     .padding(18).background(Palette.surface, in: .rect(cornerRadius: 18))
                     .accessibilityIdentifier("groupNameField")
                     .onChange(of: name) { name = String(name.prefix(30)) }
-                Button("完了") { goBack() }.buttonStyle(SolidButton()).accessibilityIdentifier("finishGroupName")
-            case .emoji: emojiPicker(emojis: currentEmojis)
+                Button("完了") { goBack() }.buttonStyle(SocialDialogAction()).accessibilityIdentifier("finishGroupName")
+            case .emoji: emojiPicker
             case .customEmoji:
                 TextField("絵文字", text: $customEmoji)
                     .font(.largeTitle).multilineTextAlignment(.center).focused($enteringText)
@@ -66,7 +71,7 @@ struct CreateGroupView: View {
                     }
                     .onSubmit { enteringText = false; page = .overview }
                 Button("完了") { enteringText = false; page = .overview }
-                    .buttonStyle(SolidButton()).accessibilityIdentifier("finishGroupEmoji")
+                    .buttonStyle(SocialDialogAction()).accessibilityIdentifier("finishGroupEmoji")
             case .friends: friendPicker
             }
         }
@@ -76,7 +81,7 @@ struct CreateGroupView: View {
         .sensoryFeedback(.selection, trigger: emoji)
         .onChange(of: compact) { friendPage = 0; emojiPage = 0 }
         .onChange(of: social.friends.count) { friendPage = min(friendPage, friendPageCount - 1) }
-        .onChange(of: currentEmojis) { emojiPage = min(emojiPage, max(1, (currentEmojis.count + emojiPageSize - 1) / emojiPageSize) - 1) }
+        .onChange(of: emojis) { emojiPage = min(emojiPage, emojiPageCount - 1) }
         .socialAlert("つくれませんでした")
     }
     // The group's face first: its emoji and name read as one card, the way it will appear in the list.
@@ -119,23 +124,22 @@ struct CreateGroupView: View {
             }.accessibilityIdentifier("chooseGroupFriends")
                 .accessibilityLabel(selected.isEmpty ? "友だちを選ぶ" : "友だちを選ぶ、\(selected.count)人")
             Button(working ? "つくっています…" : "つくる") { create() }
-                .buttonStyle(SolidButton())
+                .buttonStyle(SocialDialogAction())
                 .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || working || previewing)
                 .accessibilityIdentifier("submitCreateGroup")
         }
     }
-    private func emojiPicker(emojis: [String]) -> some View {
-        let pageCount = max(1, (emojis.count + emojiPageSize - 1) / emojiPageSize)
-        return VStack(spacing: 12) {
+    private var emojiPicker: some View {
+        VStack(spacing: 12) {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 10) {
-                ForEach(Array(emojis.dropFirst(min(emojiPage, pageCount - 1) * emojiPageSize).prefix(emojiPageSize)), id: \.self) { value in
+                ForEach(Array(emojis.dropFirst(min(emojiPage, emojiPageCount - 1) * emojiPageSize).prefix(emojiPageSize)), id: \.self) { value in
                     Button { emoji = value; page = .overview } label: {
                         Text(value).font(.title).frame(maxWidth: .infinity, minHeight: 54)
                             .background(emoji == value ? Palette.yellow : Palette.surface.opacity(0.7), in: .rect(cornerRadius: 18))
                     }.accessibilityLabel(value).accessibilityAddTraits(emoji == value ? .isSelected : [])
                 }
             }
-            SocialPageControls(page: $emojiPage, count: pageCount)
+            SocialPageControls(page: $emojiPage, count: emojiPageCount)
             if allowsCustomEmoji {
                 Button { customEmoji = ""; page = .customEmoji } label: {
                     SocialDialogRow(title: "絵文字を入力", symbol: "face.smiling")
@@ -168,7 +172,7 @@ struct CreateGroupView: View {
             }
             SocialPageControls(page: $friendPage, count: friendPageCount)
             Button(selected.isEmpty ? "OK" : "\(selected.count)人でOK") { page = .overview }
-                .buttonStyle(SolidButton()).accessibilityIdentifier("finishGroupFriends")
+                .buttonStyle(SocialDialogAction()).accessibilityIdentifier("finishGroupFriends")
         }
     }
     private func goBack() { enteringText = false; page = page == .customEmoji ? .emoji : .overview }
@@ -226,10 +230,15 @@ struct GroupDetailView: View {
     @State private var selectedActivity: SharedActivity?
     @State private var blocking: FriendProfile?
     @State private var reporting: FriendProfile?
-    private var previewing: Bool { LaunchFlags.previewing }
+    private var previewing: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("--design-preview")
+        #else
+        false
+        #endif
+    }
     var body: some View {
-        let memberIDs = Set(members.map(\.id))
-        let cards = social.cards.filter { memberIDs.contains($0.user_id) }
+        let cards = social.cards.filter { card in members.contains { $0.id == card.user_id } }
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
                 StageCard(padding: Space.lg) {
