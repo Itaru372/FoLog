@@ -106,9 +106,6 @@ struct SocialDialogTile: View {
     }
 }
 
-// A solid action stays legible inside the single glass dialog surface.
-typealias SocialDialogAction = SolidButton
-
 struct SocialPageControls: View {
     @Binding var page: Int
     let count: Int
@@ -129,12 +126,22 @@ struct SocialPageControls: View {
 
 struct InviteQRCode: View {
     let invite: SocialInvite
+    private static let context = CIContext()
+    private static let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.countLimit = 24
+        return c
+    }()
     static func makeImage(_ invite: SocialInvite) -> UIImage? {
+        let key = invite.url.absoluteString as NSString
+        if let hit = cache.object(forKey: key) { return hit }
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(invite.url.absoluteString.utf8); filter.correctionLevel = "M"
         guard let output = filter.outputImage,
-              let cg = CIContext().createCGImage(output.transformed(by: .init(scaleX: 10, y: 10)), from: output.extent.applying(.init(scaleX: 10, y: 10))) else { return nil }
-        return UIImage(cgImage: cg)
+              let cg = context.createCGImage(output.transformed(by: .init(scaleX: 10, y: 10)), from: output.extent.applying(.init(scaleX: 10, y: 10))) else { return nil }
+        let image = UIImage(cgImage: cg)
+        cache.setObject(image, forKey: key)
+        return image
     }
     var body: some View {
         if let image = Self.makeImage(invite) {

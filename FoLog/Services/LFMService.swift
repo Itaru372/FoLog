@@ -12,16 +12,24 @@ private final class InferenceCancellation: @unchecked Sendable {
     func token() -> UUID { lock.lock(); defer { lock.unlock() }; return value }
     func cancel() { lock.lock(); value = UUID(); lock.unlock() }
 }
+private final class ConstraintTracker: @unchecked Sendable {
+    private let lock = NSLock()
+    private var constraint: TokenChoiceConstraint
+    init(_ constraint: TokenChoiceConstraint) { self.constraint = constraint }
+    func allowedTokens() -> Set<Int> { lock.withLock { constraint.allowedTokens } }
+    func accept(_ token: Int) { lock.withLock { constraint.accept(token) } }
+    func resolvedTokens() -> [Int]? { lock.withLock { constraint.resolvedTokens } }
+}
 private struct DeskJSONProcessor: LogitProcessor {
-    var constraint: TokenChoiceConstraint
+    let tracker: ConstraintTracker
     mutating func prompt(_ prompt: MLXArray) {}
     func process(logits: MLXArray) -> MLXArray {
-        let indices = MLXArray(Array(constraint.allowedTokens).sorted())
+        let indices = MLXArray(Array(tracker.allowedTokens()).sorted())
         let masked = MLXArray.full(logits.shape, values: MLXArray(-Float.infinity))
         masked[0..., indices] = logits[0..., indices]
         return masked
     }
-    mutating func didSample(token: MLXArray) { constraint.accept(token.item(Int.self)) }
+    mutating func didSample(token: MLXArray) { tracker.accept(token.item(Int.self)) }
 }
 // Deduplicates concurrent async loads across actor reentrancy and retries if an attempt fails.
 actor AsyncSingleFlight<Value: Sendable> {
@@ -96,11 +104,12 @@ actor MLXService {
         let cancellation = cancellation
         let deskChoices = loadedModel.deskChoices
         let text: String = try await loadedModel.container.perform { context in
-            let image = MLXArray(Array(rgb), [dimension, dimension, 3])
+            let image = MLXArray(rgb, [dimension, dimension, 3], type: UInt8.self)
             let input = try await context.processor.prepare(input: UserInput(prompt: prompt, images: [.array(image)]))
             guard let deskChoices else { throw CancellationError() }
+            let tracker = ConstraintTracker(deskChoices)
             let iterator = try TokenIterator(input: input, model: context.model,
-                processor: DeskJSONProcessor(constraint: deskChoices),
+                processor: DeskJSONProcessor(tracker: tracker),
                 sampler: ArgMaxSampler(), maxTokens: 80)
             let (stream, generationTask) = MLXLMCommon.generateTask(promptTokenCount: input.text.tokens.size,
                 modelConfiguration: context.configuration, tokenizer: context.tokenizer, iterator: iterator)
@@ -109,15 +118,8 @@ actor MLXService {
             for await item in stream {
                 guard token == cancellation.token(), !Task.isCancelled else { throw CancellationError() }
                 if case .chunk(let chunk) = item { text += chunk }
-                // Once the accumulated prefix uniquely identifies one candidate, return the resolved JSON immediately.
-                let emitted = context.tokenizer.encode(text: text, addSpecialTokens: false)
-                var probe = deskChoices
-                var valid = true
-                for id in emitted {
-                    if probe.allowedTokens.contains(id) { probe.accept(id) }
-                    else { valid = false; break }
-                }
-                if valid, let resolved = probe.resolvedTokens {
+                // Once the sampled prefix uniquely identifies one candidate, return the resolved JSON immediately in O(1).
+                if let resolved = tracker.resolvedTokens() {
                     return context.tokenizer.decode(tokens: resolved)
                 }
             }

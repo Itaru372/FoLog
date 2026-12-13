@@ -9,6 +9,7 @@ import Observation
 }
 
 enum AppleMusicCatalogAPI {
+    private static let decoder = JSONDecoder()
     // Explicitly use Japan, even when the device/account storefront is elsewhere.
     static func url(query: String) -> URL {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -22,8 +23,8 @@ enum AppleMusicCatalogAPI {
     }
     static func decode(_ data: Data, charts: Bool) throws -> [AppleMusicTrack] {
         let resources: [Resource]
-        if charts { resources = try JSONDecoder().decode(Charts.self, from: data).results.songs?.first?.data ?? [] }
-        else { resources = try JSONDecoder().decode(Search.self, from: data).results.songs?.data ?? [] }
+        if charts { resources = try decoder.decode(Charts.self, from: data).results.songs?.first?.data ?? [] }
+        else { resources = try decoder.decode(Search.self, from: data).results.songs?.data ?? [] }
         return resources.compactMap { resource in
             guard let a = resource.attributes, let ms = a.durationInMillis, ms.isFinite, ms >= 1000 else { return nil }
             let artwork = a.artwork?.url.replacingOccurrences(of: "{w}", with: "240")

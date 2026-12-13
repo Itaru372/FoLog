@@ -15,12 +15,19 @@ import SwiftData
     }
     func update(_ schedules: [FocusSchedule]) async throws {
         let center = UNUserNotificationCenter.current()
+        let active = schedules.filter(\.enabled)
+        if active.isEmpty {
+            let requests = await center.pendingNotificationRequests()
+            center.removePendingNotificationRequests(withIdentifiers: requests.filter { $0.identifier.hasPrefix("focus.") }.map(\.identifier))
+            return
+        }
         let granted = try await center.requestAuthorization(options: [.alert, .badge])
         guard granted else { throw NSError(domain: "FoLog", code: 2, userInfo: [NSLocalizedDescriptionKey: "通知がオフです。iPhoneの設定から通知を許可できます。"] ) }
         let requests = await center.pendingNotificationRequests()
         center.removePendingNotificationRequests(withIdentifiers: requests.filter { $0.identifier.hasPrefix("focus.") }.map(\.identifier))
-        for schedule in schedules where schedule.enabled {
-            for weekday in schedule.weekdays {
+        for schedule in active {
+            guard (0...23).contains(schedule.hour), (0...59).contains(schedule.minute) else { continue }
+            for weekday in schedule.weekdays where (1...7).contains(weekday) {
                 let content = UNMutableNotificationContent()
                 content.title = "少しだけ始めてみよう"
                 content.body = "\(schedule.title) · \(schedule.durationMinutes)分。準備できたらタップしてください。"

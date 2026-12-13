@@ -138,12 +138,12 @@ private struct TodayStage: View {
         self.day = day; self.goalMinutes = goalMinutes; self.pendingSessionID = pendingSessionID
         self.animationID = animationID; self.zoom = zoom; self.onRevealed = onRevealed
         let end = Calendar.current.date(byAdding: .day, value: 1, to: day) ?? day.addingTimeInterval(86_400)
-        _started = Query(filter: #Predicate<FocusSession> { $0.startedAt >= day && $0.startedAt < end },
+        _started = Query(filter: #Predicate<FocusSession> { $0.startedAt >= day && $0.startedAt < end && $0.endedAt != nil },
                          sort: \FocusSession.startedAt, order: .reverse)
     }
 
     var body: some View {
-        let sessions = started.filter { $0.endedAt != nil }
+        let sessions = started
         let existingFiles = ClipFiles.existingFileNames()
         let clips = sessions.filter { $0.videoFile.map(existingFiles.contains) == true }
         let totalSeconds = sessions.reduce(0) { $0 + $1.activeSeconds }
@@ -411,9 +411,7 @@ struct FocusRoomView: View {
         .confirmationDialog("記録を終える？", isPresented: $confirmFinish, titleVisibility: .visible) {
             Button("記録して終える") { focus.finish() }
         }
-        .alert("お知らせ", isPresented: Binding(get: { focus.errorMessage != nil }, set: { if !$0 { focus.errorMessage = nil } })) {
-            Button("OK") { focus.errorMessage = nil }
-        } message: { Text(focus.errorMessage ?? "") }
+        .messageAlert("お知らせ", message: $focus.errorMessage)
     }
 
     private var backdrop: some View {
