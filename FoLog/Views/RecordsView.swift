@@ -200,14 +200,17 @@ struct RecordsSummary {
     let clipDays: [ClipDay]
 
     // `sessions` arrive newest first, so a day's cover is its latest video.
-    init(sessions: [FocusSession], now: Date = .now, calendar: Calendar = .current) {
+    init(sessions: [FocusSession], now: Date = .now, calendar: Calendar = .current, existingFiles: Set<String> = ClipFiles.existingFileNames()) {
         finished = sessions.filter { $0.endedAt != nil }
         var seconds: [Date: Double] = [:]
         var covers: [Date: URL?] = [:]
         for session in finished {
             let day = calendar.startOfDay(for: session.startedAt)
             seconds[day, default: 0] += session.activeSeconds
-            if covers[day] == nil, session.videoURL != nil { covers[day] = .some(session.thumbnailURL) }
+            if covers[day] == nil, let video = session.videoFile, existingFiles.contains(video) {
+                let thumb = session.thumbnailFile.flatMap { existingFiles.contains($0) ? ClipFiles.url($0) : nil }
+                covers[day] = .some(thumb)
+            }
         }
         let today = calendar.startOfDay(for: now)
         week = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0 - 6, to: today) }
@@ -533,14 +536,15 @@ struct FocusReportView: View {
     @State private var counted: Int?
     @State private var beat = 0
     private var summary: FocusSummary { session.focusSummary }
-    private var score: Int? { summary.score(rating: rating) }
     var body: some View {
+        let currentSummary = summary
+        let score = currentSummary.score(rating: rating)
         VStack(alignment: .leading, spacing: Space.xl) {
-            if showScore { scoreCard }
-            if showDetails { details }
+            if showScore { scoreCard(summary: currentSummary, score: score) }
+            if showDetails { details(summary: currentSummary) }
         }
     }
-    private var details: some View {
+    private func details(summary: FocusSummary) -> some View {
         VStack(alignment: .leading, spacing: Space.xl) {
             VStack(alignment: .leading, spacing: Space.md) {
                 HStack {
@@ -548,7 +552,7 @@ struct FocusReportView: View {
                     Spacer()
                     Text("AI判定 \(summary.coveragePercent)%").font(.caption).foregroundStyle(Palette.secondary)
                 }
-                FocusTimeline(session: session).frame(height: 24)
+                FocusTimeline(session: session, precomputedSummary: summary).frame(height: 24)
                 HStack {
                     Text("0:00"); Spacer(); Text(timeLabel(session.activeSeconds))
                 }.font(.caption2).monospacedDigit().foregroundStyle(Palette.secondary)
@@ -563,7 +567,7 @@ struct FocusReportView: View {
                 .font(.caption).foregroundStyle(Palette.secondary).lineSpacing(3)
         }
     }
-    private var scoreCard: some View {
+    private func scoreCard(summary: FocusSummary, score: Int?) -> some View {
         StageCard(padding: Space.lg) {
             HStack {
                 Text("集中スコア").font(.headline).foregroundStyle(.white.opacity(0.75))
@@ -651,8 +655,9 @@ struct FocusLegend: View {
 
 struct FocusTimeline: View {
     let session: FocusSession
+    var precomputedSummary: FocusSummary? = nil
     var body: some View {
-        let summary = session.focusSummary
+        let summary = precomputedSummary ?? session.focusSummary
         Canvas { context, size in
             context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Palette.line))
             guard session.activeSeconds > 0 else { return }

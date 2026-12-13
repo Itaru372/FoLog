@@ -16,7 +16,6 @@ import SwiftData
         clearStaleShield()
         container = openStore()
         FocusSupportLevel.migrate()
-        FoLogShortcuts.updateAppShortcutParameters()
     }
     var body: some Scene {
         WindowGroup {
@@ -35,7 +34,6 @@ struct RootView: View {
     @Environment(FocusCoordinator.self) private var focus
     @Environment(SocialService.self) private var social
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Query private var schedules: [FocusSchedule]
     @AppStorage("onboarded") private var onboarded = false
     let scheduleService: ScheduleService
     @State private var systemRouter = FoLogSystemRouter.shared
@@ -110,7 +108,21 @@ struct RootView: View {
         .sheet(item: $incomingSchedule) { schedule in SessionSetupView(scheduledMinutes: schedule.durationMinutes, scheduledSubject: Subject(rawValue: schedule.subject) ?? .unknown) }
         // While the room covers this view, the room presents the same message itself.
         .alert("お知らせ", isPresented: Binding(get: { focus.errorMessage != nil && !roomPresented }, set: { if !$0 { focus.errorMessage = nil } })) { Button("OK") { focus.errorMessage = nil } } message: { Text(focus.errorMessage ?? "") }
+        .task(priority: .utility) {
+            // Defer non-critical App Intents metadata sync until after the first frame appears.
+            await Task.yield()
+            FoLogShortcuts.updateAppShortcutParameters()
+        }
         .task {
+            let testingOrPreviewing: Bool = {
+                #if DEBUG
+                let args = ProcessInfo.processInfo.arguments
+                return args.contains("--ui-test") || args.contains("--design-preview")
+                #else
+                return false
+                #endif
+            }()
+            if !testingOrPreviewing { await Task.yield() }
             ClipFiles.removeLeftovers(in: context)
             await focus.attach(context)
             #if DEBUG
@@ -163,7 +175,11 @@ struct RootView: View {
                 }
             }
             #endif
-            scheduleService.onOpen = { id in incomingSchedule = schedules.first { $0.id == id } }
+            scheduleService.onOpen = { id in
+                var descriptor = FetchDescriptor<FocusSchedule>(predicate: #Predicate { $0.id == id })
+                descriptor.fetchLimit = 1
+                incomingSchedule = (try? context.fetch(descriptor))?.first
+            }
             scheduleService.onOpenFocus = { id in tab = 0; focus.openFocus(sessionID: id) }
             while !Task.isCancelled {
                 await social.refreshProfile()

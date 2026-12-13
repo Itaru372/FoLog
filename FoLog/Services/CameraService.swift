@@ -1,4 +1,5 @@
 import AVFoundation
+import Accelerate
 import ImageIO
 import UIKit
 import SwiftUI
@@ -19,6 +20,7 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "jp.folog.camera")
     private let lock = NSLock()
+    private let aiContext = CIContext(options: [.cacheIntermediates: false])
     private var pending: CheckedContinuation<Data?, Never>?
     private var configured = false
     private var captureRotation = CameraRotation.upright
@@ -31,7 +33,7 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     private var recordingError: Error?
     private var failedRecording = false
     var recordingFailed: Bool { lock.lock(); defer { lock.unlock() }; return failedRecording }
-    static let dimension = 768
+    static let dimension = 512
     func beginRecording(id: UUID) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             queue.async {
@@ -179,18 +181,23 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         guard let request else { return }
         // AI input stays in memory; the separate writer owns the user-requested clip.
         autoreleasepool {
+            let side = Self.dimension
             let image = CIImage(cvPixelBuffer: buffer).oriented(captureRotation.imageOrientation)
             let extent = image.extent
-            let scale = CGFloat(Self.dimension) / max(extent.width, extent.height)
+            let scale = CGFloat(side) / max(extent.width, extent.height)
             let scaled = image.transformed(by: .init(scaleX: scale, y: scale))
-            let rect = CGRect(x: 0, y: 0, width: Self.dimension, height: Self.dimension)
+            let rect = CGRect(x: 0, y: 0, width: side, height: side)
             let composed = scaled.composited(over: CIImage(color: .black).cropped(to: rect))
-            var rgba = [UInt8](repeating: 0, count: Self.dimension * Self.dimension * 4)
-            CIContext(options: [.cacheIntermediates: false]).render(composed, toBitmap: &rgba, rowBytes: Self.dimension * 4, bounds: rect, format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
-            var rgb = Data(count: Self.dimension * Self.dimension * 3)
-            rgb.withUnsafeMutableBytes { bytes in
-                let dst = bytes.bindMemory(to: UInt8.self)
-                for i in 0..<(Self.dimension * Self.dimension) { dst[i*3] = rgba[i*4]; dst[i*3+1] = rgba[i*4+1]; dst[i*3+2] = rgba[i*4+2] }
+            var rgba = [UInt8](repeating: 0, count: side * side * 4)
+            aiContext.render(composed, toBitmap: &rgba, rowBytes: side * 4, bounds: rect, format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
+            var rgb = Data(count: side * side * 3)
+            rgba.withUnsafeMutableBytes { srcRaw in
+                rgb.withUnsafeMutableBytes { dstRaw in
+                    guard let srcBase = srcRaw.baseAddress, let dstBase = dstRaw.baseAddress else { return }
+                    var src = vImage_Buffer(data: srcBase, height: vImagePixelCount(side), width: vImagePixelCount(side), rowBytes: side * 4)
+                    var dst = vImage_Buffer(data: dstBase, height: vImagePixelCount(side), width: vImagePixelCount(side), rowBytes: side * 3)
+                    vImageConvert_RGBA8888toRGB888(&src, &dst, vImage_Flags(kvImageNoFlags))
+                }
             }
             _ = rgba.withUnsafeMutableBytes { $0.initializeMemory(as: UInt8.self, repeating: 0) }
             request.resume(returning: rgb)

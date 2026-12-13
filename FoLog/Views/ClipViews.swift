@@ -1,21 +1,50 @@
 import SwiftUI
 import SwiftData
 import AVKit
+import ImageIO
 import UniformTypeIdentifiers
 
-// Decoded off the main thread and kept for the next time the same cover scrolls in.
+// Decoded at display size off the main thread and kept for reuse.
 enum ThumbnailCache {
     private static let cache = NSCache<NSURL, UIImage>()
     static func image(for url: URL?) async -> UIImage? {
         guard let url else { return nil }
         if let hit = cache.object(forKey: url as NSURL) { return hit }
-        let path = url.path
         let image = await Task.detached(priority: .userInitiated) {
-            UIImage(contentsOfFile: path)?.preparingForDisplay()
+            if let source = CGImageSourceCreateWithURL(url as CFURL, nil) {
+                let options: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceShouldCacheImmediately: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 540
+                ]
+                if let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) {
+                    return UIImage(cgImage: cgImage).preparingForDisplay()
+                }
+            }
+            return UIImage(contentsOfFile: url.path)?.preparingForDisplay()
         }.value
         if let image { cache.setObject(image, forKey: url as NSURL) }
         return image
     }
+}
+
+enum ClipPreviewSource: Equatable {
+    case file(URL)
+    case composition(AVAsset, id: UUID)
+    var id: String {
+        switch self {
+        case .file(let url): url.absoluteString
+        case .composition(_, let id): id.uuidString
+        }
+    }
+    var asset: AVAsset {
+        switch self {
+        case .file(let url): AVURLAsset(url: url)
+        case .composition(let asset, _): asset
+        }
+    }
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
 }
 
 struct ClipThumbnail: View {
@@ -75,7 +104,7 @@ struct DayClipView: View {
 }
 
 struct ClipPlayerSurface<Rail: View>: View {
-    let url: URL
+    let source: ClipPreviewSource
     var liked = false
     var title = ""
     var appleMusic: ClipMusicSelection?
@@ -116,9 +145,9 @@ struct ClipPlayerSurface<Rail: View>: View {
         .sensoryFeedback(.impact(weight: .light), trigger: likeFeedback)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: transportFeedback)
         .sensoryFeedback(.selection, trigger: seekFeedback)
-        .task(id: url) {
+        .task(id: source.id) {
             pausePlayback(); progress = 0; playbackError = nil; skipSoundtrack = false
-            let asset = AVURLAsset(url: url)
+            let asset = source.asset
             do {
                 duration = try await asset.load(.duration).seconds
                 guard !Task.isCancelled else { return }
@@ -293,7 +322,8 @@ struct ClipDetailView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var previewURL: URL?
+    @State private var previewSource: ClipPreviewSource?
+    @State private var exportedShareURL: URL?
     @State private var caption = ""
     @State private var captionSave: UUID?
     @State private var music: String?
@@ -334,8 +364,8 @@ struct ClipDetailView: View {
                     Spacer()
                     if !isDay, !clips.isEmpty { subjectMenu }
                 }
-                if let previewURL {
-                    ClipPlayerSurface(url: previewURL, liked: liked, title: isDay ? "" : caption,
+                if let previewSource {
+                    ClipPlayerSurface(source: previewSource, liked: liked, title: isDay ? "" : caption,
                                       appleMusic: appleMusic, pauseToken: pauseToken, onLike: { setLiked(true) }) { rail }
                 } else {
                     ZStack {
@@ -373,7 +403,7 @@ struct ClipDetailView: View {
                     if appleMusic == nil {
                         Button { prepareShare() } label: {
                             Label(working ? "準備中…" : "共有", systemImage: "square.and.arrow.up")
-                        }.buttonStyle(PrimaryButton()).disabled(working || previewURL == nil).accessibilityIdentifier("shareClip")
+                        }.buttonStyle(PrimaryButton()).disabled(working || previewSource == nil).accessibilityIdentifier("shareClip")
                     } else {
                         Label("Apple Musicの曲つきは共有できません。曲を外すと共有できます。", systemImage: "square.and.arrow.up.trianglebadge.exclamationmark")
                             .font(.footnote).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true)
@@ -425,7 +455,8 @@ struct ClipDetailView: View {
                 working = true
                 preparation?.cancel()
                 previewRequest = UUID()
-                previewURL = nil
+                previewSource = nil
+                exportedShareURL = nil
                 audioImport = Task {
                     do {
                         let file = try await ClipExporter.importAudio(url)
@@ -608,6 +639,7 @@ struct ClipDetailView: View {
             }
         }
         music = file; appleMusic = selection; pauseToken = UUID()
+        exportedShareURL = nil
         if old != file, let oldURL = ClipFiles.existing(old) { try? FileManager.default.removeItem(at: oldURL) }
         preparePreview()
         return true
@@ -616,17 +648,24 @@ struct ClipDetailView: View {
         preparation?.cancel()
         let request = UUID(); previewRequest = request
         let videos = clips.compactMap(\.videoURL)
-        previewURL = nil
+        previewSource = nil
+        exportedShareURL = nil
         guard !videos.isEmpty else { working = false; return }
-        if videos.count == 1, music == nil || appleMusic != nil { previewURL = videos[0]; working = false; return }
+        if videos.count == 1, music == nil || appleMusic != nil {
+            previewSource = .file(videos[0])
+            exportedShareURL = videos[0]
+            working = false
+            return
+        }
         working = true; error = nil
         let audio = appleMusic == nil ? ClipFiles.existing(music) : nil
         preparation = Task {
             defer { if previewRequest == request { working = false } }
             do {
-                let url = try await ClipExporter.export(videos: videos, music: audio)
-                guard !Task.isCancelled else { try? FileManager.default.removeItem(at: url); return }
-                temporaryFiles.append(url); previewURL = url
+                // Play the in-memory composition immediately without waiting for MP4 re-encoding.
+                let composition = try await ClipExporter.compose(videos: videos, music: audio)
+                guard !Task.isCancelled else { return }
+                previewSource = .composition(composition, id: request)
             } catch {
                 if !Task.isCancelled {
                     self.error = (error as? ClipError)?.errorDescription ?? "動画を準備できませんでした。"
@@ -635,8 +674,32 @@ struct ClipDetailView: View {
         }
     }
     private func prepareShare() {
-        guard appleMusic == nil, let previewURL, !working else { return }
-        share = .init(url: previewURL)
+        guard appleMusic == nil, previewSource != nil, !working else { return }
+        if let exportedShareURL { share = .init(url: exportedShareURL); return }
+        let videos = clips.compactMap(\.videoURL)
+        guard !videos.isEmpty else { return }
+        if videos.count == 1, music == nil {
+            exportedShareURL = videos[0]
+            share = .init(url: videos[0])
+            return
+        }
+        working = true; error = nil
+        let audio = ClipFiles.existing(music)
+        let request = previewRequest
+        preparation = Task {
+            defer { if previewRequest == request { working = false } }
+            do {
+                let url = try await ClipExporter.export(videos: videos, music: audio)
+                guard !Task.isCancelled else { try? FileManager.default.removeItem(at: url); return }
+                temporaryFiles.append(url)
+                exportedShareURL = url
+                share = .init(url: url)
+            } catch {
+                if !Task.isCancelled {
+                    self.error = (error as? ClipError)?.errorDescription ?? "動画を準備できませんでした。"
+                }
+            }
+        }
     }
     private func deleteClip() {
         guard let session = sessions.first else { return }

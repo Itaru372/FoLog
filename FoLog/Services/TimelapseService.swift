@@ -28,6 +28,10 @@ enum ClipFiles {
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }()
+    static func existingFileNames(in directory: URL = ClipFiles.directory) -> Set<String> {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        return Set(names)
+    }
     static func removeUnreferenced(keeping names: Set<String>, in directory: URL = ClipFiles.directory) {
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         for file in files where !names.contains(file.lastPathComponent) { try? FileManager.default.removeItem(at: file) }
@@ -38,7 +42,8 @@ enum ClipFiles {
         #else
         let hostingUnitTests = false
         #endif
-        guard !hostingUnitTests, let sessions = try? context.fetch(FetchDescriptor<FocusSession>()) else { return }
+        guard !hostingUnitTests, !existingFileNames().isEmpty,
+              let sessions = try? context.fetch(FetchDescriptor<FocusSession>()) else { return }
         removeUnreferenced(keeping: Set(sessions.flatMap(\.clipFiles)))
     }
     static func url(_ name: String?) -> URL? {
@@ -212,7 +217,7 @@ enum ClipError: LocalizedError {
 
 enum ClipExporter {
     // Compose only local media. No Apple Music / Spotify stream is captured or exported.
-    static func export(videos: [URL], music: URL? = nil) async throws -> URL {
+    static func compose(videos: [URL], music: URL? = nil) async throws -> AVMutableComposition {
         guard !videos.isEmpty else { throw ClipError.missing }
         let composition = AVMutableComposition()
         guard let track = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else { throw ClipError.write }
@@ -238,7 +243,19 @@ enum ClipExporter {
                 position = position + length
             }
         }
+        return composition
+    }
+    static func export(videos: [URL], music: URL? = nil) async throws -> URL {
+        let composition = try await compose(videos: videos, music: music)
         let destination = URL.temporaryDirectory.appending(path: "FoLog-\(UUID().uuidString).mp4")
+        if music == nil, let passthrough = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough) {
+            do {
+                try await passthrough.export(to: destination, as: .mp4)
+                return destination
+            } catch {
+                try? FileManager.default.removeItem(at: destination)
+            }
+        }
         guard let exporter = AVAssetExportSession(asset: composition, presetName: AVAssetExportPreset1280x720) else { throw ClipError.write }
         do { try await exporter.export(to: destination, as: .mp4) }
         catch { try? FileManager.default.removeItem(at: destination); throw error }
