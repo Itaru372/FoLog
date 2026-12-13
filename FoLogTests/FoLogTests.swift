@@ -1,6 +1,7 @@
 import XCTest
 import SwiftData
 import CoreImage
+import Security
 @testable import FoLog
 
 final class FoLogTests: XCTestCase {
@@ -784,6 +785,54 @@ final class FoLogTests: XCTestCase {
         XCTAssertEqual(social.shareStatus(identities[1], jobs: []), .shared)
     }
 
+    @MainActor func testSessionRestorationRetriesAfterTemporaryKeychainFailure() throws {
+        let suite = "FoLogTests.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let userID = UUID()
+        let store = AuthSessionStoreStub(userID: userID)
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+
+        store.unavailable = true
+        XCTAssertNil(SocialService(config: config, defaults: defaults, sessionStore: store).userID)
+        store.unavailable = false
+        XCTAssertEqual(SocialService(config: config, defaults: defaults, sessionStore: store).userID, userID)
+
+        store.data = nil
+        XCTAssertNil(SocialService(config: config, defaults: defaults, sessionStore: store).userID)
+        XCTAssertNil(SocialService(config: config, defaults: defaults, sessionStore: store).userID)
+        XCTAssertEqual(store.readCount, 3)
+    }
+
+    @MainActor func testSignOutRetriesKeychainDeletionWithoutRestoringSession() async throws {
+        let suite = "FoLogTests.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self, ShareJob.self,
+            configurations: .init(isStoredInMemoryOnly: true))
+        let userID = UUID()
+        let store = AuthSessionStoreStub(userID: userID)
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+        let social = SocialService(config: config, defaults: defaults, sessionStore: store) { request in
+            (Data(), HTTPURLResponse(url: try XCTUnwrap(request.url), statusCode: 204, httpVersion: nil, headerFields: nil)!)
+        }
+        XCTAssertEqual(social.userID, userID)
+
+        store.unavailable = true
+        await social.signOut(context: container.mainContext)
+        XCTAssertNil(social.userID)
+        XCTAssertNotNil(store.data)
+        XCTAssertNil(SocialService(config: config, defaults: defaults, sessionStore: store).userID)
+        XCTAssertNotNil(store.data)
+
+        store.unavailable = false
+        XCTAssertNil(SocialService(config: config, defaults: defaults, sessionStore: store).userID)
+        XCTAssertNil(store.data)
+        XCTAssertNil(SocialService(config: config, defaults: defaults, sessionStore: store).userID)
+        XCTAssertEqual(store.deleteCount, 3)
+        XCTAssertEqual(store.readCount, 1)
+    }
+
     @MainActor func testActivitySharingIsRememberedForEachAccountUntilSignOut() async throws {
         let suite = "FoLogTests.\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -1119,6 +1168,98 @@ final class FoLogTests: XCTestCase {
         await social.createInvite()
         XCTAssertNil(social.userID)
         XCTAssertEqual(social.errorMessage, SocialError.expired.localizedDescription)
+    }
+
+    func testTokenChoiceConstraintResolvesAndConsumesDeterministicTail() {
+        var constraint = TokenChoiceConstraint(choices: [[1, 2, 10, 11, 12], [1, 3, 20, 21, 22]], endToken: 99)
+        XCTAssertFalse(constraint.isResolved)
+        XCTAssertNil(constraint.resolvedTokens)
+        let prefix = constraint.consumeDeterministicTokens()
+        XCTAssertEqual(prefix, [1])
+        XCTAssertEqual(constraint.allowedTokens, [2, 3])
+        constraint.accept(2)
+        XCTAssertTrue(constraint.isResolved)
+        XCTAssertEqual(constraint.resolvedTokens, [1, 2, 10, 11, 12])
+        XCTAssertEqual(constraint.consumeDeterministicTokens(), [10, 11, 12])
+        XCTAssertEqual(constraint.allowedTokens, [99])
+    }
+
+    func testDeskFrameGateSkipsStaticClearFramesUpToMaxAndResetsOnMotionOrUnclear() {
+        var gate = DeskFrameGate()
+        let clear = DeskResult(activity: .study, subject: .math, cue: .engaged)
+        XCTAssertNil(gate.cachedResult(usable: true, motion: 0.001))
+        gate.record(clear)
+        XCTAssertEqual(gate.cachedResult(usable: true, motion: 0.002), clear)
+        XCTAssertEqual(gate.cachedResult(usable: true, motion: 0.002), clear)
+        // Forces periodic refresh after maxConsecutiveSkips.
+        XCTAssertNil(gate.cachedResult(usable: true, motion: 0.002))
+        // Unusable or high-motion frames bypass cache.
+        gate.record(clear)
+        XCTAssertNil(gate.cachedResult(usable: false, motion: 0.001))
+        XCTAssertNil(gate.cachedResult(usable: true, motion: 0.02))
+        // Unclear results do not populate cache.
+        gate.record(DeskResult(activity: .unknown, subject: .unknown, cue: .unclear))
+        XCTAssertNil(gate.cachedResult(usable: true, motion: 0.001))
+    }
+
+    func testAsyncSingleFlightSharesConcurrentLoadAndRetriesAfterFailure() async throws {
+        actor Counter {
+            var count = 0
+            func next() -> Int { count += 1; return count }
+        }
+        enum StubError: Error { case boom }
+
+        let flight = AsyncSingleFlight<Int>()
+        let counter = Counter()
+        async let first = flight.load {
+            try await Task.sleep(for: .milliseconds(40))
+            return await counter.next()
+        }
+        async let second = flight.load {
+            await counter.next()
+        }
+        let values = try await [first, second]
+        let loadCount = await counter.count
+        XCTAssertEqual(values, [1, 1])
+        XCTAssertEqual(loadCount, 1)
+
+        let failing = AsyncSingleFlight<Int>()
+        let failCounter = Counter()
+        do {
+            _ = try await failing.load {
+                _ = await failCounter.next()
+                throw StubError.boom
+            }
+            XCTFail("Expected load to fail")
+        } catch StubError.boom {}
+        let recovered = try await failing.load { await failCounter.next() }
+        XCTAssertEqual(recovered, 2)
+    }
+}
+
+private final class AuthSessionStoreStub: AuthSessionStore {
+    var data: Data?
+    var unavailable = false
+    private(set) var readCount = 0
+    private(set) var deleteCount = 0
+
+    init(userID: UUID) {
+        data = Data(#"{"access_token":"test-token","refresh_token":"test-refresh","expires_at":4102444800,"user":{"id":"\#(userID)"}}"#.utf8)
+    }
+
+    func read() throws -> Data? {
+        readCount += 1
+        if unavailable { throw NSError(domain: NSOSStatusErrorDomain, code: Int(errSecInteractionNotAllowed)) }
+        return data
+    }
+
+    func write(_ data: Data) throws { self.data = data }
+
+    func delete() -> Bool {
+        deleteCount += 1
+        guard !unavailable else { return false }
+        data = nil
+        return true
     }
 }
 

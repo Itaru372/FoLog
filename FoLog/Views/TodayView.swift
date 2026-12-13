@@ -38,7 +38,7 @@ struct TodayView: View {
                    zoom: zoom, onRevealed: onProgressRevealed)
             .safeAreaInset(edge: .bottom, spacing: 0) { dock }
             .background {
-                StageField()
+                StageField(animated: focus.active == nil)
                     .clipShape(.rect(topLeadingRadius: Radius.stage, topTrailingRadius: Radius.stage))
                     .ignoresSafeArea(edges: [.bottom, .horizontal])
             }
@@ -144,7 +144,8 @@ private struct TodayStage: View {
 
     var body: some View {
         let sessions = started.filter { $0.endedAt != nil }
-        let clips = sessions.filter { $0.videoURL != nil }
+        let existingFiles = ClipFiles.existingFileNames()
+        let clips = sessions.filter { $0.videoFile.map(existingFiles.contains) == true }
         let totalSeconds = sessions.reduce(0) { $0 + $1.activeSeconds }
         let pendingSeconds = sessions.first { $0.id == pendingSessionID }?.activeSeconds ?? 0
         let compact = verticalSizeClass == .compact

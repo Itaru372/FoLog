@@ -23,11 +23,39 @@ private struct DeskJSONProcessor: LogitProcessor {
     }
     mutating func didSample(token: MLXArray) { constraint.accept(token.item(Int.self)) }
 }
+// Deduplicates concurrent async loads across actor reentrancy and retries if an attempt fails.
+actor AsyncSingleFlight<Value: Sendable> {
+    private var loaded: Value?
+    private var inFlight: (id: UUID, task: Task<Value, Error>)?
+
+    func load(_ operation: @escaping @Sendable () async throws -> Value) async throws -> Value {
+        if let loaded { return loaded }
+        if let current = inFlight {
+            let value = try await current.task.value
+            loaded = value
+            return value
+        }
+        let id = UUID()
+        let task = Task { try await operation() }
+        inFlight = (id, task)
+        do {
+            let value = try await task.value
+            loaded = value
+            if inFlight?.id == id { inFlight = nil }
+            return value
+        } catch {
+            if inFlight?.id == id { inFlight = nil }
+            throw error
+        }
+    }
+}
+
 actor MLXService {
     private struct LoadedModel: Sendable {
         let container: MLXLMCommon.ModelContainer
         let deskChoices: TokenChoiceConstraint?
     }
+    private let loader = AsyncSingleFlight<LoadedModel>()
     private var loadedModel: LoadedModel?
     private let choice: AIModelChoice
     init(choice: AIModelChoice = .current) { self.choice = choice }
@@ -37,9 +65,14 @@ actor MLXService {
         throw NSError(domain: "FoLog", code: 2, userInfo: [NSLocalizedDescriptionKey: "画像AIは実機のiPhoneで使えます。シミュレーターではタイマーだけ使えます。"])
         #else
         guard loadedModel == nil else { return }
-        guard choice.downloaded else { throw NSError(domain: "FoLog", code: 1, userInfo: [NSLocalizedDescriptionKey: "設定の「AI自動分類」からダウンロードしてください。"] ) }
-        Memory.cacheLimit = 32 * 1024 * 1024
-        loadedModel = try await Self.loadLocalModel(choice.directory)
+        let choice = self.choice
+        loadedModel = try await loader.load {
+            guard choice.downloaded else {
+                throw NSError(domain: "FoLog", code: 1, userInfo: [NSLocalizedDescriptionKey: "設定の「AI自動分類」からダウンロードしてください。"])
+            }
+            Memory.cacheLimit = 32 * 1024 * 1024
+            return try await Self.loadLocalModel(choice.directory)
+        }
         #endif
     }
     func classify(_ rgb: Data) async throws -> DeskResult {
@@ -76,6 +109,17 @@ actor MLXService {
             for await item in stream {
                 guard token == cancellation.token(), !Task.isCancelled else { throw CancellationError() }
                 if case .chunk(let chunk) = item { text += chunk }
+                // Once the accumulated prefix uniquely identifies one candidate, return the resolved JSON immediately.
+                let emitted = context.tokenizer.encode(text: text, addSpecialTokens: false)
+                var probe = deskChoices
+                var valid = true
+                for id in emitted {
+                    if probe.allowedTokens.contains(id) { probe.accept(id) }
+                    else { valid = false; break }
+                }
+                if valid, let resolved = probe.resolvedTokens {
+                    return context.tokenizer.decode(tokens: resolved)
+                }
             }
             return text
         }

@@ -308,4 +308,18 @@ final class ClipTests: XCTestCase {
         XCTAssertNil(ClipFiles.url("../private.mp4"))
         XCTAssertEqual(clipDuration(4500), "1時間15分")
     }
+
+    func testClipCompositionBuildsInMemoryAndPassthroughExportsJoinedVideos() async throws {
+        let first = UUID(), second = UUID()
+        defer { remove(first); remove(second) }
+        let a = try await clip(first), b = try await clip(second)
+        let videos = try [XCTUnwrap(ClipFiles.existing(a.video)), XCTUnwrap(ClipFiles.existing(b.video))]
+        let composition = try await ClipExporter.compose(videos: videos)
+        let compDuration = try await composition.load(.duration).seconds
+        XCTAssertEqual(compDuration, a.duration + b.duration, accuracy: 0.07)
+        let exported = try await ClipExporter.export(videos: videos)
+        defer { try? FileManager.default.removeItem(at: exported) }
+        let exportedDuration = try await AVURLAsset(url: exported).load(.duration).seconds
+        XCTAssertEqual(exportedDuration, a.duration + b.duration, accuracy: 0.07)
+    }
 }
