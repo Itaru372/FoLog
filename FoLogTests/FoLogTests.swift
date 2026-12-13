@@ -1226,6 +1226,92 @@ final class FoLogTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: bMusicURL.path))
     }
 
+    @MainActor func testDeletingNonAnchorSameStartTimeSiblingDoesNotResurrectItsDaySettings() throws {
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let sameStart = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_780_000_000)).addingTimeInterval(3600)
+
+        let rawA = FocusSession(targetMinutes: 25)
+        let rawB = FocusSession(targetMinutes: 25)
+        for session in [rawA, rawB] {
+            session.startedAt = sameStart
+            session.endedAt = sameStart.addingTimeInterval(300)
+            context.insert(session)
+        }
+        let ordered = [rawA, rawB].sorted(by: FocusSession.dayOrder)
+        let first = ordered[0], second = ordered[1]
+
+        let staleMusicName = "stale-\(UUID().uuidString).m4a"
+        let staleMusicURL = try XCTUnwrap(ClipFiles.url(staleMusicName))
+        try Data([1, 2, 3]).write(to: staleMusicURL)
+        defer { try? FileManager.default.removeItem(at: staleMusicURL) }
+
+        first.dayCaption = "Aのメモ"
+        second.dayMusicFile = staleMusicName
+        second.dayClipLiked = true
+        try context.save()
+
+        XCTAssertEqual(ClipDetailView(sessions: [first, second], isDay: true).dayAnchor?.id, first.id)
+
+        try FocusSession.delete(second, in: context, calendar: calendar)
+        XCTAssertEqual(first.dayCaption, "Aのメモ")
+        XCTAssertNil(first.dayClipLiked)
+        XCTAssertNil(first.dayMusicFile)
+        XCTAssertNil(first.dayAppleMusicData)
+        XCTAssertEqual(ClipDetailView(sessions: [first], isDay: true).dayAnchor?.id, first.id)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: staleMusicURL.path))
+    }
+
+    @MainActor func testRemovingDaySoundtrackClearsLegacySiblingAndStaysSilentWhenViewRecreated() throws {
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let sameStart = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_780_000_000)).addingTimeInterval(3600)
+
+        let rawA = FocusSession(targetMinutes: 25)
+        let rawB = FocusSession(targetMinutes: 25)
+        for session in [rawA, rawB] {
+            session.startedAt = sameStart
+            session.endedAt = sameStart.addingTimeInterval(300)
+            context.insert(session)
+        }
+        let ordered = [rawA, rawB].sorted(by: FocusSession.dayOrder)
+        let first = ordered[0], second = ordered[1]
+
+        let siblingMusicName = "sibling-\(UUID().uuidString).m4a"
+        let siblingMusicURL = try XCTUnwrap(ClipFiles.url(siblingMusicName))
+        try Data([8, 9]).write(to: siblingMusicURL)
+        defer { try? FileManager.default.removeItem(at: siblingMusicURL) }
+
+        first.dayAppleMusicData = Data([1, 2, 3])
+        second.dayMusicFile = siblingMusicName
+        try context.save()
+
+        XCTAssertEqual(ClipDetailView(sessions: [first, second], isDay: true).dayAnchor?.id, first.id)
+
+        let unused = try FocusSession.setDaySoundtrack(file: nil, selection: nil, in: [first, second], context: context)
+        for file in unused { if let url = ClipFiles.existing(file) { try? FileManager.default.removeItem(at: url) } }
+
+        XCTAssertEqual(unused, [siblingMusicName])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: siblingMusicURL.path))
+
+        let recreatedForward = ClipDetailView(sessions: [first, second], isDay: true)
+        let recreatedReverse = ClipDetailView(sessions: [second, first], isDay: true)
+        XCTAssertNil(recreatedForward.dayAnchor?.dayMusicFile)
+        XCTAssertNil(recreatedForward.dayAnchor?.dayAppleMusicData)
+        XCTAssertNil(recreatedReverse.dayAnchor?.dayMusicFile)
+        XCTAssertNil(recreatedReverse.dayAnchor?.dayAppleMusicData)
+        XCTAssertNil(first.dayMusicFile)
+        XCTAssertNil(first.dayAppleMusicData)
+        XCTAssertNil(second.dayMusicFile)
+        XCTAssertNil(second.dayAppleMusicData)
+    }
+
     @MainActor func testLogSummaryGroupsDaysOnceAndCountsOnlyFinishedLogs() throws {
         let container = try ModelContainer(for: FocusSession.self, DeskObservation.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true))

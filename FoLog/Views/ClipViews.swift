@@ -623,38 +623,64 @@ struct ClipDetailView: View {
             .accessibilityValue(score.map { "スコア \($0)" } ?? "スコアなし")
     }
 
-    private func persist() { do { try context.save() } catch { self.error = "保存できませんでした。" } }
+    private func persist() {
+        do {
+            if isDay {
+                let unused = try FocusSession.normalizeDayAnchor(in: sessions, context: context)
+                for file in unused { if let url = ClipFiles.existing(file) { try? FileManager.default.removeItem(at: url) } }
+            } else {
+                try context.save()
+            }
+        } catch { self.error = "保存できませんでした。" }
+    }
     @discardableResult private func setLiked(_ value: Bool) -> Bool {
-        guard let session = isDay ? dayAnchor : sessions.first else { return false }
-        let old = isDay ? session.dayClipLiked : session.clipLiked
-        if isDay { session.dayClipLiked = value } else { session.clipLiked = value }
+        if isDay {
+            guard dayAnchor != nil else { return false }
+            do {
+                let unused = try FocusSession.setDayLiked(value, in: sessions, context: context)
+                for file in unused { if let url = ClipFiles.existing(file) { try? FileManager.default.removeItem(at: url) } }
+                return true
+            } catch {
+                self.error = "いいねを保存できませんでした。"
+                return false
+            }
+        }
+        guard let session = sessions.first else { return false }
+        let old = session.clipLiked
+        session.clipLiked = value
         do { try context.save(); return true }
         catch {
-            if isDay { session.dayClipLiked = old } else { session.clipLiked = old }
+            session.clipLiked = old
             self.error = "いいねを保存できませんでした。"
             return false
         }
     }
     @discardableResult private func changeSoundtrack(file: String?, selection: ClipMusicSelection?) -> Bool {
         let old = music
-        if let session = isDay ? dayAnchor : sessions.first {
-            let oldData = isDay ? session.dayAppleMusicData : session.appleMusicData
+        var unusedFiles: [String] = []
+        if isDay {
             do {
-                let data = try selection.map { try JSONEncoder().encode($0) }
-                if isDay { session.dayMusicFile = file; session.dayAppleMusicData = data }
-                else { session.musicFile = file; session.appleMusicData = data }
-                try context.save()
-            }
-            catch {
-                if isDay { session.dayMusicFile = old; session.dayAppleMusicData = oldData }
-                else { session.musicFile = old; session.appleMusicData = oldData }
+                unusedFiles = try FocusSession.setDaySoundtrack(file: file, selection: selection, in: sessions, context: context)
+            } catch {
                 if file != old, let url = ClipFiles.existing(file) { try? FileManager.default.removeItem(at: url) }
                 self.error = "保存できませんでした。"; return false
             }
+        } else if let session = sessions.first {
+            let oldData = session.appleMusicData
+            do {
+                let data = try selection.map { try JSONEncoder().encode($0) }
+                session.musicFile = file; session.appleMusicData = data
+                try context.save()
+            } catch {
+                session.musicFile = old; session.appleMusicData = oldData
+                if file != old, let url = ClipFiles.existing(file) { try? FileManager.default.removeItem(at: url) }
+                self.error = "保存できませんでした。"; return false
+            }
+            if old != file, let old { unusedFiles = [old] }
         }
         music = file; appleMusic = selection; pauseToken = UUID()
         exportedShareURL = nil
-        if old != file, let oldURL = ClipFiles.existing(old) { try? FileManager.default.removeItem(at: oldURL) }
+        for unused in unusedFiles { if let url = ClipFiles.existing(unused) { try? FileManager.default.removeItem(at: url) } }
         preparePreview()
         return true
     }

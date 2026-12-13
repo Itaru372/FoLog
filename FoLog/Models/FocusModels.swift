@@ -127,6 +127,27 @@ struct TokenChoiceConstraint: Sendable {
     }
 }
 extension FocusSession {
+    private struct DaySettingsSnapshot {
+        let session: FocusSession
+        let caption: String?
+        let liked: Bool?
+        let musicFile: String?
+        let appleMusicData: Data?
+        init(_ session: FocusSession) {
+            self.session = session
+            caption = session.dayCaption
+            liked = session.dayClipLiked
+            musicFile = session.dayMusicFile
+            appleMusicData = session.dayAppleMusicData
+        }
+        func restore() {
+            session.dayCaption = caption
+            session.dayClipLiked = liked
+            session.dayMusicFile = musicFile
+            session.dayAppleMusicData = appleMusicData
+        }
+    }
+
     var hasDaySettings: Bool {
         dayCaption != nil || dayClipLiked != nil || dayMusicFile != nil || dayAppleMusicData != nil
     }
@@ -141,6 +162,50 @@ extension FocusSession {
         return sorted.first { $0.startedAt == earliest.startedAt && $0.hasDaySettings } ?? earliest
     }
 
+    // Mutates the active day anchor and clears any legacy day settings left on equal-startedAt
+    // siblings so later edits or soundtrack removals never fall back to a stale sibling.
+    // Returns audio filenames that are no longer referenced in `sessions` and can be deleted.
+    @MainActor private static func updateDayAnchor(in sessions: [FocusSession], context: ModelContext,
+                                                   mutate: (FocusSession) -> Void) throws -> [String] {
+        guard let anchor = dayAnchor(in: sessions) else { return [] }
+        let duplicates = sessions.filter { $0.id != anchor.id && $0.startedAt == anchor.startedAt }
+        let backups = ([anchor] + duplicates).map(DaySettingsSnapshot.init)
+        let candidateFiles = Set(backups.compactMap(\.musicFile))
+
+        mutate(anchor)
+        for sibling in duplicates {
+            sibling.dayCaption = nil
+            sibling.dayClipLiked = nil
+            sibling.dayMusicFile = nil
+            sibling.dayAppleMusicData = nil
+        }
+        do {
+            try context.save()
+        } catch {
+            for backup in backups { backup.restore() }
+            throw error
+        }
+        let stillReferenced = Set(sessions.flatMap { [$0.musicFile, $0.dayMusicFile].compactMap { $0 } })
+        return candidateFiles.filter { !stillReferenced.contains($0) }.sorted()
+    }
+
+    @MainActor static func normalizeDayAnchor(in sessions: [FocusSession], context: ModelContext) throws -> [String] {
+        try updateDayAnchor(in: sessions, context: context) { _ in }
+    }
+
+    @MainActor static func setDayLiked(_ value: Bool, in sessions: [FocusSession], context: ModelContext) throws -> [String] {
+        try updateDayAnchor(in: sessions, context: context) { $0.dayClipLiked = value }
+    }
+
+    @MainActor static func setDaySoundtrack(file: String?, selection: ClipMusicSelection?,
+                                            in sessions: [FocusSession], context: ModelContext) throws -> [String] {
+        let data = try selection.map { try JSONEncoder().encode($0) }
+        return try updateDayAnchor(in: sessions, context: context) {
+            $0.dayMusicFile = file
+            $0.dayAppleMusicData = data
+        }
+    }
+
     // Removes the log, its observations and its files. The day's memo, music and like sit on the
     // day's earliest log, so they are handed to the next one before that log goes.
     @MainActor static func delete(_ session: FocusSession, in context: ModelContext, calendar: Calendar = .current) throws {
@@ -152,9 +217,9 @@ extension FocusSession {
         })).sorted(by: dayOrder)
         var files = [session.videoFile ?? ClipFiles.video(id).lastPathComponent,
                      session.thumbnailFile ?? ClipFiles.thumbnail(id).lastPathComponent, session.musicFile]
+        let anchor = dayAnchor(in: day)
         let remaining = day.filter { $0.id != id }
-        let isEarliest = day.contains { $0.id == id } && day.first?.startedAt == session.startedAt
-        let heir = isEarliest ? dayAnchor(in: remaining) : nil
+        let heir = anchor?.id == id ? dayAnchor(in: remaining) : nil
         if let heir {
             heir.dayCaption = heir.dayCaption ?? session.dayCaption
             heir.dayClipLiked = heir.dayClipLiked ?? session.dayClipLiked
