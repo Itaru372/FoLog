@@ -6,7 +6,12 @@ import UniformTypeIdentifiers
 
 // Decoded at display size off the main thread and kept for reuse.
 enum ThumbnailCache {
-    private static let cache = NSCache<NSURL, UIImage>()
+    private static let cache: NSCache<NSURL, UIImage> = {
+        let c = NSCache<NSURL, UIImage>()
+        c.countLimit = 80
+        c.totalCostLimit = 64 * 1024 * 1024
+        return c
+    }()
     static func image(for url: URL?) async -> UIImage? {
         guard let url else { return nil }
         if let hit = cache.object(forKey: url as NSURL) { return hit }
@@ -24,7 +29,10 @@ enum ThumbnailCache {
             }
             return UIImage(contentsOfFile: url.path)?.preparingForDisplay()
         }.value
-        if let image { cache.setObject(image, forKey: url as NSURL) }
+        if let image {
+            let cost = Int(image.size.width * image.scale * image.size.height * image.scale * 4)
+            cache.setObject(image, forKey: url as NSURL, cost: max(1, cost))
+        }
         return image
     }
 }
@@ -341,7 +349,10 @@ struct ClipDetailView: View {
     @State private var audioImport: Task<Void, Never>?
     @State private var previewRequest = UUID()
     @State private var heartFeedback = 0
-    private var clips: [FocusSession] { sessions.filter { $0.videoURL != nil }.sorted { $0.startedAt < $1.startedAt } }
+    private func computeClips(existingFiles: Set<String> = ClipFiles.existingFileNames()) -> [FocusSession] {
+        sessions.filter { $0.videoFile.map(existingFiles.contains) == true }.sorted { $0.startedAt < $1.startedAt }
+    }
+    private var clips: [FocusSession] { computeClips() }
     private var seconds: Double { sessions.reduce(0) { $0 + $1.activeSeconds } }
     private var likeAnchor: FocusSession? { sessions.min { $0.startedAt < $1.startedAt } }
     private var liked: Bool { isDay ? likeAnchor?.dayClipLiked == true : sessions.first?.clipLiked == true }
@@ -356,37 +367,40 @@ struct ClipDetailView: View {
     }
 
     var body: some View {
+        let existingFiles = ClipFiles.existingFileNames()
+        let currentClips = computeClips(existingFiles: existingFiles)
+        let firstThumbURL = currentClips.first?.thumbnailFile.flatMap { existingFiles.contains($0) ? ClipFiles.url($0) : nil }
         ScrollView {
             VStack(alignment: .leading, spacing: Space.lg) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(clipDuration(seconds)).font(.display(44)).tracking(-1)
                         .lineLimit(1).minimumScaleFactor(0.6)
                     Spacer()
-                    if !isDay, !clips.isEmpty { subjectMenu }
+                    if !isDay, !currentClips.isEmpty { subjectMenu }
                 }
                 if let previewSource {
                     ClipPlayerSurface(source: previewSource, liked: liked, title: isDay ? "" : caption,
                                       appleMusic: appleMusic, pauseToken: pauseToken, onLike: { setLiked(true) }) { rail }
                 } else {
                     ZStack {
-                        ClipThumbnail(url: clips.first?.thumbnailURL)
+                        ClipThumbnail(url: firstThumbURL)
                         if working || creationState == "creating" {
                             VStack(spacing: Space.sm) {
                                 ProgressView().tint(.white)
                                 Text("動画をつくっています").font(.subheadline.bold()).foregroundStyle(.white)
                             }.padding(Space.lg).glass(in: RoundedRectangle(cornerRadius: Radius.lg)).environment(\.colorScheme, .dark)
                         } else {
-                            Text(!clips.isEmpty ? "動画を開けませんでした" : creationState == "failed" ? "動画を保存できませんでした" : "動画なし")
+                            Text(!currentClips.isEmpty ? "動画を開けませんでした" : creationState == "failed" ? "動画を保存できませんでした" : "動画なし")
                                 .font(.subheadline.bold()).padding(.horizontal, Space.md).frame(minHeight: 44).glass()
                         }
                     }.frame(height: 320).clipShape(.rect(cornerRadius: Radius.xl))
-                        .overlay(alignment: .bottomTrailing) { if !clips.isEmpty { rail.padding(Space.sm) } }
+                        .overlay(alignment: .bottomTrailing) { if !currentClips.isEmpty { rail.padding(Space.sm) } }
                 }
-                if !clips.isEmpty {
+                if !currentClips.isEmpty {
                     if isDay {
                         ScrollView(.horizontal) {
                             HStack(spacing: 10) {
-                                ForEach(clips) { session in
+                                ForEach(currentClips) { session in
                                     let subject = session.clipSubject == .unknown ? "記録" : session.clipSubject.label
                                     NavigationLink { ClipDetailView(sessions: [session]) } label: {
                                         Text("\(subject) \(session.durationLabel)")
@@ -411,7 +425,7 @@ struct ClipDetailView: View {
                 }
                 if let error {
                     Text(error).font(.footnote).foregroundStyle(Palette.secondary)
-                    if !clips.isEmpty { Button("もう一度") { preparePreview() }.font(.subheadline.bold()).tapTarget() }
+                    if !currentClips.isEmpty { Button("もう一度") { preparePreview() }.font(.subheadline.bold()).tapTarget() }
                 }
                 if !isDay, let session = sessions.first { recordStrip(session) }
             }.padding(.horizontal, Space.lg).padding(.bottom, Space.xl).readableContent()
@@ -596,7 +610,7 @@ struct ClipDetailView: View {
                     Text("スコア").font(.caption2.weight(.semibold)).foregroundStyle(Palette.secondary)
                 }.frame(minWidth: 56)
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    FocusTimeline(session: session).frame(height: 14)
+                    FocusTimeline(session: session, precomputedSummary: summary).frame(height: 14)
                     Text([summary.focusPercent.map { "集中 \($0)%（推定）" }, RatingScale.label(session.selfRating).map { "実感 " + $0 }]
                         .compactMap { $0 }.joined(separator: " · ").ifEmpty("記録を見る"))
                         .font(.caption.weight(.semibold)).foregroundStyle(Palette.secondary)

@@ -57,7 +57,7 @@ struct ReflectionView: View {
                 }
             }
         }.fologSheet().onAppear { rating = session.selfRating }
-            .alert("保存について", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) { Button("OK") {} } message: { Text(saveError ?? "") }
+            .messageAlert("保存について", message: $saveError)
     }
 
     // What was just recorded, then one question answered with one drag.
@@ -198,9 +198,11 @@ struct RecordsSummary {
     let finished: [FocusSession]
     let week: [(date: Date, minutes: Double)]
     let clipDays: [ClipDay]
+    let existingFiles: Set<String>
 
     // `sessions` arrive newest first, so a day's cover is its latest video.
     init(sessions: [FocusSession], now: Date = .now, calendar: Calendar = .current, existingFiles: Set<String> = ClipFiles.existingFileNames()) {
+        self.existingFiles = existingFiles
         finished = sessions.filter { $0.endedAt != nil }
         var seconds: [Date: Double] = [:]
         var covers: [Date: URL?] = [:]
@@ -222,7 +224,7 @@ struct RecordsSummary {
 struct RecordsView: View {
     @Environment(\.modelContext) private var context
     @Environment(SocialService.self) private var social
-    @Query(sort: \FocusSession.startedAt, order: .reverse) private var sessions: [FocusSession]
+    @Query(filter: #Predicate<FocusSession> { $0.endedAt != nil }, sort: \FocusSession.startedAt, order: .reverse) private var sessions: [FocusSession]
     @AppStorage("weeklyGoal") private var weeklyGoal = 300
     @State private var deleting: FocusSession?
     @State private var removing = false
@@ -243,7 +245,7 @@ struct RecordsView: View {
                         } else {
                             ForEach(summary.finished) { session in
                                 NavigationLink(value: RecordRoute.session(session.id)) {
-                                    SessionRow(session: session)
+                                    SessionRow(session: session, existingFiles: summary.existingFiles)
                                         .padding(.horizontal, 14).padding(.vertical, Space.xs)
                                         .background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
                                 }.buttonStyle(TactileSelection())
@@ -265,7 +267,7 @@ struct RecordsView: View {
             .background(Palette.background)
             .navigationTitle("ログ")
             .navigationDestination(for: RecordRoute.self) { route in destination(route, in: summary.finished) }
-            .alert("削除できませんでした", isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) { Button("OK") {} } message: { Text(deleteError ?? "") }
+            .messageAlert("削除できませんでした", message: $deleteError)
             .socialAlert(when: deleteError == nil)
         }
     }
@@ -436,7 +438,7 @@ struct SessionDetailView: View {
         }.background(Palette.background).navigationTitle(session.title).navigationBarTitleDisplayMode(.inline)
         .onChange(of: session.selfRating) { _, _ in do { try context.save() } catch { errorMessage = "保存できませんでした。" } }
         .sheet(item: $selected) { observation in CorrectionView(observation: observation) }
-        .alert("保存について", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) { Button("OK") {} } message: { Text(errorMessage ?? "") }
+        .messageAlert("保存について", message: $errorMessage)
         .socialAlert(when: errorMessage == nil)
     }
 }
@@ -514,7 +516,7 @@ struct CorrectionView: View {
         }
         .presentationDetents([.medium, .large])
         .onAppear { focusState = observation.focusState; activity = Activity(rawValue: observation.activity) ?? .unknown; subject = Subject(rawValue: observation.subject) ?? .unknown }
-        .alert("お知らせ", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) { Button("OK") {} } message: { Text(errorMessage ?? "") }
+        .messageAlert("お知らせ", message: $errorMessage)
     }
     private func save() {
         observation.activity = activity.rawValue; observation.subject = subject.rawValue; observation.source = "manual"
@@ -526,7 +528,6 @@ struct CorrectionView: View {
 struct FocusReportView: View {
     let session: FocusSession
     let rating: Int?
-    var showScore = true
     var showDetails = true
     var compact = false
     // Count the score up once, the first time it is shown after a session.
@@ -540,7 +541,7 @@ struct FocusReportView: View {
         let currentSummary = summary
         let score = currentSummary.score(rating: rating)
         VStack(alignment: .leading, spacing: Space.xl) {
-            if showScore { scoreCard(summary: currentSummary, score: score) }
+            scoreCard(summary: currentSummary, score: score)
             if showDetails { details(summary: currentSummary) }
         }
     }
