@@ -350,12 +350,12 @@ struct ClipDetailView: View {
     @State private var previewRequest = UUID()
     @State private var heartFeedback = 0
     private func computeClips(existingFiles: Set<String> = ClipFiles.existingFileNames()) -> [FocusSession] {
-        sessions.filter { $0.videoFile.map(existingFiles.contains) == true }.sorted { $0.startedAt < $1.startedAt }
+        sessions.filter { $0.videoFile.map(existingFiles.contains) == true }.sorted(by: FocusSession.dayOrder)
     }
     private var clips: [FocusSession] { computeClips() }
     private var seconds: Double { sessions.reduce(0) { $0 + $1.activeSeconds } }
-    private var likeAnchor: FocusSession? { sessions.min { $0.startedAt < $1.startedAt } }
-    private var liked: Bool { isDay ? likeAnchor?.dayClipLiked == true : sessions.first?.clipLiked == true }
+    var dayAnchor: FocusSession? { FocusSession.dayAnchor(in: sessions) }
+    private var liked: Bool { isDay ? dayAnchor?.dayClipLiked == true : sessions.first?.clipLiked == true }
     private var creationState: String? { sessions.first?.clipState }
     private var title: String {
         guard let date = sessions.first?.startedAt else { return "動画" }
@@ -363,7 +363,7 @@ struct ClipDetailView: View {
         return date.formatted(.dateTime.month().day().weekday().locale(Locale(identifier: "ja_JP")))
     }
     private var storedCaption: String {
-        isDay ? likeAnchor?.dayCaption ?? ClipCaption.day(subjects: sessions.map(\.clipSubject)) : sessions.first?.displayCaption ?? ""
+        isDay ? dayAnchor?.dayCaption ?? ClipCaption.day(subjects: sessions.map(\.clipSubject)) : sessions.first?.displayCaption ?? ""
     }
 
     var body: some View {
@@ -443,19 +443,19 @@ struct ClipDetailView: View {
         }
         .task {
             caption = storedCaption
-            music = isDay ? likeAnchor?.dayMusicFile : sessions.first?.musicFile
-            appleMusic = ClipMusicSelection.decode(isDay ? likeAnchor?.dayAppleMusicData : sessions.first?.appleMusicData)
+            music = isDay ? dayAnchor?.dayMusicFile : sessions.first?.musicFile
+            appleMusic = ClipMusicSelection.decode(isDay ? dayAnchor?.dayAppleMusicData : sessions.first?.appleMusicData)
             preparePreview()
         }
         .onChange(of: sessions.map(\.videoFile)) { _, _ in
-            if isDay, likeAnchor?.dayCaption == nil { caption = ClipCaption.day(subjects: sessions.map(\.clipSubject)) }
+            if isDay, dayAnchor?.dayCaption == nil { caption = ClipCaption.day(subjects: sessions.map(\.clipSubject)) }
             preparePreview()
         }
         .onChange(of: caption) { _, value in
             if value.count > 160 { caption = String(value.prefix(160)); return }
             // Loading the stored text is not an edit.
             guard value != storedCaption else { return }
-            if isDay { likeAnchor?.dayCaption = value } else { sessions.first?.clipCaption = value }
+            if isDay { dayAnchor?.dayCaption = value } else { sessions.first?.clipCaption = value }
             captionSave = UUID()
         }
         // Typing stays smooth: write once the keyboard has rested for a moment.
@@ -625,7 +625,7 @@ struct ClipDetailView: View {
 
     private func persist() { do { try context.save() } catch { self.error = "保存できませんでした。" } }
     @discardableResult private func setLiked(_ value: Bool) -> Bool {
-        guard let session = isDay ? likeAnchor : sessions.first else { return false }
+        guard let session = isDay ? dayAnchor : sessions.first else { return false }
         let old = isDay ? session.dayClipLiked : session.clipLiked
         if isDay { session.dayClipLiked = value } else { session.clipLiked = value }
         do { try context.save(); return true }
@@ -637,7 +637,7 @@ struct ClipDetailView: View {
     }
     @discardableResult private func changeSoundtrack(file: String?, selection: ClipMusicSelection?) -> Bool {
         let old = music
-        if let session = isDay ? likeAnchor : sessions.first {
+        if let session = isDay ? dayAnchor : sessions.first {
             let oldData = isDay ? session.dayAppleMusicData : session.appleMusicData
             do {
                 let data = try selection.map { try JSONEncoder().encode($0) }
