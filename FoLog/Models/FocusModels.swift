@@ -127,6 +127,20 @@ struct TokenChoiceConstraint: Sendable {
     }
 }
 extension FocusSession {
+    var hasDaySettings: Bool {
+        dayCaption != nil || dayClipLiked != nil || dayMusicFile != nil || dayAppleMusicData != nil
+    }
+    static func dayOrder(_ lhs: FocusSession, _ rhs: FocusSession) -> Bool {
+        lhs.startedAt == rhs.startedAt ? lhs.id.uuidString < rhs.id.uuidString : lhs.startedAt < rhs.startedAt
+    }
+    // Day-level edits live on the day's earliest log. If legacy data saved them on an
+    // equal-startedAt sibling, keep picking that sibling so existing edits stay visible.
+    static func dayAnchor(in sessions: [FocusSession]) -> FocusSession? {
+        let sorted = sessions.sorted(by: dayOrder)
+        guard let earliest = sorted.first else { return nil }
+        return sorted.first { $0.startedAt == earliest.startedAt && $0.hasDaySettings } ?? earliest
+    }
+
     // Removes the log, its observations and its files. The day's memo, music and like sit on the
     // day's earliest log, so they are handed to the next one before that log goes.
     @MainActor static func delete(_ session: FocusSession, in context: ModelContext, calendar: Calendar = .current) throws {
@@ -135,10 +149,12 @@ extension FocusSession {
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
         let day = try context.fetch(FetchDescriptor<FocusSession>(predicate: #Predicate {
             $0.startedAt >= start && $0.startedAt < end && $0.endedAt != nil
-        }, sortBy: [SortDescriptor(\.startedAt), SortDescriptor(\.id)]))
+        })).sorted(by: dayOrder)
         var files = [session.videoFile ?? ClipFiles.video(id).lastPathComponent,
                      session.thumbnailFile ?? ClipFiles.thumbnail(id).lastPathComponent, session.musicFile]
-        let heir = day.first?.id == id ? day.dropFirst().first : nil
+        let remaining = day.filter { $0.id != id }
+        let isEarliest = day.contains { $0.id == id } && day.first?.startedAt == session.startedAt
+        let heir = isEarliest ? dayAnchor(in: remaining) : nil
         if let heir {
             heir.dayCaption = heir.dayCaption ?? session.dayCaption
             heir.dayClipLiked = heir.dayClipLiked ?? session.dayClipLiked
@@ -146,8 +162,8 @@ extension FocusSession {
         if let heir, heir.dayMusicFile == nil, heir.dayAppleMusicData == nil {
             heir.dayMusicFile = session.dayMusicFile
             heir.dayAppleMusicData = session.dayAppleMusicData
-        } else if !day.contains(where: { $0.id != id && $0.dayMusicFile == session.dayMusicFile }) {
-            files.append(session.dayMusicFile)
+        } else if let dayMusic = session.dayMusicFile, !remaining.contains(where: { $0.dayMusicFile == dayMusic }) {
+            files.append(dayMusic)
         }
         context.delete(session)
         do { try context.save() } catch { context.rollback(); throw error }
