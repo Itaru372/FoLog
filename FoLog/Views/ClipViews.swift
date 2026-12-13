@@ -6,12 +6,7 @@ import UniformTypeIdentifiers
 
 // Decoded at display size off the main thread and kept for reuse.
 enum ThumbnailCache {
-    private static let cache: NSCache<NSURL, UIImage> = {
-        let c = NSCache<NSURL, UIImage>()
-        c.countLimit = 80
-        c.totalCostLimit = 64 * 1024 * 1024
-        return c
-    }()
+    private static let cache = NSCache<NSURL, UIImage>()
     static func image(for url: URL?) async -> UIImage? {
         guard let url else { return nil }
         if let hit = cache.object(forKey: url as NSURL) { return hit }
@@ -29,10 +24,7 @@ enum ThumbnailCache {
             }
             return UIImage(contentsOfFile: url.path)?.preparingForDisplay()
         }.value
-        if let image {
-            let cost = Int(image.size.width * image.scale * image.size.height * image.scale * 4)
-            cache.setObject(image, forKey: url as NSURL, cost: max(1, cost))
-        }
+        if let image { cache.setObject(image, forKey: url as NSURL) }
         return image
     }
 }
@@ -349,13 +341,10 @@ struct ClipDetailView: View {
     @State private var audioImport: Task<Void, Never>?
     @State private var previewRequest = UUID()
     @State private var heartFeedback = 0
-    private func computeClips(existingFiles: Set<String> = ClipFiles.existingFileNames()) -> [FocusSession] {
-        sessions.filter { $0.videoFile.map(existingFiles.contains) == true }.sorted(by: FocusSession.dayOrder)
-    }
-    private var clips: [FocusSession] { computeClips() }
+    private var clips: [FocusSession] { sessions.filter { $0.videoURL != nil }.sorted { $0.startedAt < $1.startedAt } }
     private var seconds: Double { sessions.reduce(0) { $0 + $1.activeSeconds } }
-    var dayAnchor: FocusSession? { FocusSession.dayAnchor(in: sessions) }
-    private var liked: Bool { isDay ? dayAnchor?.dayClipLiked == true : sessions.first?.clipLiked == true }
+    private var likeAnchor: FocusSession? { sessions.min { $0.startedAt < $1.startedAt } }
+    private var liked: Bool { isDay ? likeAnchor?.dayClipLiked == true : sessions.first?.clipLiked == true }
     private var creationState: String? { sessions.first?.clipState }
     private var title: String {
         guard let date = sessions.first?.startedAt else { return "動画" }
@@ -363,44 +352,41 @@ struct ClipDetailView: View {
         return date.formatted(.dateTime.month().day().weekday().locale(Locale(identifier: "ja_JP")))
     }
     private var storedCaption: String {
-        isDay ? dayAnchor?.dayCaption ?? ClipCaption.day(subjects: sessions.map(\.clipSubject)) : sessions.first?.displayCaption ?? ""
+        isDay ? likeAnchor?.dayCaption ?? ClipCaption.day(subjects: sessions.map(\.clipSubject)) : sessions.first?.displayCaption ?? ""
     }
 
     var body: some View {
-        let existingFiles = ClipFiles.existingFileNames()
-        let currentClips = computeClips(existingFiles: existingFiles)
-        let firstThumbURL = currentClips.first?.thumbnailFile.flatMap { existingFiles.contains($0) ? ClipFiles.url($0) : nil }
         ScrollView {
             VStack(alignment: .leading, spacing: Space.lg) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(clipDuration(seconds)).font(.display(44)).tracking(-1)
                         .lineLimit(1).minimumScaleFactor(0.6)
                     Spacer()
-                    if !isDay, !currentClips.isEmpty { subjectMenu }
+                    if !isDay, !clips.isEmpty { subjectMenu }
                 }
                 if let previewSource {
                     ClipPlayerSurface(source: previewSource, liked: liked, title: isDay ? "" : caption,
                                       appleMusic: appleMusic, pauseToken: pauseToken, onLike: { setLiked(true) }) { rail }
                 } else {
                     ZStack {
-                        ClipThumbnail(url: firstThumbURL)
+                        ClipThumbnail(url: clips.first?.thumbnailURL)
                         if working || creationState == "creating" {
                             VStack(spacing: Space.sm) {
                                 ProgressView().tint(.white)
                                 Text("動画をつくっています").font(.subheadline.bold()).foregroundStyle(.white)
                             }.padding(Space.lg).glass(in: RoundedRectangle(cornerRadius: Radius.lg)).environment(\.colorScheme, .dark)
                         } else {
-                            Text(!currentClips.isEmpty ? "動画を開けませんでした" : creationState == "failed" ? "動画を保存できませんでした" : "動画なし")
+                            Text(!clips.isEmpty ? "動画を開けませんでした" : creationState == "failed" ? "動画を保存できませんでした" : "動画なし")
                                 .font(.subheadline.bold()).padding(.horizontal, Space.md).frame(minHeight: 44).glass()
                         }
                     }.frame(height: 320).clipShape(.rect(cornerRadius: Radius.xl))
-                        .overlay(alignment: .bottomTrailing) { if !currentClips.isEmpty { rail.padding(Space.sm) } }
+                        .overlay(alignment: .bottomTrailing) { if !clips.isEmpty { rail.padding(Space.sm) } }
                 }
-                if !currentClips.isEmpty {
+                if !clips.isEmpty {
                     if isDay {
                         ScrollView(.horizontal) {
                             HStack(spacing: 10) {
-                                ForEach(currentClips) { session in
+                                ForEach(clips) { session in
                                     let subject = session.clipSubject == .unknown ? "記録" : session.clipSubject.label
                                     NavigationLink { ClipDetailView(sessions: [session]) } label: {
                                         Text("\(subject) \(session.durationLabel)")
@@ -425,7 +411,7 @@ struct ClipDetailView: View {
                 }
                 if let error {
                     Text(error).font(.footnote).foregroundStyle(Palette.secondary)
-                    if !currentClips.isEmpty { Button("もう一度") { preparePreview() }.font(.subheadline.bold()).tapTarget() }
+                    if !clips.isEmpty { Button("もう一度") { preparePreview() }.font(.subheadline.bold()).tapTarget() }
                 }
                 if !isDay, let session = sessions.first { recordStrip(session) }
             }.padding(.horizontal, Space.lg).padding(.bottom, Space.xl).readableContent()
@@ -443,19 +429,19 @@ struct ClipDetailView: View {
         }
         .task {
             caption = storedCaption
-            music = isDay ? dayAnchor?.dayMusicFile : sessions.first?.musicFile
-            appleMusic = ClipMusicSelection.decode(isDay ? dayAnchor?.dayAppleMusicData : sessions.first?.appleMusicData)
+            music = isDay ? likeAnchor?.dayMusicFile : sessions.first?.musicFile
+            appleMusic = ClipMusicSelection.decode(isDay ? likeAnchor?.dayAppleMusicData : sessions.first?.appleMusicData)
             preparePreview()
         }
         .onChange(of: sessions.map(\.videoFile)) { _, _ in
-            if isDay, dayAnchor?.dayCaption == nil { caption = ClipCaption.day(subjects: sessions.map(\.clipSubject)) }
+            if isDay, likeAnchor?.dayCaption == nil { caption = ClipCaption.day(subjects: sessions.map(\.clipSubject)) }
             preparePreview()
         }
         .onChange(of: caption) { _, value in
             if value.count > 160 { caption = String(value.prefix(160)); return }
             // Loading the stored text is not an edit.
             guard value != storedCaption else { return }
-            if isDay { dayAnchor?.dayCaption = value } else { sessions.first?.clipCaption = value }
+            if isDay { likeAnchor?.dayCaption = value } else { sessions.first?.clipCaption = value }
             captionSave = UUID()
         }
         // Typing stays smooth: write once the keyboard has rested for a moment.
@@ -610,7 +596,7 @@ struct ClipDetailView: View {
                     Text("スコア").font(.caption2.weight(.semibold)).foregroundStyle(Palette.secondary)
                 }.frame(minWidth: 56)
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    FocusTimeline(session: session, precomputedSummary: summary).frame(height: 14)
+                    FocusTimeline(session: session).frame(height: 14)
                     Text([summary.focusPercent.map { "集中 \($0)%（推定）" }, RatingScale.label(session.selfRating).map { "実感 " + $0 }]
                         .compactMap { $0 }.joined(separator: " · ").ifEmpty("記録を見る"))
                         .font(.caption.weight(.semibold)).foregroundStyle(Palette.secondary)
@@ -623,64 +609,38 @@ struct ClipDetailView: View {
             .accessibilityValue(score.map { "スコア \($0)" } ?? "スコアなし")
     }
 
-    private func persist() {
-        do {
-            if isDay {
-                let unused = try FocusSession.normalizeDayAnchor(in: sessions, context: context)
-                for file in unused { if let url = ClipFiles.existing(file) { try? FileManager.default.removeItem(at: url) } }
-            } else {
-                try context.save()
-            }
-        } catch { self.error = "保存できませんでした。" }
-    }
+    private func persist() { do { try context.save() } catch { self.error = "保存できませんでした。" } }
     @discardableResult private func setLiked(_ value: Bool) -> Bool {
-        if isDay {
-            guard dayAnchor != nil else { return false }
-            do {
-                let unused = try FocusSession.setDayLiked(value, in: sessions, context: context)
-                for file in unused { if let url = ClipFiles.existing(file) { try? FileManager.default.removeItem(at: url) } }
-                return true
-            } catch {
-                self.error = "いいねを保存できませんでした。"
-                return false
-            }
-        }
-        guard let session = sessions.first else { return false }
-        let old = session.clipLiked
-        session.clipLiked = value
+        guard let session = isDay ? likeAnchor : sessions.first else { return false }
+        let old = isDay ? session.dayClipLiked : session.clipLiked
+        if isDay { session.dayClipLiked = value } else { session.clipLiked = value }
         do { try context.save(); return true }
         catch {
-            session.clipLiked = old
+            if isDay { session.dayClipLiked = old } else { session.clipLiked = old }
             self.error = "いいねを保存できませんでした。"
             return false
         }
     }
     @discardableResult private func changeSoundtrack(file: String?, selection: ClipMusicSelection?) -> Bool {
         let old = music
-        var unusedFiles: [String] = []
-        if isDay {
-            do {
-                unusedFiles = try FocusSession.setDaySoundtrack(file: file, selection: selection, in: sessions, context: context)
-            } catch {
-                if file != old, let url = ClipFiles.existing(file) { try? FileManager.default.removeItem(at: url) }
-                self.error = "保存できませんでした。"; return false
-            }
-        } else if let session = sessions.first {
-            let oldData = session.appleMusicData
+        if let session = isDay ? likeAnchor : sessions.first {
+            let oldData = isDay ? session.dayAppleMusicData : session.appleMusicData
             do {
                 let data = try selection.map { try JSONEncoder().encode($0) }
-                session.musicFile = file; session.appleMusicData = data
+                if isDay { session.dayMusicFile = file; session.dayAppleMusicData = data }
+                else { session.musicFile = file; session.appleMusicData = data }
                 try context.save()
-            } catch {
-                session.musicFile = old; session.appleMusicData = oldData
+            }
+            catch {
+                if isDay { session.dayMusicFile = old; session.dayAppleMusicData = oldData }
+                else { session.musicFile = old; session.appleMusicData = oldData }
                 if file != old, let url = ClipFiles.existing(file) { try? FileManager.default.removeItem(at: url) }
                 self.error = "保存できませんでした。"; return false
             }
-            if old != file, let old { unusedFiles = [old] }
         }
         music = file; appleMusic = selection; pauseToken = UUID()
         exportedShareURL = nil
-        for unused in unusedFiles { if let url = ClipFiles.existing(unused) { try? FileManager.default.removeItem(at: url) } }
+        if old != file, let oldURL = ClipFiles.existing(old) { try? FileManager.default.removeItem(at: oldURL) }
         preparePreview()
         return true
     }

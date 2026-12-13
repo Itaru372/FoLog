@@ -38,7 +38,7 @@ struct SchedulesView: View {
                 }
                 .sheet(isPresented: $adding) { ScheduleEditor(service: service) }
                 .sheet(item: $editing) { schedule in ScheduleEditor(service: service, existing: schedule) }
-                .messageAlert("予定の通知", message: $errorMessage)
+                .alert("予定の通知", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) { Button("OK") {} } message: { Text(errorMessage ?? "") }
         }.calendarSheet()
     }
     private func persistAndNotify() {
@@ -94,8 +94,8 @@ struct ScheduleEditor: View {
                 ToolbarItem(placement: .confirmationAction) { Button("保存") { save() }.disabled(days.isEmpty || title.trimmingCharacters(in: .whitespaces).isEmpty) }
             }
         }.calendarSheet().onAppear { if let existing { title = existing.title; days = Set(existing.weekdays); minutes = existing.durationMinutes; subject = Subject(rawValue: existing.subject) ?? .unknown; time = Calendar.current.date(from: DateComponents(hour: existing.hour, minute: existing.minute)) ?? .now } }
-            .messageAlert("保存できませんでした", message: $saveFailure)
-            .messageAlert("予定は保存しました", message: $savedNotice, button: "閉じる") { dismiss() }
+            .alert("保存できませんでした", isPresented: Binding(get: { saveFailure != nil }, set: { if !$0 { saveFailure = nil } })) { Button("OK") {} } message: { Text(saveFailure ?? "") }
+            .alert("予定は保存しました", isPresented: Binding(get: { savedNotice != nil }, set: { if !$0 { savedNotice = nil } })) { Button("閉じる") { dismiss() } } message: { Text(savedNotice ?? "") }
     }
     private func save() {
         let components = Calendar.current.dateComponents([.hour, .minute], from: time)

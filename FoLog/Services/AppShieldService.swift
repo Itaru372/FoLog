@@ -12,14 +12,11 @@ import Observation
 }
 
 @Observable @MainActor final class ScreenTimeShield: AppShield {
-    private static let encoder = JSONEncoder()
-    private static let decoder = JSONDecoder()
     static let shared = ScreenTimeShield()
     private static let key = "focusBlockSelection"
     private static let blockedKey = "focusBlockApplied"
     static func clearStaleBlock() {
         guard UserDefaults.standard.bool(forKey: blockedKey) else { return }
-        shared.refresh()
         shared.unblock()
     }
     private(set) var authorized = AuthorizationCenter.shared.authorizationStatus == .approved
@@ -27,7 +24,7 @@ import Observation
     var selection: FamilyActivitySelection {
         didSet {
             guard selection != oldValue else { return }
-            defaults.set(try? Self.encoder.encode(selection), forKey: Self.key)
+            defaults.set(try? JSONEncoder().encode(selection), forKey: Self.key)
         }
     }
     @ObservationIgnored private let store = ManagedSettingsStore(named: .init("jp.folog.focus"))
@@ -35,7 +32,7 @@ import Observation
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        selection = defaults.data(forKey: Self.key).flatMap { try? Self.decoder.decode(FamilyActivitySelection.self, from: $0) } ?? .init()
+        selection = defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(FamilyActivitySelection.self, from: $0) } ?? .init()
     }
 
     var selectedCount: Int { selection.applicationTokens.count + selection.categoryTokens.count + selection.webDomainTokens.count }
@@ -61,7 +58,6 @@ import Observation
     }
     // Clears only FoLog's own store; limits set elsewhere on the iPhone stay as they are.
     func unblock() {
-        refresh()
         guard authorized else { return }
         store.clearAllSettings()
         defaults.set(false, forKey: Self.blockedKey)

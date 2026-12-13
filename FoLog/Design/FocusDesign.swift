@@ -1,16 +1,6 @@
 import SwiftUI
 import UIKit
 
-enum LaunchFlags {
-    static var previewing: Bool {
-        #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("--design-preview")
-        #else
-        false
-        #endif
-    }
-}
-
 // MARK: - Tokens
 
 enum Palette {
@@ -156,14 +146,6 @@ extension View {
     func tapTarget() -> some View {
         frame(minWidth: 44, minHeight: 44).contentShape(.rect)
     }
-
-    func messageAlert(_ title: String, message: Binding<String?>, button: String = "OK", onDismiss: (() -> Void)? = nil) -> some View {
-        alert(title, isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } })) {
-            Button(button) { onDismiss?() }
-        } message: {
-            Text(message.wrappedValue ?? "")
-        }
-    }
 }
 
 // Use the space offered by the window, including while it is being resized.
@@ -188,13 +170,14 @@ struct AdaptiveColumns<Content: View>: View {
 
 // The one yellow action: start recording, or come back to it.
 struct ShutterButton: ButtonStyle {
+    var compact = false
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(.title3, design: .rounded, weight: .black))
+            .font(.system(compact ? .headline : .title3, design: .rounded, weight: .black))
             .foregroundStyle(Palette.onYellow)
-            .frame(maxWidth: .infinity, minHeight: 60)
-            .padding(.horizontal, 20)
+            .frame(maxWidth: compact ? nil : .infinity, minHeight: compact ? 44 : 60)
+            .padding(.horizontal, compact ? 18 : 20)
             .contentShape(.capsule)
             .glass(tint: Palette.yellow, interactive: true)
             .opacity(enabled ? 1 : 0.5)
@@ -330,9 +313,7 @@ struct LocalProfile: Equatable {
     var name = ""
     var avatar = 0
     static func sanitized(name: String, avatar: Int) -> LocalProfile {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let bounded = String(trimmed.prefix(30)).trimmingCharacters(in: .whitespacesAndNewlines)
-        return LocalProfile(name: bounded, avatar: max(0, min(3, avatar)))
+        LocalProfile(name: String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30)), avatar: max(0, min(3, avatar)))
     }
     static func key(_ userID: UUID?) -> String { "folog.profile." + (userID?.uuidString ?? "local") }
     static func hasSavedProfile(userID: UUID, defaults: UserDefaults) -> Bool {
@@ -404,35 +385,18 @@ struct SubjectTile: View {
 
 struct SessionRow: View {
     let session: FocusSession
-    var existingFiles: Set<String>? = nil
     private var subject: Subject { Subject(rawValue: session.plannedSubject) ?? .unknown }
     var body: some View {
-        let summary = session.focusSummary
-        let title = session.title
-        let hasVideo = if let existingFiles {
-            session.videoFile.map(existingFiles.contains) == true
-        } else {
-            session.videoURL != nil
-        }
-        let thumbURL: URL? = if hasVideo {
-            if let existingFiles {
-                session.thumbnailFile.flatMap { existingFiles.contains($0) ? ClipFiles.url($0) : nil }
-            } else {
-                session.thumbnailURL
-            }
-        } else {
-            nil
-        }
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 14) {
-                symbol(hasVideo: hasVideo, thumbURL: thumbURL)
-                labels(summary: summary, title: title)
+                symbol
+                labels
                 Spacer(minLength: 4)
                 duration
             }
             VStack(alignment: .leading, spacing: 12) {
-                HStack { symbol(hasVideo: hasVideo, thumbURL: thumbURL); Spacer(); duration }
-                labels(summary: summary, title: title)
+                HStack { symbol; Spacer(); duration }
+                labels
             }
         }.padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
@@ -440,17 +404,18 @@ struct SessionRow: View {
     private var duration: some View {
         Text(session.durationLabel).font(.system(.title3, design: .rounded, weight: .black)).monospacedDigit().fixedSize()
     }
-    @ViewBuilder private func symbol(hasVideo: Bool, thumbURL: URL?) -> some View {
-        if hasVideo {
-            ClipThumbnail(url: thumbURL).frame(width: 56, height: 72).clipShape(.rect(cornerRadius: Radius.sm))
-                .accessibilityHidden(true)
-        } else {
-            SubjectTile(subject: subject)
+    private var symbol: some View {
+        Group {
+            if session.videoURL != nil {
+                ClipThumbnail(url: session.thumbnailURL).frame(width: 56, height: 72).clipShape(.rect(cornerRadius: Radius.sm))
+                    .accessibilityHidden(true)
+            } else { SubjectTile(subject: subject) }
         }
     }
-    private func labels(summary: FocusSummary, title: String) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.headline).fixedSize(horizontal: false, vertical: true)
+    private var labels: some View {
+        let summary = session.focusSummary
+        return VStack(alignment: .leading, spacing: 5) {
+            Text(session.title).font(.headline).fixedSize(horizontal: false, vertical: true)
             Text(session.startedAt, format: .dateTime.month().day().hour().minute()).font(.caption).foregroundStyle(Palette.secondary)
             if let score = summary.score(rating: session.selfRating) { Text("集中スコア \(score) · \(summary.focusPercent ?? 0)%").font(.caption.bold()).foregroundStyle(Palette.interactive) }
             if let label = RatingScale.label(session.selfRating) {
@@ -484,75 +449,11 @@ struct MinuteSlider: View {
     var bounds: ClosedRange<Int> = 5...180
     var step = 5
     var identifier = "minuteSlider"
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    private var presets: [Int] {
-        (bounds.upperBound <= 30 ? [5, 10, 15, 30] : [15, 25, 50]).filter { bounds.contains($0) }
-    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(title).font(.headline)
-                    valueLabel
-                }
-            } else {
-                HStack {
-                    Text(title).font(.headline)
-                    Spacer()
-                    valueLabel
-                }
-            }
-            HStack(spacing: 12) {
-                adjustmentButton("減らす", systemImage: "minus", delta: -step)
-                Slider(value: Binding(get: { Double(minutes) }, set: { minutes = Int($0.rounded()) }),
-                       in: Double(bounds.lowerBound)...Double(bounds.upperBound), step: Double(step)) {
-                    Text(title)
-                }.tint(Palette.interactive)
-                    .accessibilityValue(durationLabel(minutes))
-                    .accessibilityIdentifier(identifier)
-                adjustmentButton("増やす", systemImage: "plus", delta: step)
-            }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { presetButtons }
-                VStack(alignment: .leading, spacing: 8) { presetButtons }
-            }
-        }.sensoryFeedback(.selection, trigger: minutes)
-    }
-    private var valueLabel: some View {
-        Text(durationLabel(minutes)).font(.system(.title2, design: .rounded, weight: .black))
-            .monospacedDigit().contentTransition(.numericText())
-            .lineLimit(1).minimumScaleFactor(0.5)
-            .accessibilityIdentifier(identifier + "Value")
-    }
-    private var presetButtons: some View {
-        ForEach(presets, id: \.self) { value in
-            Button { minutes = value } label: {
-                Text(durationLabel(value)).font(.subheadline.bold()).lineLimit(1)
-                    .frame(maxWidth: .infinity, minHeight: 44).padding(.horizontal, 8)
-                    .foregroundStyle(minutes == value ? Palette.onYellow : Palette.ink)
-                    .background(minutes == value ? Palette.yellow : Palette.background, in: Capsule())
-            }.buttonStyle(.plain).accessibilityLabel(title + " " + durationLabel(value))
-                .accessibilityAddTraits(minutes == value ? .isSelected : [])
-        }
-    }
-    private func adjustmentButton(_ label: String, systemImage: String, delta: Int) -> some View {
-        Button {
-            let ticks = Double(minutes - bounds.lowerBound) / Double(step)
-            let next = delta > 0 ? Int(floor(ticks)) + 1 : Int(ceil(ticks)) - 1
-            minutes = min(bounds.upperBound, max(bounds.lowerBound, bounds.lowerBound + next * step))
-        } label: {
-            Image(systemName: systemImage).font(.body.bold()).frame(width: 44, height: 44)
-                .background(Palette.background, in: Circle())
-        }.buttonStyle(.plain).accessibilityLabel(title + "を" + String(step) + "分" + label)
-            .accessibilityIdentifier(identifier + (delta > 0 ? "Increase" : "Decrease"))
-            .disabled(delta > 0 ? minutes >= bounds.upperBound : minutes <= bounds.lowerBound)
-    }
-    private func durationLabel(_ value: Int) -> String {
-        let hours = value / 60, remainder = value % 60
-        if hours == 0 { return "\(remainder)分" }
-        return remainder == 0 ? "\(hours)時間" : "\(hours)時間\(remainder)分"
+        GoalTimeControl(title: title, minutes: $minutes, bounds: bounds, step: step,
+                        presets: (bounds.upperBound <= 30 ? [5, 10, 15, 30] : [15, 25, 50]).filter { bounds.contains($0) },
+                        identifier: identifier, sliderIdentifier: identifier, isGoal: false)
     }
 }
 
@@ -641,5 +542,83 @@ struct FocusDurationPicker: View {
         Text("\(value)分").font(.system(.body, design: .rounded, weight: .bold))
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge).lineLimit(1).minimumScaleFactor(0.7)
             .frame(width: width, height: 48)
+    }
+}
+
+struct GoalTimeControl: View {
+    let title: String
+    @Binding var minutes: Int
+    let bounds: ClosedRange<Int>
+    let step: Int
+    let presets: [Int]
+    let identifier: String
+    var sliderIdentifier: String? = nil
+    var isGoal = true
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(title).font(.headline)
+                    valueLabel
+                }
+            } else {
+                HStack {
+                    Text(title).font(.headline)
+                    Spacer()
+                    valueLabel
+                }
+            }
+            HStack(spacing: 12) {
+                adjustmentButton("減らす", systemImage: "minus", delta: -step)
+                Slider(value: Binding(get: { Double(minutes) }, set: { minutes = Int($0.rounded()) }),
+                       in: Double(bounds.lowerBound)...Double(bounds.upperBound), step: Double(step)) {
+                    Text(isGoal ? title + "の目標" : title)
+                }.tint(Palette.interactive)
+                    .accessibilityValue(durationLabel(minutes))
+                    .accessibilityIdentifier(sliderIdentifier ?? identifier + "Slider")
+                adjustmentButton("増やす", systemImage: "plus", delta: step)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { presetButtons }
+                VStack(alignment: .leading, spacing: 8) { presetButtons }
+            }
+        }.sensoryFeedback(.selection, trigger: minutes)
+    }
+    private var valueLabel: some View {
+        Text(durationLabel(minutes)).font(.system(.title2, design: .rounded, weight: .black))
+            .monospacedDigit().contentTransition(.numericText())
+            .lineLimit(1).minimumScaleFactor(0.5)
+            .accessibilityIdentifier(identifier + "Value")
+    }
+    private var presetButtons: some View {
+        ForEach(presets, id: \.self) { value in
+            Button { minutes = value } label: {
+                Text(durationLabel(value)).font(.subheadline.bold()).lineLimit(1)
+                    .frame(maxWidth: .infinity, minHeight: 44).padding(.horizontal, 8)
+                    .foregroundStyle(minutes == value ? Palette.onYellow : Palette.ink)
+                    .background(minutes == value ? Palette.yellow : Palette.background, in: Capsule())
+            }.buttonStyle(.plain).accessibilityLabel((isGoal ? title + "の目標 " : title + " ") + durationLabel(value))
+                .accessibilityAddTraits(minutes == value ? .isSelected : [])
+        }
+    }
+    private func adjustmentButton(_ label: String, systemImage: String, delta: Int) -> some View {
+        Button {
+            // Existing goals are preserved until edited; then land on the next tick.
+            let ticks = Double(minutes - bounds.lowerBound) / Double(step)
+            let next = delta > 0 ? Int(floor(ticks)) + 1 : Int(ceil(ticks)) - 1
+            minutes = min(bounds.upperBound, max(bounds.lowerBound, bounds.lowerBound + next * step))
+        } label: {
+            Image(systemName: systemImage).font(.body.bold()).frame(width: 44, height: 44)
+                .background(Palette.background, in: Circle())
+        }.buttonStyle(.plain).accessibilityLabel((isGoal ? title + "の目標を" : title + "を") + String(step) + "分" + label)
+            .accessibilityIdentifier(identifier + (delta > 0 ? "Increase" : "Decrease"))
+            .disabled(delta > 0 ? minutes >= bounds.upperBound : minutes <= bounds.lowerBound)
+    }
+    private func durationLabel(_ value: Int) -> String {
+        let hours = value / 60, remainder = value % 60
+        if hours == 0 { return "\(remainder)分" }
+        return remainder == 0 ? "\(hours)時間" : "\(hours)時間\(remainder)分"
     }
 }

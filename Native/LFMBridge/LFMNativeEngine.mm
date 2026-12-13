@@ -121,10 +121,15 @@ struct ScreenJumpPlan {
     bool ready = false;
 };
 
-struct PrefixCacheEntry {
+struct PrefixCache {
     std::string key;
     llama_pos nPast = 0;
     std::vector<uint8_t> stateData;
+    void clear() {
+        key.clear();
+        nPast = 0;
+        stateData.clear();
+    }
 };
 
 std::vector<llama_token> tokenizeText(const llama_vocab *vocab, const std::string &text, bool addSpecial, bool parseSpecial) {
@@ -176,38 +181,20 @@ static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv
     mtmd_context *_vision;
     std::atomic_bool _cancelled;
     std::chrono::steady_clock::time_point _deadline;
-    std::vector<PrefixCacheEntry> _prefixCache;
-    std::string _livePrefixKey;
-    llama_pos _livePrefixPast;
-    llama_batch _scratchBatch;
-    int32_t _scratchBatchCapacity;
-    bool _scratchBatchInitialized;
+    PrefixCache _prefixCache;
     DeskJumpPlan _deskPlan;
     ScreenJumpPlan _screenPlan;
 }
 - (instancetype)init {
     if ((self = [super init])) {
         _cancelled = false;
-        _livePrefixPast = 0;
-        _scratchBatchCapacity = 0;
-        _scratchBatchInitialized = false;
         static dispatch_once_t once;
         dispatch_once(&once, ^{ llama_log_set(quietLog, nullptr); mtmd_log_set(quietLog, nullptr); llama_backend_init(); });
     }
     return self;
 }
-- (void)releaseScratchBatch {
-    if (_scratchBatchInitialized) {
-        llama_batch_free(_scratchBatch);
-        _scratchBatchInitialized = false;
-        _scratchBatchCapacity = 0;
-    }
-}
 - (void)dealloc {
     _prefixCache.clear();
-    _livePrefixKey.clear();
-    _livePrefixPast = 0;
-    [self releaseScratchBatch];
     if (_vision) mtmd_free(_vision);
     if (_context) llama_free(_context);
     if (_model) llama_model_free(_model);
@@ -221,15 +208,13 @@ static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv
 }
 - (void)unload {
     _prefixCache.clear();
-    _livePrefixKey.clear();
-    _livePrefixPast = 0;
-    [self releaseScratchBatch];
     _deskPlan = DeskJumpPlan{};
     _screenPlan = ScreenJumpPlan{};
     if (_vision) { mtmd_free(_vision); _vision = nullptr; }
     if (_context) { llama_free(_context); _context = nullptr; }
     if (_model) { llama_model_free(_model); _model = nullptr; }
 }
++ (NSString *)imageMarker { return @(mtmd_default_marker()); }
 
 - (void)buildJumpPlans {
     _deskPlan = DeskJumpPlan{};
@@ -277,6 +262,10 @@ static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv
     _vision = mtmd_init_from_file(projector.UTF8String, _model, vp);
     if (_vision && mtmd_support_vision(_vision)) {
         auto cp = llama_context_default_params();
+        if (!useGPU) {
+            cp.op_offload = false;
+            cp.offload_kqv = false;
+        }
         auto largerBatch = hasVisionBatchHeadroom();
         cp.n_ctx = 1536;
         cp.n_batch = largerBatch ? 576 : 512;
@@ -302,10 +291,6 @@ static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv
         llama_model_free(_model); _model = nullptr;
         return [self fail:@"画像AIを準備できませんでした" error:error];
     }
-    [self releaseScratchBatch];
-    _scratchBatchCapacity = std::max<int32_t>(1, (int32_t)llama_n_batch(_context));
-    _scratchBatch = llama_batch_init(_scratchBatchCapacity, 0, 1);
-    _scratchBatchInitialized = true;
     [self buildJumpPlans];
     return YES;
 }
@@ -313,11 +298,11 @@ static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv
 
 - (int)evalTokens:(const std::vector<llama_token> &)tokens past:(llama_pos *)past logitsLast:(bool)logitsLast {
     if (tokens.empty()) return 0;
-    const int32_t maxBatch = std::max<int32_t>(1, _scratchBatchInitialized ? _scratchBatchCapacity : (int32_t)llama_n_batch(_context));
+    const int32_t maxBatch = std::max<int32_t>(1, (int32_t)llama_n_batch(_context));
     size_t offset = 0;
     while (offset < tokens.size()) {
         const int32_t chunk = (int32_t)std::min<size_t>((size_t)maxBatch, tokens.size() - offset);
-        llama_batch batch = _scratchBatchInitialized ? _scratchBatch : llama_batch_init(chunk, 0, 1);
+        llama_batch batch = llama_batch_init(chunk, 0, 1);
         for (int32_t i = 0; i < chunk; ++i) {
             batch.token[i] = tokens[offset + (size_t)i];
             batch.pos[i] = (*past)++;
@@ -327,7 +312,7 @@ static void quietLog(enum ggml_log_level, const char *text, void *) { if (getenv
         }
         batch.n_tokens = chunk;
         int status = llama_decode(_context, batch);
-        if (!_scratchBatchInitialized) llama_batch_free(batch);
+        llama_batch_free(batch);
         if (status != 0) return status;
         offset += (size_t)chunk;
     }
@@ -350,45 +335,18 @@ profile:(VisionProfile *)profilePtr
         suffix = prompt.substr(boundary);
     }
 
-    llama_memory_t mem = llama_get_memory(_context);
     *past = 0;
+    llama_memory_clear(llama_get_memory(_context), false);
+
     bool restoredFromCache = false;
-    if (canSplit && !prefix.empty() && _livePrefixKey == prefix && _livePrefixPast > 0) {
-        if (llama_memory_seq_rm(mem, 0, _livePrefixPast, -1)) {
-            *past = _livePrefixPast;
+    if (canSplit && !prefix.empty() && _prefixCache.key == prefix && !_prefixCache.stateData.empty()) {
+        const size_t restored = llama_state_seq_set_data_ext(_context, _prefixCache.stateData.data(), _prefixCache.stateData.size(), 0, LLAMA_STATE_SEQ_FLAGS_NONE);
+        if (restored > 0) {
+            *past = _prefixCache.nPast;
             restoredFromCache = true;
         } else {
-            _livePrefixKey.clear();
-            _livePrefixPast = 0;
-        }
-    }
-
-    if (!restoredFromCache) {
-        llama_memory_clear(mem, false);
-        _livePrefixKey.clear();
-        _livePrefixPast = 0;
-
-        if (canSplit && !prefix.empty()) {
-            for (size_t i = 0; i < _prefixCache.size(); ++i) {
-                if (_prefixCache[i].key == prefix && !_prefixCache[i].stateData.empty()) {
-                    const size_t restored = llama_state_seq_set_data_ext(_context, _prefixCache[i].stateData.data(), _prefixCache[i].stateData.size(), 0, LLAMA_STATE_SEQ_FLAGS_NONE);
-                    if (restored > 0) {
-                        *past = _prefixCache[i].nPast;
-                        _livePrefixKey = prefix;
-                        _livePrefixPast = *past;
-                        restoredFromCache = true;
-                        if (i + 1 < _prefixCache.size()) {
-                            auto entry = std::move(_prefixCache[i]);
-                            _prefixCache.erase(_prefixCache.begin() + (ptrdiff_t)i);
-                            _prefixCache.push_back(std::move(entry));
-                        }
-                    } else {
-                        _prefixCache.erase(_prefixCache.begin() + (ptrdiff_t)i);
-                        llama_memory_clear(mem, false);
-                    }
-                    break;
-                }
-            }
+            _prefixCache.clear();
+            llama_memory_clear(llama_get_memory(_context), false);
         }
     }
 
@@ -401,8 +359,6 @@ profile:(VisionProfile *)profilePtr
 #ifdef FOLOG_VISION_BENCHMARK
             if (profilePtr) profilePtr->textTokens += prefixTokens.size();
 #endif
-            _livePrefixKey = prefix;
-            _livePrefixPast = *past;
             constexpr size_t kMaxCacheBytes = 64 * 1024 * 1024;
             const size_t stateSize = llama_state_seq_get_size_ext(_context, 0, LLAMA_STATE_SEQ_FLAGS_NONE);
             if (stateSize > 0 && stateSize <= kMaxCacheBytes) {
@@ -410,8 +366,9 @@ profile:(VisionProfile *)profilePtr
                 const size_t written = llama_state_seq_get_data_ext(_context, buffer.data(), buffer.size(), 0, LLAMA_STATE_SEQ_FLAGS_NONE);
                 if (written > 0) {
                     buffer.resize(written);
-                    if (_prefixCache.size() >= 2) _prefixCache.erase(_prefixCache.begin());
-                    _prefixCache.push_back(PrefixCacheEntry{prefix, *past, std::move(buffer)});
+                    _prefixCache.key = prefix;
+                    _prefixCache.nPast = *past;
+                    _prefixCache.stateData = std::move(buffer);
                 }
             }
             restoredFromCache = true;
@@ -473,7 +430,7 @@ profile:(VisionProfile *)profilePtr
         ++depth;
 
         if (active.size() > 1) {
-            *statusOut = [self evalTokens:std::vector<llama_token>{bestToken} past:past logitsLast:true];
+            *statusOut = [self evalTokens:{bestToken} past:past logitsLast:true];
             decodedCount = depth;
         }
     }
@@ -487,27 +444,6 @@ profile:(VisionProfile *)profilePtr
         *statusOut = [self evalTokens:tail past:past logitsLast:true];
     }
     return chosen;
-}
-
-- (BOOL)finishInferenceWithStatus:(int)status
-#ifdef FOLOG_VISION_BENCHMARK
-                          profile:(const VisionProfile *)profilePtr
-                            start:(BenchmarkClock::time_point)generationStart
-                           tokens:(const std::vector<llama_token> *)tokensPtr
-#endif
-                            error:(NSError **)error {
-#ifdef FOLOG_VISION_BENCHMARK
-    if (profilePtr) profilePtr->report(VisionProfile::milliseconds(generationStart), tokensPtr ? tokensPtr->size() : 0);
-    if (tokensPtr) recordVisionBenchmarkTokens(*tokensPtr);
-#endif
-    if (status != 0 || _cancelled || std::chrono::steady_clock::now() >= _deadline) {
-        llama_memory_clear(llama_get_memory(_context), false);
-        _livePrefixKey.clear();
-        _livePrefixPast = 0;
-        [self fail:@"この時間帯は判定できませんでした" error:error];
-        return NO;
-    }
-    return YES;
 }
 
 - (NSString *)classifyRGB:(NSData *)rgb width:(NSUInteger)width height:(NSUInteger)height error:(NSError **)error {
@@ -548,16 +484,16 @@ ws ::= [ \t\n\r]*
     const JumpOption *act = (status == 0) ? [self resolveStage:_deskPlan.activity decodeTail:YES past:&past tokensOut:tokensPtr statusOut:&status] : nullptr;
     const JumpOption *sub = (status == 0 && act) ? [self resolveStage:_deskPlan.subject decodeTail:YES past:&past tokensOut:tokensPtr statusOut:&status] : nullptr;
     const JumpOption *cue = (status == 0 && sub) ? [self resolveStage:_deskPlan.cue decodeTail:NO past:&past tokensOut:tokensPtr statusOut:&status] : nullptr;
-    if (!act || !sub || !cue) status = 1;
 
-    if (![self finishInferenceWithStatus:status
 #ifdef FOLOG_VISION_BENCHMARK
-                                 profile:(profile ? &timings : nullptr)
-                                   start:generationStart
-                                  tokens:&tokens
+    if (profile) timings.report(VisionProfile::milliseconds(generationStart), tokens.size());
 #endif
-                                   error:error]) {
-        return nil;
+    llama_memory_clear(llama_get_memory(_context), false);
+#ifdef FOLOG_VISION_BENCHMARK
+    recordVisionBenchmarkTokens(tokens);
+#endif
+    if (status != 0 || _cancelled || std::chrono::steady_clock::now() >= _deadline || !act || !sub || !cue) {
+        [self fail:@"この時間帯は判定できませんでした" error:error]; return nil;
     }
     return [NSString stringWithFormat:@"{\"activity\":\"%s\",\"subject\":\"%s\",\"cue\":\"%s\"}",
             act->label.c_str(), sub->label.c_str(), cue->label.c_str()];
@@ -601,16 +537,16 @@ ws ::= [ \t\n\r]*
 #endif
 
     const JumpOption *verdict = (status == 0) ? [self resolveStage:_screenPlan.screen decodeTail:NO past:&past tokensOut:tokensPtr statusOut:&status] : nullptr;
-    if (!verdict) status = 1;
 
-    if (![self finishInferenceWithStatus:status
 #ifdef FOLOG_VISION_BENCHMARK
-                                 profile:(profile ? &timings : nullptr)
-                                   start:generationStart
-                                  tokens:&tokens
+    if (profile) timings.report(VisionProfile::milliseconds(generationStart), tokens.size());
 #endif
-                                   error:error]) {
-        return nil;
+    llama_memory_clear(llama_get_memory(_context), false);
+#ifdef FOLOG_VISION_BENCHMARK
+    recordVisionBenchmarkTokens(tokens);
+#endif
+    if (status != 0 || _cancelled || std::chrono::steady_clock::now() >= _deadline || !verdict) {
+        [self fail:@"この時間帯は判定できませんでした" error:error]; return nil;
     }
     return [NSString stringWithFormat:@"{\"screen\":\"%s\"}", verdict->label.c_str()];
 }
@@ -657,17 +593,17 @@ ws ::= [ \t\n\r]*
         status = llama_decode(_context, batch);
     }
     llama_sampler_free(sampler);
+#ifdef FOLOG_VISION_BENCHMARK
+    if (profile) timings.report(VisionProfile::milliseconds(generationStart), tokens.size());
+#endif
+    llama_memory_clear(llama_get_memory(_context), false);
+#ifdef FOLOG_VISION_BENCHMARK
+    recordVisionBenchmarkTokens(tokens);
+#endif
     // A reply that used its whole token budget is returned as far as it got; the caller reads what is there.
     const bool complete = result.find('}') != std::string::npos || (produced >= maxTokens && !result.empty());
-    if (!complete) status = 1;
-    if (![self finishInferenceWithStatus:status
-#ifdef FOLOG_VISION_BENCHMARK
-                                 profile:(profile ? &timings : nullptr)
-                                   start:generationStart
-                                  tokens:&tokens
-#endif
-                                   error:error]) {
-        return nil;
+    if (status != 0 || _cancelled || std::chrono::steady_clock::now() >= _deadline || !complete) {
+        [self fail:@"この時間帯は判定できませんでした" error:error]; return nil;
     }
     return [[NSString alloc] initWithBytes:result.data() length:result.size() encoding:NSUTF8StringEncoding];
 }
