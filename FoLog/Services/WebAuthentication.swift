@@ -27,7 +27,8 @@ struct WebAuthenticationChallenge {
     }
 
     func url(base: URL, reauthenticating: Bool) throws -> URL {
-        guard base.scheme == "https", base.user == nil, base.password == nil,
+        guard base.scheme == "https", let host = base.host, !host.isEmpty,
+              base.user == nil, base.password == nil,
               base.query == nil, base.fragment == nil else { throw WebAuthenticationError.unavailable }
         var parts = URLComponents(url: base, resolvingAgainstBaseURL: false)!
         parts.queryItems = [
@@ -78,10 +79,10 @@ extension Data {
     func signIn(at base: URL, reauthenticating: Bool = false) async throws -> Data {
         guard session == nil else { throw WebAuthenticationError.unavailable }
         let challenge = WebAuthenticationChallenge()
-        pendingChallenge = challenge
         let url = try challenge.url(base: base, reauthenticating: reauthenticating)
         guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
             .filter({ $0.activationState == .foregroundActive }).flatMap(\.windows).first(where: \.isKeyWindow) else { throw WebAuthenticationError.unavailable }
+        pendingChallenge = challenge
         anchor = window
         defer { timeout?.cancel(); timeout = nil; session?.cancel(); session = nil; anchor = nil; pendingChallenge = nil }
         let callback: URL = try await withCheckedThrowingContinuation { continuation in

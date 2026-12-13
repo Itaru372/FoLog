@@ -39,9 +39,10 @@ enum FocusSupportLevel: String, CaseIterable, Identifiable {
 // What a screenshot is being used for. Visible content only; never a claim about attention.
 enum ScreenVerdict: String, Codable, CaseIterable, Sendable {
     case study, leisure, other, unclear
+    private static let decoder = JSONDecoder()
     private struct Payload: Decodable { let screen: ScreenVerdict }
     static func parse(_ json: String) throws -> ScreenVerdict {
-        try JSONDecoder().decode(Payload.self, from: Data(json.utf8)).screen
+        try decoder.decode(Payload.self, from: Data(json.utf8)).screen
     }
     var focusState: FocusState {
         switch self { case .study: .focused; case .leisure: .distracted; case .other, .unclear: .unknown }
@@ -69,6 +70,7 @@ struct DriftTracker {
     mutating func markNudgeSent() { nudgesSent += 1 }
     // Seconds of continued leisure as of this sample, on the session clock.
     mutating func record(_ verdict: ScreenVerdict, at time: Double) -> Double {
+        guard time.isFinite else { return 0 }
         if let last, time - last > Self.gap { reset() }
         switch verdict {
         case .study: reset(); return 0
@@ -76,7 +78,7 @@ struct DriftTracker {
         case .leisure:
             let start = since ?? time
             since = start; last = time
-            return time - start
+            return max(0, time - start)
         }
     }
 }
@@ -88,7 +90,8 @@ enum FocusSupportPolicy {
     static let blockAfter: Double = 45
     // When the next notification of an episode is due, in seconds of continued leisure.
     static func nudgeTime(level: FocusSupportLevel, index: Int) -> Double? {
-        switch level {
+        guard index >= 0 else { return nil }
+        return switch level {
         case .off: nil
         case .gentle: index < 2 ? [30, 180][index] : nil
         case .firm, .strict: index < 3 ? [20, 60, 120][index] : index < 10 ? Double(index - 1) * 120 : nil
@@ -147,19 +150,26 @@ struct AppealReply: Equatable, Sendable {
     let offersTime: Bool
     let text: String
 
+    private static let decoder = JSONDecoder()
+    private static let toolRegex = try! NSRegularExpression(pattern: #""tool"\s*:\s*"(offer_time|none)""#)
+    private static let replyRegex = try! NSRegularExpression(pattern: #""reply"\s*:\s*""#)
     private struct Payload: Decodable { let tool: String; let reply: String }
     // The model answers with one flat JSON object. Generation can stop short, so a cut-off reply is still read.
     static func parse(_ raw: String) -> AppealReply? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let payload = try? JSONDecoder().decode(Payload.self, from: Data(trimmed.utf8)) {
+        if let payload = try? decoder.decode(Payload.self, from: Data(trimmed.utf8)) {
+            guard payload.tool == "offer_time" || payload.tool == "none" else { return nil }
             return AppealReply(offersTime: payload.tool == "offer_time", reply: payload.reply)
         }
-        guard let tool = trimmed.range(of: #""tool"\s*:\s*"(offer_time|none)""#, options: .regularExpression) else { return nil }
+        let fullRange = NSRange(trimmed.startIndex..<trimmed.endIndex, in: trimmed)
+        guard let toolMatch = toolRegex.firstMatch(in: trimmed, range: fullRange),
+              let toolRange = Range(toolMatch.range(at: 1), in: trimmed) else { return nil }
         var reply = ""
-        if let start = trimmed.range(of: #""reply"\s*:\s*""#, options: .regularExpression) {
-            reply = String(trimmed[start.upperBound...].prefix { $0 != "\"" && $0 != "}" })
+        if let startMatch = replyRegex.firstMatch(in: trimmed, range: fullRange),
+           let startRange = Range(startMatch.range, in: trimmed) {
+            reply = String(trimmed[startRange.upperBound...].prefix { $0 != "\"" && $0 != "}" })
         }
-        return AppealReply(offersTime: trimmed[tool].contains("offer_time"), reply: reply)
+        return AppealReply(offersTime: trimmed[toolRange] == "offer_time", reply: reply)
     }
     private init(offersTime: Bool, reply: String) {
         let text = reply.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -177,7 +187,22 @@ enum AppealPrompt {
     """
     // Text typed by the student never closes or opens a chat turn.
     static func clean(_ text: String) -> String {
-        String(text.replacingOccurrences(of: "<|", with: "<").replacingOccurrences(of: "|>", with: ">").prefix(300))
+        var result = ""
+        var pipes = 0
+        // A run of pipes disappears entirely if it touches "<" on the left or ">" on the right.
+        for scalar in text.unicodeScalars {
+            if scalar == "|" {
+                if result.unicodeScalars.last != "<" { pipes += 1 }
+                continue
+            }
+            if pipes > 0 && scalar != ">" {
+                result += String(repeating: "|", count: pipes)
+            }
+            pipes = 0
+            result.unicodeScalars.append(scalar)
+        }
+        if pipes > 0 { result += String(repeating: "|", count: pipes) }
+        return String(result.prefix(300))
     }
     static func chat(turns: [AppealTurn], subject: Subject) -> String {
         var prompt = """
@@ -193,32 +218,6 @@ enum AppealPrompt {
             prompt += "<|im_start|>\(turn.role == .user ? "user" : "assistant")\n\(clean(turn.text))<|im_end|>\n"
         }
         return prompt + "<|im_start|>assistant\n<think>\n</think>\n"
-    }
-}
-
-enum ScreenPrompt {
-    static let grammar = """
-    root ::= "{" ws "\\"screen\\"" ws ":" ws screen ws "}"
-    screen ::= "\\"study\\"" | "\\"leisure\\"" | "\\"other\\"" | "\\"unclear\\""
-    ws ::= [ \\t\\n\\r]*
-    """
-    static func classify(marker: String) -> String {
-        """
-        <|im_start|>system
-        Classify what this phone screenshot is being used for during a study session. Return JSON with one field, screen.
-        study: learning or schoolwork, such as textbooks, notes, dictionaries, translation, search results or articles about a school topic, lecture or explanation videos, coding, calculators, documents, slides, or a study timer.
-        leisure: entertainment or social use, such as short videos, games, social media feeds, shopping, comics, browsing entertainment videos or music, or casual chat.
-        other: the home screen, lock screen, settings, system dialogs, a notice that an app is restricted, or anything that is neither.
-        unclear: a blank or unreadable image.
-        A video or web page is study only when its visible content is educational. When uncertain choose other.<|im_end|>
-        <|im_start|>user
-        \(marker)
-        Classify this screenshot. JSON only.<|im_end|>
-        <|im_start|>assistant
-        <think>
-        </think>
-
-        """
     }
 }
 

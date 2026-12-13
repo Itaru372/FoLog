@@ -25,8 +25,9 @@ struct ClipMusicSelection: Codable, Equatable, Sendable {
         guard isValid, videoTime.isFinite else { return start.isFinite ? max(0, start) : 0 }
         return start + max(0, videoTime).truncatingRemainder(dividingBy: length)
     }
+    private static let decoder = JSONDecoder()
     static func decode(_ data: Data?) -> Self? {
-        guard let data, let value = try? JSONDecoder().decode(Self.self, from: data), value.isValid else { return nil }
+        guard let data, let value = try? decoder.decode(Self.self, from: data), value.isValid else { return nil }
         return value
     }
 }

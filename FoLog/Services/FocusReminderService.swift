@@ -43,22 +43,33 @@ enum FocusNotificationPermission { case notDetermined, allowed, denied }
     private(set) var permitted = false
     private let client: any FocusNotificationClient
     private var revision = UUID()
+    private var prepareRevision = UUID()
     private var currentIDs: [String] = []
     private var pendingWork: Task<Void, Never>?
 
     init(client: (any FocusNotificationClient)? = nil) { self.client = client ?? SystemFocusNotificationClient() }
 
     func prepare(mode: FocusReminderMode) async {
+        let token = UUID()
+        prepareRevision = token
         notice = nil; permitted = false
         guard mode != .off else { return }
         do {
-            switch await client.permission() {
-            case .allowed: permitted = true
-            case .notDetermined: permitted = try await client.requestPermission()
-            case .denied: break
+            let status = await client.permission()
+            guard prepareRevision == token else { return }
+            let granted: Bool
+            switch status {
+            case .allowed: granted = true
+            case .notDetermined: granted = try await client.requestPermission()
+            case .denied: granted = false
             }
+            guard prepareRevision == token else { return }
+            permitted = granted
             if !permitted { notice = "戻る通知はオフです。iPhoneの設定から許可できます。" }
-        } catch { notice = "通知を準備できませんでした。iPhoneの設定を確認してください。" }
+        } catch {
+            guard prepareRevision == token else { return }
+            notice = "通知を準備できませんでした。iPhoneの設定を確認してください。"
+        }
     }
 
     // Remove only this feature's requests. Recurring study schedules stay intact.
@@ -86,15 +97,20 @@ enum FocusNotificationPermission { case notDetermined, allowed, denied }
             return UNNotificationRequest(identifier: "\(Self.prefix)\(episode).\(index)", content: content,
                 trigger: UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false))
         }
-        currentIDs = requests.map(\.identifier)
+        let requestIDs = requests.map(\.identifier)
+        currentIDs = requestIDs
+        let previous = pendingWork
         pendingWork = Task {
+            await previous?.value
             for request in requests {
                 guard revision == token else { return }
                 do { try await client.add(request) }
                 catch {
                     guard revision == token else { return }
                     notice = "戻る通知を予約できませんでした。"
-                    client.remove(currentIDs)
+                    client.remove(requestIDs)
+                    let dropped = Set(requestIDs)
+                    currentIDs.removeAll { dropped.contains($0) }
                     return
                 }
                 // Returning can race an in-flight add. Remove the late addition as well.
