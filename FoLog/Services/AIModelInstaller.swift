@@ -60,7 +60,6 @@ import Observation
     func cancel() { task?.cancel() }
 }
 private enum ModelDownloader {
-    private static let decoder = JSONDecoder()
     struct Repository: Decodable {
         struct File: Decodable {
             struct LFS: Decodable { let sha256: String; let size: Int64 }
@@ -80,7 +79,7 @@ private enum ModelDownloader {
         let metadata = URL(string: "https://huggingface.co/api/models/\(choice.repository)/revision/\(choice.revision)?blobs=true")!
         let (data, response) = try await URLSession.shared.data(from: metadata)
         try validate(response)
-        let repo = try decoder.decode(Repository.self, from: data)
+        let repo = try JSONDecoder().decode(Repository.self, from: data)
         guard repo.sha == choice.revision else { throw failure("AIのバージョンを確認できませんでした。") }
         let files = repo.siblings.filter {
             switch choice.runtime {
@@ -178,17 +177,11 @@ private final class ModelFileDownload: @unchecked Sendable {
         lock.withLock {
             guard !cancelled else { continuation.resume(throwing: CancellationError()); return }
             let completion: @Sendable (URL?, URLResponse?, Error?) -> Void = { [self] url, response, error in
-                let wasCancelled = lock.withLock {
-                    observation = nil
-                    self.task = nil
-                    return cancelled
-                }
+                lock.withLock { observation = nil; self.task = nil }
                 if let error {
                     if let data = (error as NSError).userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
                         try? data.write(to: resumeFile, options: .atomic)
-                    } else if !wasCancelled {
-                        try? FileManager.default.removeItem(at: resumeFile)
-                    }
+                    } else { try? FileManager.default.removeItem(at: resumeFile) }
                     continuation.resume(throwing: error); return
                 }
                 try? FileManager.default.removeItem(at: resumeFile)

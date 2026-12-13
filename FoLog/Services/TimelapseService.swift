@@ -47,11 +47,8 @@ enum ClipFiles {
         removeUnreferenced(keeping: Set(sessions.flatMap(\.clipFiles)))
     }
     static func url(_ name: String?) -> URL? {
-        guard let name, !name.isEmpty, name != ".", name != "..",
-              !name.contains("/"), !name.contains("\0") else { return nil }
-        let resolved = directory.appending(path: name)
-        guard resolved.standardizedFileURL.deletingLastPathComponent() == directory.standardizedFileURL else { return nil }
-        return resolved
+        guard let name, !name.isEmpty, name == URL(filePath: name).lastPathComponent else { return nil }
+        return directory.appending(path: name)
     }
     static func existing(_ name: String?) -> URL? {
         guard let url = url(name), FileManager.default.fileExists(atPath: url.path) else { return nil }
@@ -153,7 +150,6 @@ final class TimelapseWriter {
         if let failure {
             if writer.status == .writing { writer.cancelWriting() }
             try? FileManager.default.removeItem(at: ClipFiles.video(id))
-            try? FileManager.default.removeItem(at: ClipFiles.thumbnail(id))
             completion(.failure(failure)); return
         }
         guard writer.status == .writing else {
@@ -191,26 +187,20 @@ enum ClipSegmentJoiner {
             return url
         }
         let temporary = try await ClipExporter.export(videos: videos)
-        do {
-            let asset = AVURLAsset(url: temporary)
-            let duration = try await asset.load(.duration).seconds
-            let tracks = try await asset.loadTracks(withMediaType: .video)
-            let expected = segments.reduce(0) { $0 + $1.duration }
-            guard duration.isFinite, duration > 0, !tracks.isEmpty,
-                  abs(duration - expected) <= max(0.15, expected * 0.01) else { throw ClipError.write }
-            let destination = ClipFiles.video(UUID())
-            try FileManager.default.moveItem(at: temporary, to: destination)
-            let retainedThumbnail = segments.compactMap(\.thumbnail).first
-            let intermediates = segments.flatMap { segment in
-                [segment.video, segment.thumbnail].compactMap { $0 }.filter { $0 != retainedThumbnail }
-            }
-            ClipDiagnostics.record("segments joined count=\(segments.count)")
-            return RecordedClip(video: destination.lastPathComponent, thumbnail: retainedThumbnail,
-                                duration: duration, discardAfterSave: intermediates)
-        } catch {
-            try? FileManager.default.removeItem(at: temporary)
-            throw error
+        let destination = ClipFiles.video(UUID())
+        try FileManager.default.moveItem(at: temporary, to: destination)
+        let asset = AVURLAsset(url: destination)
+        let duration = try await asset.load(.duration).seconds
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        let expected = segments.reduce(0) { $0 + $1.duration }
+        guard duration.isFinite, duration > 0, !tracks.isEmpty,
+              abs(duration - expected) <= max(0.15, expected * 0.01) else { throw ClipError.write }
+        let intermediates = segments.flatMap { segment in
+            [segment.video, segment.thumbnail].compactMap { $0 }.filter { $0 != first.thumbnail }
         }
+        ClipDiagnostics.record("segments joined count=\(segments.count)")
+        return RecordedClip(video: destination.lastPathComponent, thumbnail: first.thumbnail,
+                            duration: duration, discardAfterSave: intermediates)
     }
 }
 
