@@ -28,7 +28,9 @@ enum ClipCaption {
 }
 
 func clipDuration(_ seconds: Double) -> String {
-    let minutes = max(0, Int(seconds / 60))
+    guard seconds.isFinite else { return "0秒" }
+    let clamped = max(0, seconds)
+    let minutes = Int(clamped / 60)
     if minutes >= 60 { return minutes % 60 == 0 ? "\(minutes / 60)時間" : "\(minutes / 60)時間\(minutes % 60)分" }
-    return minutes > 0 ? "\(minutes)分" : "\(max(0, Int(seconds)))秒"
+    return minutes > 0 ? "\(minutes)分" : "\(Int(clamped))秒"
 }

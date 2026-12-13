@@ -200,7 +200,7 @@ struct RootView: View {
         .onChange(of: focus.sharedActivity) { _, activity in Task { await social.presence(activity: activity) } }
         .onChange(of: social.sharePresence) { _, _ in Task { await social.presence(activity: focus.sharedActivity) } }
         .onChange(of: phase) { _, phase in
-            if phase == .background { focus.backgrounded(); Task { await social.presence(focusing: false) } }
+            if phase == .background { focus.backgrounded(); Task { await social.presence(activity: nil) } }
             if phase == .active { focus.foregrounded() }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in

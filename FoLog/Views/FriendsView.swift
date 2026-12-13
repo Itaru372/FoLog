@@ -2,19 +2,12 @@ import SwiftUI
 
 struct FriendsView: View {
     @Environment(SocialService.self) private var social
-    @Environment(FocusCoordinator.self) private var focus
     @State private var showInvite = false
     @State private var showCreateGroup = false
     @State private var selectedActivity: SharedActivity?
     @State private var respondingGroups = Set<UUID>()
 
-    private var previewing: Bool {
-        #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("--design-preview")
-        #else
-        false
-        #endif
-    }
+    private var previewing: Bool { LaunchFlags.previewing }
     private var signedIn: Bool { social.userID != nil || previewing }
 
     var body: some View {
@@ -192,7 +185,6 @@ struct FriendsView: View {
 // Signed out: say what crosses to friends before asking to sign in.
 struct SocialSignIn: View {
     @Environment(SocialService.self) private var social
-    var compact = false
     var body: some View {
         VStack(alignment: .leading, spacing: Space.lg) {
             StageCard(padding: Space.lg) {
@@ -203,7 +195,7 @@ struct SocialSignIn: View {
                             .overlay(Circle().strokeBorder(Palette.yellow, lineWidth: 3))
                     }
                 }.accessibilityHidden(true).padding(.bottom, Space.xs)
-                if !compact { Text("友だちとつながる").font(.title.bold()) }
+                Text("友だちとつながる").font(.title.bold())
                 VStack(alignment: .leading, spacing: Space.xs) {
                     point("clock", "友だちに見えるのは時間と教科")
                     point("dot.radiowaves.left.and.right", "「いま集中してる」はオンにしたときだけ見える")
@@ -229,13 +221,7 @@ struct FriendListView: View {
     @Environment(SocialService.self) private var social
     @State private var blocking: FriendProfile?
     @State private var reporting: FriendProfile?
-    private var previewing: Bool {
-        #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("--design-preview")
-        #else
-        false
-        #endif
-    }
+    private var previewing: Bool { LaunchFlags.previewing }
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
@@ -350,13 +336,7 @@ struct FriendInviteView: View {
     @State private var working = false
     @SwiftUI.FocusState private var enteringCode: Bool
     private enum Page { case home, invite, code }
-    private var previewing: Bool {
-        #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("--design-preview")
-        #else
-        false
-        #endif
-    }
+    private var previewing: Bool { LaunchFlags.previewing }
     private var displayedInvite: SocialInvite? {
         if let code = social.inviteCode { return SocialInvite(kind: .friend, code: code) }
         return previewing ? SocialInvite(kind: .friend, code: "A123456789BC") : nil
@@ -397,17 +377,18 @@ struct FriendInviteView: View {
                 }
                 if verticalSizeClass != .compact || displayedInvite == nil { refreshInviteButton }
             case .code:
+                let parsedInvite = SocialInvite.parse(code)
                 TextField("コードかリンク", text: $code)
                     .font(.system(.title3, design: .monospaced, weight: .bold))
                     .textInputAutocapitalization(.characters).autocorrectionDisabled().submitLabel(.done)
                     .focused($enteringCode).onSubmit { enteringCode = false }
                     .padding(18).background(Palette.surface, in: .rect(cornerRadius: Radius.md))
                     .accessibilityIdentifier("inviteCodeField")
-                if SocialInvite.parse(code)?.kind == .group {
+                if parsedInvite?.kind == .group {
                     Label("グループへの招待", systemImage: "person.3.fill").font(.subheadline).foregroundStyle(Palette.secondary)
                 }
-                Button(working ? "確認中…" : SocialInvite.parse(code)?.kind == .group ? "グループに入る" : "友だちになる") { accept() }
-                    .buttonStyle(SocialDialogAction()).disabled(SocialInvite.parse(code) == nil || working || previewing)
+                Button(working ? "確認中…" : parsedInvite?.kind == .group ? "グループに入る" : "友だちになる") { accept() }
+                    .buttonStyle(SolidButton()).disabled(parsedInvite == nil || working || previewing)
                     .accessibilityIdentifier("acceptInviteCode")
             }
         }
@@ -422,7 +403,7 @@ struct FriendInviteView: View {
                 .lineLimit(1).minimumScaleFactor(0.65).textSelection(.enabled).frame(maxWidth: .infinity)
             Text("24時間・1人まで").font(.caption).foregroundStyle(Palette.secondary).frame(maxWidth: .infinity)
             ShareLink(item: invite.url) { Label("リンクを送る", systemImage: "square.and.arrow.up") }
-                .buttonStyle(SocialDialogAction()).disabled(working || previewing)
+                .buttonStyle(SolidButton()).disabled(working || previewing)
         }
     }
     private var refreshInviteButton: some View {
