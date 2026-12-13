@@ -187,10 +187,21 @@ enum AppealPrompt {
     """
     // Text typed by the student never closes or opens a chat turn.
     static func clean(_ text: String) -> String {
-        var result = text
-        while result.contains("<|") || result.contains("|>") {
-            result = result.replacingOccurrences(of: "<|", with: "<").replacingOccurrences(of: "|>", with: ">")
+        var result = ""
+        var pipes = 0
+        // A run of pipes disappears entirely if it touches "<" on the left or ">" on the right.
+        for scalar in text.unicodeScalars {
+            if scalar == "|" {
+                if result.unicodeScalars.last != "<" { pipes += 1 }
+                continue
+            }
+            if pipes > 0 && scalar != ">" {
+                result += String(repeating: "|", count: pipes)
+            }
+            pipes = 0
+            result.unicodeScalars.append(scalar)
         }
+        if pipes > 0 { result += String(repeating: "|", count: pipes) }
         return String(result.prefix(300))
     }
     static func chat(turns: [AppealTurn], subject: Subject) -> String {
