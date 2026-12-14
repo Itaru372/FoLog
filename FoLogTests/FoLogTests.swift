@@ -400,6 +400,41 @@ final class FoLogTests: XCTestCase {
         XCTAssertEqual(FocusTimelineLayout.segments(spans: [.init(start: 0, end: 100, state: .unknown)], elapsed: 100), [])
         XCTAssertEqual(FocusTimelineLayout.segments(spans: [.init(start: 0, end: 10, state: .focused)], elapsed: 0), [])
     }
+    func testFocusTimelinePreservesManualUnknownGapsWhileBridgingInferenceGaps() {
+        let segments = FocusTimelineLayout.segments(spans: [
+            .init(start: 0, end: 10, state: .unknown, manual: true),
+            .init(start: 10, end: 100, state: .focused),
+            .init(start: 100, end: 110, state: .unknown, manual: false),
+            .init(start: 110, end: 200, state: .focused),
+            .init(start: 200, end: 210, state: .unknown, manual: true),
+            .init(start: 210, end: 300, state: .focused),
+            .init(start: 300, end: 330, state: .still),
+            .init(start: 330, end: 340, state: .unknown, manual: true),
+            .init(start: 340, end: 590, state: .focused),
+            .init(start: 590, end: 600, state: .unknown, manual: true)
+        ], elapsed: 600)
+        XCTAssertEqual(segments, [
+            .init(start: 10, end: 200, state: .focused),
+            .init(start: 210, end: 300, state: .focused),
+            .init(start: 300, end: 330, state: .still),
+            .init(start: 340, end: 590, state: .focused)
+        ])
+
+        let session = FocusSession(targetMinutes: 10, subject: .math)
+        session.activeSeconds = 600
+        let first = DeskObservation(offset: 0, result: .init(activity: .study, subject: .math, cue: .engaged))
+        first.coveredUntil = 200; first.focusStateRaw = FocusState.focused.rawValue
+        let edited = DeskObservation(offset: 200, result: .init(activity: .study, subject: .math, cue: .engaged))
+        edited.coveredUntil = 210; edited.source = "manual"
+        edited.focusStateRaw = FocusState.unknown.rawValue; edited.focusReasonRaw = FocusReason.manual.rawValue
+        let second = DeskObservation(offset: 210, result: .init(activity: .study, subject: .math, cue: .engaged))
+        second.coveredUntil = 600; second.focusStateRaw = FocusState.focused.rawValue
+        session.observations = [first, edited, second]
+        XCTAssertEqual(FocusTimelineLayout.segments(spans: session.focusSpans, elapsed: session.activeSeconds), [
+            .init(start: 0, end: 200, state: .focused),
+            .init(start: 210, end: 600, state: .focused)
+        ])
+    }
     func testMotionSignatureRejectsCoveredCameraAndIgnoresExposureShift() {
         XCTAssertFalse(MotionSignature(rgb: Data(repeating: 0, count: 32 * 32 * 3), dimension: 32).usable)
         XCTAssertFalse(MotionSignature(rgb: Data(repeating: 128, count: 32 * 32 * 3), dimension: 32).usable)

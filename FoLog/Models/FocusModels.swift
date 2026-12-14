@@ -123,7 +123,10 @@ struct TokenChoiceConstraint: Sendable {
         ObservationCoverage.total(observations.map { ($0.offset, $0.coveredUntil, Activity(rawValue: $0.activity) ?? .unknown) }, elapsed: activeSeconds)
     }
     var focusSpans: [FocusSpan] {
-        observations.map { .init(start: $0.offset, end: $0.coveredUntil, state: $0.focusState) }
+        observations.map {
+            .init(start: $0.offset, end: $0.coveredUntil, state: $0.focusState,
+                  manual: $0.source == "manual" || $0.focusReason == .manual)
+        }
     }
     var focusSummary: FocusSummary {
         FocusSummary(spans: focusSpans, elapsed: activeSeconds)
@@ -300,6 +303,7 @@ struct FocusSpan {
     let start: Double
     let end: Double
     let state: FocusState
+    var manual = false
 }
 struct FocusTimelineSegment: Equatable {
     var start: Double
@@ -308,10 +312,20 @@ struct FocusTimelineSegment: Equatable {
 }
 enum FocusTimelineLayout {
     // Merges adjacent spans of the same state and bridges brief inference gaps
-    // so the timeline reads as a continuous flow while keeping long unjudged gaps visible.
+    // so the timeline reads as a continuous flow while keeping long or manual unjudged gaps visible.
     static func segments(spans: [FocusSpan], elapsed: Double) -> [FocusTimelineSegment] {
         guard elapsed > 0 else { return [] }
         let bridgeGap = min(30.0, elapsed * 0.05)
+        let manualUnknowns = spans
+            .filter { $0.state == .unknown && $0.manual }
+            .compactMap { span -> (start: Double, end: Double)? in
+                let start = max(0, min(elapsed, span.start))
+                let end = max(start, min(elapsed, span.end))
+                return end > start ? (start, end) : nil
+            }
+        func crossesManualUnknown(_ start: Double, _ end: Double) -> Bool {
+            end > start && manualUnknowns.contains { $0.start < end && $0.end > start }
+        }
         let judged = spans
             .filter { $0.state != .unknown }
             .compactMap { span -> FocusTimelineSegment? in
@@ -326,18 +340,24 @@ enum FocusTimelineLayout {
         for span in judged {
             if let lastIndex = result.indices.last {
                 let gap = span.start - result[lastIndex].end
-                if result[lastIndex].state == span.state, gap <= bridgeGap {
+                let blocked = crossesManualUnknown(result[lastIndex].end, span.start)
+                if result[lastIndex].state == span.state, gap <= bridgeGap, !blocked {
                     result[lastIndex].end = max(result[lastIndex].end, span.end)
                     continue
                 }
-                if gap > 0, gap <= bridgeGap {
+                if gap > 0, gap <= bridgeGap, !blocked {
                     result[lastIndex].end = span.start
                 }
             }
             result.append(span)
         }
-        if result[0].start <= bridgeGap { result[0].start = 0 }
-        if elapsed - result[result.count - 1].end <= bridgeGap { result[result.count - 1].end = elapsed }
+        if result[0].start <= bridgeGap, !crossesManualUnknown(0, result[0].start) {
+            result[0].start = 0
+        }
+        let lastIndex = result.count - 1
+        if elapsed - result[lastIndex].end <= bridgeGap, !crossesManualUnknown(result[lastIndex].end, elapsed) {
+            result[lastIndex].end = elapsed
+        }
         return result
     }
 }
