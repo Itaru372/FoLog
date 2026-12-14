@@ -43,13 +43,16 @@ struct ReflectionView: View {
                         } else {
                             Button("完了") { finishReflection(rating) }.buttonStyle(PrimaryButton())
                         }
-                        Button("選びなおす") { step = 0 }.tapTarget().accessibilityIdentifier("backToRating")
                     }
                 }.padding(.horizontal, step < 2 ? Space.xl : 0).padding(.vertical, step < 2 ? 10 : 0).readableContent()
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    if step == 2 { Button("スコア", systemImage: "chevron.left") { step = 1 }.accessibilityIdentifier("backToScore") }
+                    if step == 1 {
+                        Button("実感", systemImage: "chevron.left") { step = 0 }.accessibilityIdentifier("backToRating")
+                    } else if step == 2 {
+                        Button("スコア", systemImage: "chevron.left") { step = 1 }.accessibilityIdentifier("backToScore")
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     // One "完了" at a time: the bottom button owns it when the score is the last step.
@@ -88,17 +91,25 @@ struct ReflectionView: View {
     }
 
     @ViewBuilder private var scoreStep: some View {
+        let summary = session.focusSummary
         FocusReportView(session: session, rating: rating, showDetails: false, compact: true, reveal: true)
         NavigationLink { SessionDetailView(session: session, showsClip: false) } label: {
             VStack(alignment: .leading, spacing: Space.sm) {
                 HStack {
                     Text("集中のながれ").font(.headline).foregroundStyle(Palette.ink)
                     Spacer()
-                    Text("くわしく").font(.subheadline.weight(.semibold))
-                    Image(systemName: "chevron.right").font(.caption.bold()).accessibilityHidden(true)
+                    HStack(spacing: 4) {
+                        Text("くわしく").font(.subheadline.weight(.semibold))
+                        Image(systemName: "chevron.right").font(.caption.bold()).accessibilityHidden(true)
+                    }.foregroundStyle(Palette.secondary)
                 }
-                FocusTimeline(session: session).frame(height: 20)
-                FocusLegend()
+                VStack(spacing: 6) {
+                    FocusTimeline(session: session, precomputedSummary: summary).frame(height: 22)
+                    HStack {
+                        Text("0:00"); Spacer(); Text(timeLabel(session.activeSeconds))
+                    }.font(.caption2).monospacedDigit().foregroundStyle(Palette.secondary)
+                }
+                FocusLegend(summary: summary)
             }.padding(Space.md).background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
         }.buttonStyle(TactileSelection()).accessibilityIdentifier("reflectionDetails")
     }
@@ -570,7 +581,8 @@ struct FocusReportView: View {
     private func scoreCard(summary: FocusSummary, score: Int?) -> some View {
         StageCard(padding: Space.lg) {
             HStack {
-                Text("集中スコア").font(.headline).foregroundStyle(.white.opacity(0.75))
+                Text(session.title.isEmpty ? "集中スコア" : "\(session.title) · 集中スコア")
+                    .font(.headline).foregroundStyle(.white.opacity(0.8))
                 Spacer()
                 if let label = RatingScale.label(rating) {
                     Label(label, systemImage: RatingScale.symbol(rating)).font(.caption.bold()).foregroundStyle(Palette.onYellow)
@@ -579,20 +591,25 @@ struct FocusReportView: View {
                         .accessibilityLabel("実感 \(label)")
                 }
             }
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text((counted ?? score).map(String.init) ?? "—")
-                    .font(.display(compact ? 96 : min(scoreSize, 132))).tracking(-4).monospacedDigit()
+                    .font(.display(compact ? 96 : min(scoreSize, 132))).tracking(-3).monospacedDigit()
                     .contentTransition(.numericText()).minimumScaleFactor(0.5).lineLimit(1)
                     .accessibilityLabel(score.map(String.init) ?? "スコアなし")
                     .accessibilityIdentifier("focusScore")
                 Text("/ 100").font(.title3.bold()).foregroundStyle(.white.opacity(0.7))
             }.accessibilityElement(children: .combine).accessibilityIdentifier("focusScoreGroup")
             FocusMeter(progress: Double(counted ?? score ?? 0) / 100)
-            Text(!summary.canScore ? "AIの判定が足りないためスコアは出せません" : rating == nil ? "実感を選ぶとスコアが出ます" : "AIの推定と自分の実感から計算")
-                .font(.subheadline).foregroundStyle(.white.opacity(0.75))
-            Rectangle().fill(.white.opacity(0.22)).frame(height: 1).padding(.vertical, 2)
+            if !summary.canScore {
+                Text("判定が足りないためスコアは出せません")
+                    .font(.subheadline).foregroundStyle(.white.opacity(0.75))
+            } else if rating == nil {
+                Text("実感を選ぶとスコアが出ます")
+                    .font(.subheadline).foregroundStyle(.white.opacity(0.75))
+            }
+            Rectangle().fill(.white.opacity(0.22)).frame(height: 1).padding(.vertical, 4)
             HStack(alignment: .top, spacing: Space.md) {
-                stat(summary.focusPercent.map { "\($0)%" } ?? "—", "集中（推定）", id: "focusPercent")
+                stat(summary.judged > 0 ? shortFocusDuration(summary.focused) : "—", "集中した時間", id: "focusPercent")
                 stat(session.durationLabel, "記録した時間", id: "focusDuration")
             }
             if !compact {
@@ -635,21 +652,36 @@ struct FocusReportView: View {
     }
 }
 
-// The colours of the timeline, named once.
+private func shortFocusDuration(_ seconds: Double) -> String {
+    let value = max(0, Int(seconds.rounded()))
+    return value < 60 ? "\(value)秒" : "\(value / 60)分"
+}
+
+// The colours of the timeline, showing only states present in this session with their durations.
 struct FocusLegend: View {
+    let summary: FocusSummary
+    private var entries: [(label: String, color: Color, seconds: Double)] {
+        [
+            ("集中", FocusState.focused.color, summary.focused),
+            ("停滞", FocusState.still.color, summary.still),
+            ("別のこと・離席", FocusState.away.color, summary.distracted + summary.away),
+        ].filter { $0.seconds >= 1 }
+    }
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Space.sm) { items }
-            VStack(alignment: .leading, spacing: 6) { items }
-        }.font(.caption2.weight(.semibold)).foregroundStyle(Palette.secondary)
+        if !entries.isEmpty {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Space.md) { items }
+                VStack(alignment: .leading, spacing: 6) { items }
+            }.font(.caption.weight(.semibold)).foregroundStyle(Palette.secondary)
+        }
     }
     @ViewBuilder private var items: some View {
-        item("集中", FocusState.focused.color)
-        item("停滞", FocusState.still.color)
-        item("別のこと・離席", FocusState.away.color)
-    }
-    private func item(_ label: String, _ color: Color) -> some View {
-        HStack(spacing: 4) { Circle().fill(color).frame(width: 8, height: 8); Text(label).lineLimit(1) }
+        ForEach(entries, id: \.label) { entry in
+            HStack(spacing: 5) {
+                Circle().fill(entry.color).frame(width: 8, height: 8)
+                Text("\(entry.label) \(shortFocusDuration(entry.seconds))").monospacedDigit().lineLimit(1)
+            }
+        }
     }
 }
 
@@ -658,16 +690,17 @@ struct FocusTimeline: View {
     var precomputedSummary: FocusSummary? = nil
     var body: some View {
         let summary = precomputedSummary ?? session.focusSummary
+        let segments = FocusTimelineLayout.segments(spans: session.focusSpans, elapsed: session.activeSeconds)
         Canvas { context, size in
             context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Palette.line))
             guard session.activeSeconds > 0 else { return }
-            for observation in session.observations where observation.focusState != .unknown {
-                let start = max(0, min(1, observation.offset / session.activeSeconds))
-                let end = max(start, min(1, observation.coveredUntil / session.activeSeconds))
+            for segment in segments {
+                let start = segment.start / session.activeSeconds
+                let end = segment.end / session.activeSeconds
                 // Short moments away stay visible instead of vanishing below a pixel.
-                let width = max(observation.focusState == .focused ? 0 : 2, (end - start) * size.width)
+                let width = max(segment.state == .focused ? 0 : 2, (end - start) * size.width)
                 let rect = CGRect(x: start * size.width, y: 0, width: width, height: size.height)
-                context.fill(Path(rect), with: .color(observation.focusState.color))
+                context.fill(Path(rect), with: .color(segment.state.color))
             }
         }.clipShape(Capsule()).accessibilityElement(children: .ignore)
             .accessibilityLabel("集中のながれ。集中\(Int(summary.focused))秒、停滞\(Int(summary.still))秒、別のこと・離席\(Int(summary.distracted + summary.away))秒、未判定\(Int(summary.unknown))秒")
