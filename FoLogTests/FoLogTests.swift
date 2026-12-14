@@ -382,6 +382,24 @@ final class FoLogTests: XCTestCase {
         XCTAssertEqual(summary.unknown, 0)
         XCTAssertEqual(summary.coveragePercent, 100)
     }
+    func testFocusTimelineMergesConsecutiveSpansAndKeepsLongUnknownGaps() {
+        let merged = FocusTimelineLayout.segments(spans: [
+            .init(start: 0, end: 100, state: .focused),
+            .init(start: 100, end: 200, state: .focused),
+            .init(start: 220, end: 400, state: .focused),
+            .init(start: 400, end: 490, state: .still),
+            .init(start: 510, end: 700, state: .focused),
+            .init(start: 820, end: 1180, state: .focused)
+        ], elapsed: 1200)
+        XCTAssertEqual(merged, [
+            .init(start: 0, end: 400, state: .focused),
+            .init(start: 400, end: 510, state: .still),
+            .init(start: 510, end: 700, state: .focused),
+            .init(start: 820, end: 1200, state: .focused)
+        ])
+        XCTAssertEqual(FocusTimelineLayout.segments(spans: [.init(start: 0, end: 100, state: .unknown)], elapsed: 100), [])
+        XCTAssertEqual(FocusTimelineLayout.segments(spans: [.init(start: 0, end: 10, state: .focused)], elapsed: 0), [])
+    }
     func testMotionSignatureRejectsCoveredCameraAndIgnoresExposureShift() {
         XCTAssertFalse(MotionSignature(rgb: Data(repeating: 0, count: 32 * 32 * 3), dimension: 32).usable)
         XCTAssertFalse(MotionSignature(rgb: Data(repeating: 128, count: 32 * 32 * 3), dimension: 32).usable)

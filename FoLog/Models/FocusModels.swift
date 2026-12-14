@@ -122,8 +122,11 @@ struct TokenChoiceConstraint: Sendable {
     var estimatedSeconds: Double {
         ObservationCoverage.total(observations.map { ($0.offset, $0.coveredUntil, Activity(rawValue: $0.activity) ?? .unknown) }, elapsed: activeSeconds)
     }
+    var focusSpans: [FocusSpan] {
+        observations.map { .init(start: $0.offset, end: $0.coveredUntil, state: $0.focusState) }
+    }
     var focusSummary: FocusSummary {
-        FocusSummary(spans: observations.map { .init(start: $0.offset, end: $0.coveredUntil, state: $0.focusState) }, elapsed: activeSeconds)
+        FocusSummary(spans: focusSpans, elapsed: activeSeconds)
     }
 }
 extension FocusSession {
@@ -297,6 +300,46 @@ struct FocusSpan {
     let start: Double
     let end: Double
     let state: FocusState
+}
+struct FocusTimelineSegment: Equatable {
+    var start: Double
+    var end: Double
+    let state: FocusState
+}
+enum FocusTimelineLayout {
+    // Merges adjacent spans of the same state and bridges brief inference gaps
+    // so the timeline reads as a continuous flow while keeping long unjudged gaps visible.
+    static func segments(spans: [FocusSpan], elapsed: Double) -> [FocusTimelineSegment] {
+        guard elapsed > 0 else { return [] }
+        let bridgeGap = min(30.0, elapsed * 0.05)
+        let judged = spans
+            .filter { $0.state != .unknown }
+            .compactMap { span -> FocusTimelineSegment? in
+                let start = max(0, min(elapsed, span.start))
+                let end = max(start, min(elapsed, span.end))
+                return end > start ? FocusTimelineSegment(start: start, end: end, state: span.state) : nil
+            }
+            .sorted { $0.start == $1.start ? $0.end < $1.end : $0.start < $1.start }
+        guard !judged.isEmpty else { return [] }
+
+        var result: [FocusTimelineSegment] = []
+        for span in judged {
+            if let lastIndex = result.indices.last {
+                let gap = span.start - result[lastIndex].end
+                if result[lastIndex].state == span.state, gap <= bridgeGap {
+                    result[lastIndex].end = max(result[lastIndex].end, span.end)
+                    continue
+                }
+                if gap > 0, gap <= bridgeGap {
+                    result[lastIndex].end = span.start
+                }
+            }
+            result.append(span)
+        }
+        if result[0].start <= bridgeGap { result[0].start = 0 }
+        if elapsed - result[result.count - 1].end <= bridgeGap { result[result.count - 1].end = elapsed }
+        return result
+    }
 }
 struct FocusSummary {
     let elapsed: Double

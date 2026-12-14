@@ -27,10 +27,25 @@ import SwiftData
                 session.activeSeconds = Double(minutes * 60); session.endedAt = session.startedAt.addingTimeInterval(session.activeSeconds)
                 session.state = "finished"
                 // Synthetic intervals for UI review only; no camera/AI claims.
-                for index in 0..<(minutes * 6) {
+                // Two brief pauses and short unjudged gaps keep the exact 75% focused / 15% still / 10% unknown totals.
+                let totalIntervals = minutes * 6
+                for index in 0..<totalIntervals {
                     let observation = DeskObservation(offset: Double(index * 10), result: .init(activity: .study, subject: subject, cue: .engaged))
                     observation.coveredUntil = Double((index + 1) * 10)
-                    let state: FocusState = index % 20 < 15 ? .focused : index % 20 < 18 ? .still : .unknown
+                    let state: FocusState
+                    if totalIntervals == 120 {
+                        switch index {
+                        case 39..<48, 90..<99: state = .still
+                        case 24..<27, 72..<75, 111..<114, 117..<120: state = .unknown
+                        default: state = .focused
+                        }
+                    } else {
+                        switch index {
+                        case 45..<56, 110..<120: state = .still
+                        case 25..<28, 75..<78, 105..<108, 132..<135, 148..<150: state = .unknown
+                        default: state = .focused
+                        }
+                    }
                     observation.focusStateRaw = state.rawValue
                     observation.focusReasonRaw = (state == .focused ? FocusReason.engaged : state == .still ? .lowMotion : .unclear).rawValue
                     session.observations.append(observation)
