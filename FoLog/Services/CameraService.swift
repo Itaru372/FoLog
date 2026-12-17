@@ -1,5 +1,4 @@
 import AVFoundation
-import Accelerate
 import ImageIO
 import UIKit
 import SwiftUI
@@ -180,28 +179,13 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         lock.lock(); let request = pending; pending = nil; lock.unlock()
         guard let request else { return }
         // AI input stays in memory; the separate writer owns the user-requested clip.
-        autoreleasepool {
-            let side = Self.dimension
-            let image = CIImage(cvPixelBuffer: buffer).oriented(captureRotation.imageOrientation)
-            let extent = image.extent
-            let scale = CGFloat(side) / max(extent.width, extent.height)
-            let scaled = image.transformed(by: .init(scaleX: scale, y: scale))
-            let rect = CGRect(x: 0, y: 0, width: side, height: side)
-            let composed = scaled.composited(over: CIImage(color: .black).cropped(to: rect))
-            var rgba = [UInt8](repeating: 0, count: side * side * 4)
-            aiContext.render(composed, toBitmap: &rgba, rowBytes: side * 4, bounds: rect, format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
-            var rgb = Data(count: side * side * 3)
-            rgba.withUnsafeMutableBytes { srcRaw in
-                rgb.withUnsafeMutableBytes { dstRaw in
-                    guard let srcBase = srcRaw.baseAddress, let dstBase = dstRaw.baseAddress else { return }
-                    var src = vImage_Buffer(data: srcBase, height: vImagePixelCount(side), width: vImagePixelCount(side), rowBytes: side * 4)
-                    var dst = vImage_Buffer(data: dstBase, height: vImagePixelCount(side), width: vImagePixelCount(side), rowBytes: side * 3)
-                    vImageConvert_RGBA8888toRGB888(&src, &dst, vImage_Flags(kvImageNoFlags))
-                }
-            }
-            _ = rgba.withUnsafeMutableBytes { $0.initializeMemory(as: UInt8.self, repeating: 0) }
-            request.resume(returning: rgb)
-        }
+        let rgb = RGBFrameConverter.squareRGB(
+            from: buffer,
+            orientation: captureRotation.imageOrientation,
+            center: false,
+            context: aiContext
+        )
+        request.resume(returning: rgb)
     }
 }
 
