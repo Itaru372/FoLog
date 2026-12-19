@@ -5,10 +5,10 @@ import SwiftData
 @MainActor enum FoLogStore {
     static let container: Result<ModelContainer, Error> = Result {
         #if DEBUG
-        let testing = ProcessInfo.processInfo.arguments.contains("--ui-test")
-        let previewing = ProcessInfo.processInfo.arguments.contains("--design-preview")
+        let testing = LaunchFlags.isUITesting
+        let previewing = LaunchFlags.isDesignPreview
         if testing { UserDefaults.standard.set(false, forKey: "onboarded") }
-        if testing && ProcessInfo.processInfo.arguments.contains("--reset-controls") {
+        if testing && LaunchFlags.has("--reset-controls") {
             // Seed the persistent domain so controls can be edited during UI tests.
             // Launch-argument defaults override subsequent AppStorage writes.
             for (key, value) in ["preferredFocusMinutes": 25, "preferredBreakMinutes": 5,
@@ -52,7 +52,7 @@ import SwiftData
                 }
                 container.mainContext.insert(session)
             }
-            if ProcessInfo.processInfo.arguments.contains("--design-schedules") {
+            if LaunchFlags.has("--design-schedules") {
                 for minute in [30, 0] {
                     container.mainContext.insert(FocusSchedule(title: "放課後", hour: 19, minute: minute,
                                                                weekdays: [2, 4], durationMinutes: 25, subject: .unknown))

@@ -21,7 +21,7 @@ struct CreateGroupView: View {
     private enum Page { case overview, name, emoji, customEmoji, friends }
     private var previewing: Bool {
         #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("--design-preview")
+        LaunchFlags.isDesignPreview
         #else
         false
         #endif
@@ -37,7 +37,9 @@ struct CreateGroupView: View {
     private var compact: Bool { verticalSizeClass == .compact || typeSize.isAccessibilitySize }
     private var pageSize: Int { compact ? 1 : 3 }
     private var allowsCustomEmoji: Bool {
-        if previewing { return !ProcessInfo.processInfo.arguments.contains("--design-legacy-group-emoji") }
+        #if DEBUG
+        if previewing { return !LaunchFlags.has("--design-legacy-group-emoji") }
+        #endif
         return customEmojiSupported
     }
     private var emojis: [String] {
@@ -232,7 +234,7 @@ struct GroupDetailView: View {
     @State private var reporting: FriendProfile?
     private var previewing: Bool {
         #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("--design-preview")
+        LaunchFlags.isDesignPreview
         #else
         false
         #endif

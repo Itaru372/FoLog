@@ -4,6 +4,7 @@ import MLX
 import MLXNN
 import MLXVLM
 import MLXLMCommon
+import Tokenizers
 
 // Cancellation is synchronous so a pause invalidates in-flight inference immediately.
 private final class InferenceCancellation: @unchecked Sendable {
@@ -118,7 +119,7 @@ actor MLXService {
                     else { valid = false; break }
                 }
                 if valid, let resolved = probe.resolvedTokens {
-                    return context.tokenizer.decode(tokens: resolved)
+                    return context.tokenizer.decode(tokenIds: resolved)
                 }
             }
             return text
@@ -159,7 +160,9 @@ actor MLXService {
         if let generationData = try? Data(contentsOf: directory.appending(path: "generation_config.json")),
            let generation = try? decoder.decode(GenerationConfigFile.self, from: generationData),
            let eos = generation.eosTokenIds?.values { configuration.eosTokenIds = Set(eos) }
-        let tokenizer = try await loadTokenizer(configuration: configuration, hub: defaultHubApi)
+        let tokenizer: any MLXLMCommon.Tokenizer = HuggingFaceTokenizerBridge(
+            try await AutoTokenizer.from(modelFolder: directory)
+        )
         let processorURL = directory.appending(path: "preprocessor_config.json")
         let processorData = try Data(contentsOf: FileManager.default.fileExists(atPath: processorURL.path) ? processorURL : directory.appending(path: "processor_config.json"))
         let processor = LFM2VLProcessor(try decoder.decode(LFM2VLProcessorConfiguration.self, from: processorData), tokenizer: tokenizer)
@@ -168,6 +171,47 @@ actor MLXService {
         }
         return LoadedModel(container: .init(context: .init(configuration: configuration, model: model, processor: processor, tokenizer: tokenizer)),
                            deskChoices: deskChoices)
+    }
+}
+
+private struct HuggingFaceTokenizerBridge: MLXLMCommon.Tokenizer {
+    private let upstream: any Tokenizers.Tokenizer
+
+    init(_ upstream: any Tokenizers.Tokenizer) {
+        self.upstream = upstream
+    }
+
+    func encode(text: String, addSpecialTokens: Bool) -> [Int] {
+        upstream.encode(text: text, addSpecialTokens: addSpecialTokens)
+    }
+
+    func decode(tokenIds: [Int], skipSpecialTokens: Bool) -> String {
+        upstream.decode(tokens: tokenIds, skipSpecialTokens: skipSpecialTokens)
+    }
+
+    func convertTokenToId(_ token: String) -> Int? {
+        upstream.convertTokenToId(token)
+    }
+
+    func convertIdToToken(_ id: Int) -> String? {
+        upstream.convertIdToToken(id)
+    }
+
+    var bosToken: String? { upstream.bosToken }
+    var eosToken: String? { upstream.eosToken }
+    var unknownToken: String? { upstream.unknownToken }
+
+    func applyChatTemplate(
+        messages: [[String: any Sendable]],
+        tools: [[String: any Sendable]]?,
+        additionalContext: [String: any Sendable]?
+    ) throws -> [Int] {
+        do {
+            return try upstream.applyChatTemplate(
+                messages: messages, tools: tools, additionalContext: additionalContext)
+        } catch Tokenizers.TokenizerError.missingChatTemplate {
+            throw MLXLMCommon.TokenizerError.missingChatTemplate
+        }
     }
 }
 

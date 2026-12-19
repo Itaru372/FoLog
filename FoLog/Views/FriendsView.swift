@@ -10,7 +10,7 @@ struct FriendsView: View {
 
     private var previewing: Bool {
         #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("--design-preview")
+        LaunchFlags.isDesignPreview
         #else
         false
         #endif
@@ -231,7 +231,7 @@ struct FriendListView: View {
     @State private var reporting: FriendProfile?
     private var previewing: Bool {
         #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("--design-preview")
+        LaunchFlags.isDesignPreview
         #else
         false
         #endif
@@ -352,7 +352,7 @@ struct FriendInviteView: View {
     private enum Page { case home, invite, code }
     private var previewing: Bool {
         #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("--design-preview")
+        LaunchFlags.isDesignPreview
         #else
         false
         #endif

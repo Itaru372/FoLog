@@ -19,7 +19,7 @@ struct SettingsView: View {
     @State private var profile = LocalProfile()
     private var previewing: Bool {
         #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("--design-preview")
+        LaunchFlags.isDesignPreview
         #else
         false
         #endif
@@ -422,7 +422,7 @@ struct BlockedUsersView: View {
     @State private var working = false
     private var previewing: Bool {
         #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("--design-preview")
+        LaunchFlags.isDesignPreview
         #else
         false
         #endif

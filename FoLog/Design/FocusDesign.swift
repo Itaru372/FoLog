@@ -146,6 +146,14 @@ extension View {
     func tapTarget() -> some View {
         frame(minWidth: 44, minHeight: 44).contentShape(.rect)
     }
+
+    func messageAlert(_ title: String, message: Binding<String?>, buttonTitle: String = "OK", onDismiss: (() -> Void)? = nil) -> some View {
+        alert(title, isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } })) {
+            Button(buttonTitle) { onDismiss?() }
+        } message: {
+            Text(message.wrappedValue ?? "")
+        }
+    }
 }
 
 // Use the space offered by the window, including while it is being resized.

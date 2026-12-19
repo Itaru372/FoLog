@@ -1,4 +1,3 @@
-import Accelerate
 import CoreImage
 import Foundation
 #if canImport(ScreenCaptureKit)
@@ -114,27 +113,7 @@ private final class LatestFrame: @unchecked Sendable {
 
     // Fits the screen inside the square the model reads, on black.
     nonisolated private static func squareRGB(_ buffer: CVPixelBuffer) -> Data {
-        let dimension = CameraService.dimension
-        let image = CIImage(cvPixelBuffer: buffer)
-        let scale = CGFloat(dimension) / max(1, max(image.extent.width, image.extent.height))
-        let scaled = image.transformed(by: .init(scaleX: scale, y: scale))
-        let rect = CGRect(x: 0, y: 0, width: dimension, height: dimension)
-        let centered = scaled.transformed(by: .init(translationX: (CGFloat(dimension) - scaled.extent.width) / 2 - scaled.extent.minX,
-                                                    y: (CGFloat(dimension) - scaled.extent.height) / 2 - scaled.extent.minY))
-        let composed = centered.composited(over: CIImage(color: .black).cropped(to: rect))
-        var rgba = [UInt8](repeating: 0, count: dimension * dimension * 4)
-        softwareContext.render(composed, toBitmap: &rgba, rowBytes: dimension * 4, bounds: rect, format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
-        var rgb = Data(count: dimension * dimension * 3)
-        rgba.withUnsafeMutableBytes { srcRaw in
-            rgb.withUnsafeMutableBytes { dstRaw in
-                guard let srcBase = srcRaw.baseAddress, let dstBase = dstRaw.baseAddress else { return }
-                var src = vImage_Buffer(data: srcBase, height: vImagePixelCount(dimension), width: vImagePixelCount(dimension), rowBytes: dimension * 4)
-                var dst = vImage_Buffer(data: dstBase, height: vImagePixelCount(dimension), width: vImagePixelCount(dimension), rowBytes: dimension * 3)
-                vImageConvert_RGBA8888toRGB888(&src, &dst, vImage_Flags(kvImageNoFlags))
-            }
-        }
-        _ = rgba.withUnsafeMutableBytes { $0.initializeMemory(as: UInt8.self, repeating: 0) }
-        return rgb
+        RGBFrameConverter.squareRGB(from: buffer, center: true, context: softwareContext)
     }
 
     // Callbacks arrive off the main actor; this object only forwards them.

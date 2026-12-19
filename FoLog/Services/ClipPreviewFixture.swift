@@ -5,7 +5,7 @@ import UIKit
 @MainActor enum ClipPreviewFixture {
     // Generated still-image frames are a visual review fixture, never captured study footage.
     static func prepare(_ sessions: [FocusSession]) async {
-        guard ProcessInfo.processInfo.arguments.contains("--design-preview"),
+        guard LaunchFlags.isDesignPreview,
               let image = UIImage(named: "ClipPreview")?.cgImage else { return }
         let pixelImage = CIImage(cgImage: image)
         var buffer: CVPixelBuffer?
