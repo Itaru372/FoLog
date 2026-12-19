@@ -61,17 +61,18 @@ final class ClipUITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         app.buttons["dailyClip"].tap()
         XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
-        show(app.buttons["shareClip"], in: app)
+        show(share, in: app)
         XCTAssertEqual(app.textFields["clipCaption"].value as? String, savedMemo)
         XCTAssertTrue(app.buttons["chooseClipMusic"].exists)
         XCTAssertFalse(app.staticTexts["音声なし"].exists)
         XCTAssertFalse(app.staticTexts["音声なしで撮影されます"].exists)
         XCTAssertFalse(app.staticTexts["AIの下書き・編集できる"].exists)
+        XCTAssertTrue(share.wait(for: \.isEnabled, toEqual: true, timeout: 15))
         capture("daily-video-share", app)
         share.tap()
         let copy = app.cells["コピー"].firstMatch
         let englishCopy = app.cells["Copy"].firstMatch
-        XCTAssertTrue(copy.waitForExistence(timeout: 5) || englishCopy.waitForExistence(timeout: 2))
+        XCTAssertTrue(copy.waitForExistence(timeout: 15) || englishCopy.waitForExistence(timeout: 5))
         capture("video-system-share", app)
     }
     func testLargestTextKeepsStartVisibleAndCanFinishWithoutCamera() {

@@ -77,16 +77,19 @@ final class FoLogTests: XCTestCase {
         XCTAssertEqual(DurationDragPosition.index(offset: 280, segmentWidth: width, count: 4), 3)
     }
 
-    @MainActor func testMissingAIBlocksSessionBeforeCreatingRecord() async throws {
+    @MainActor func testMissingAIAllowsSessionWithoutAIScoring() async throws {
         let container = try ModelContainer(for: FocusSession.self, DeskObservation.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let focus = FocusCoordinator(modelIsReady: { false })
         await focus.attach(container.mainContext)
         await focus.start(minutes: 25, cameraEnabled: false)
+        let active = try XCTUnwrap(focus.active)
+        XCTAssertNil(focus.errorMessage)
+        XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<FocusSession>()), 1)
+        focus.finish()
         XCTAssertNil(focus.active)
-        XCTAssertNotNil(focus.errorMessage)
-        XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<FocusSession>()), 0)
-        XCTAssertEqual(focus.elapsed, 0)
+        XCTAssertTrue(active.observations.isEmpty)
+        XCTAssertEqual(active.focusSummary.scoreAvailability(rating: 4, modelInstalled: false), .needsModel)
     }
 
     @MainActor func testLaunchRecoversUnfinishedSessionsAndClipsWithoutChangingFinishedRecords() async throws {
@@ -369,6 +372,26 @@ final class FoLogTests: XCTestCase {
         XCTAssertEqual(sparse.focusPercent, 30); XCTAssertNil(sparse.score(rating: 5))
         let short = FocusSummary(spans: [.init(start: 0, end: 20, state: .focused)], elapsed: 20)
         XCTAssertNil(short.score(rating: 5))
+    }
+    func testFocusScoreAvailabilityDistinguishesMissingModelRatingAndInsufficientData() {
+        let scorable = FocusSummary(spans: [
+            .init(start: 0, end: 60, state: .focused),
+            .init(start: 60, end: 80, state: .still),
+            .init(start: 100, end: 110, state: .away),
+            .init(start: 110, end: 120, state: .distracted)
+        ], elapsed: 120)
+        XCTAssertEqual(scorable.scoreAvailability(rating: 5, modelInstalled: true), .available(72))
+        XCTAssertEqual(scorable.scoreAvailability(rating: 5, modelInstalled: false), .available(72))
+        XCTAssertEqual(scorable.scoreAvailability(rating: nil, modelInstalled: true), .needsRating)
+        XCTAssertEqual(scorable.scoreAvailability(rating: nil, modelInstalled: false), .needsRating)
+
+        let noObservations = FocusSummary(spans: [], elapsed: 120)
+        XCTAssertEqual(noObservations.scoreAvailability(rating: 4, modelInstalled: false), .needsModel)
+        XCTAssertEqual(noObservations.scoreAvailability(rating: 4, modelInstalled: true), .insufficientData)
+
+        let tooShort = FocusSummary(spans: [.init(start: 0, end: 20, state: .focused)], elapsed: 20)
+        XCTAssertEqual(tooShort.scoreAvailability(rating: 4, modelInstalled: false), .insufficientData)
+        XCTAssertEqual(tooShort.scoreAvailability(rating: 4, modelInstalled: true), .insufficientData)
     }
     func testCoverageClipsOverlapsAndOutOfBounds() {
         let summary = FocusSummary(spans: [

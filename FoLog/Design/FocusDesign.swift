@@ -6,6 +6,7 @@ import UIKit
 enum Palette {
     static let ink = Color.primary
     static let secondary = Color.secondary
+    static let supportingText = Color.primary.opacity(0.65)
     static let interactive = Color("InteractiveAccent")
     static let background = Color(.systemBackground)
     static let surface = Color(.secondarySystemBackground)
@@ -199,27 +200,26 @@ struct PrimaryButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(compact ? .headline : .title3, design: .rounded, weight: .bold))
-            .foregroundStyle(.white)
+            .foregroundStyle(enabled ? .white : Palette.ink.opacity(0.68))
             .frame(maxWidth: compact ? nil : .infinity, minHeight: compact ? 44 : 56)
             .padding(.horizontal, compact ? 18 : 20)
             .contentShape(.capsule)
-            .glass(tint: enabled ? Palette.cobalt : .gray, interactive: true)
-            .opacity(enabled ? 1 : 0.45)
+            .glass(tint: enabled ? Palette.cobalt : nil, interactive: enabled)
             .sensoryFeedback(.impact(weight: .light), trigger: configuration.isPressed) { _, pressed in pressed }
     }
 }
 
 struct SecondaryButton: ButtonStyle {
+    var compact = false
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(.body, design: .rounded, weight: .semibold))
-            .foregroundStyle(Palette.ink)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .padding(.horizontal, 20)
+            .foregroundStyle(Palette.ink.opacity(enabled ? 1 : 0.68))
+            .frame(maxWidth: compact ? nil : .infinity, minHeight: compact ? 44 : 52)
+            .padding(.horizontal, compact ? 18 : 20)
             .contentShape(.capsule)
-            .glass(interactive: true)
-            .opacity(enabled ? 1 : 0.45)
+            .glass(interactive: enabled)
     }
 }
 
@@ -451,17 +451,52 @@ struct StepContent<Content: View>: View {
 
 // MARK: - Time controls
 
+struct MenuPickerRow<Selection: Hashable, Options: View>: View {
+    let title: LocalizedStringKey
+    @Binding var selection: Selection
+    @ViewBuilder let options: () -> Options
+
+    var body: some View {
+        HStack {
+            Text(title).font(.headline).accessibilityHidden(true)
+            Spacer()
+            Picker(title, selection: $selection, content: options)
+                .pickerStyle(.menu).tint(Palette.interactive)
+        }.frame(minHeight: 44)
+    }
+}
+
+struct SubjectMenu: View {
+    @Binding var subject: Subject
+
+    var body: some View {
+        MenuPickerRow(title: "教科・作業", selection: $subject) {
+            ForEach(Subject.allCases, id: \.self) { Text($0.label).tag($0) }
+        }
+    }
+}
+
+struct SettingsBadge: View {
+    let symbol: String
+    var body: some View {
+        Image(systemName: symbol).font(.body.weight(.semibold)).foregroundStyle(Palette.interactive)
+            .frame(width: 32, height: 32).background(Palette.background, in: .rect(cornerRadius: 10))
+            .accessibilityHidden(true)
+    }
+}
+
 struct MinuteSlider: View {
     let title: String
     @Binding var minutes: Int
     var bounds: ClosedRange<Int> = 5...180
     var step = 5
     var identifier = "minuteSlider"
+    var symbol: String?
 
     var body: some View {
         GoalTimeControl(title: title, minutes: $minutes, bounds: bounds, step: step,
                         presets: (bounds.upperBound <= 30 ? [5, 10, 15, 30] : [15, 25, 50]).filter { bounds.contains($0) },
-                        identifier: identifier, sliderIdentifier: identifier, isGoal: false)
+                        identifier: identifier, symbol: symbol)
     }
 }
 
@@ -560,34 +595,28 @@ struct GoalTimeControl: View {
     let step: Int
     let presets: [Int]
     let identifier: String
-    var sliderIdentifier: String? = nil
-    var isGoal = true
+    var symbol: String?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Space.sm) {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+            layout {
+                HStack(spacing: Space.sm) {
+                    if let symbol { SettingsBadge(symbol: symbol) }
                     Text(title).font(.headline)
-                    valueLabel
                 }
-            } else {
-                HStack {
-                    Text(title).font(.headline)
-                    Spacer()
-                    valueLabel
-                }
+                if !typeSize.isAccessibilitySize { Spacer() }
+                valueLabel
             }
-            HStack(spacing: 12) {
-                adjustmentButton("減らす", systemImage: "minus", delta: -step)
-                Slider(value: Binding(get: { Double(minutes) }, set: { minutes = Int($0.rounded()) }),
-                       in: Double(bounds.lowerBound)...Double(bounds.upperBound), step: Double(step)) {
-                    Text(isGoal ? title + "の目標" : title)
-                }.tint(Palette.interactive)
-                    .accessibilityValue(durationLabel(minutes))
-                    .accessibilityIdentifier(sliderIdentifier ?? identifier + "Slider")
-                adjustmentButton("増やす", systemImage: "plus", delta: step)
-            }
+            Slider(value: Binding(get: { Double(minutes) }, set: { minutes = Int($0.rounded()) }),
+                   in: Double(bounds.lowerBound)...Double(bounds.upperBound), step: Double(step)) {
+                Text(title)
+            }.tint(Palette.interactive)
+                .accessibilityValue(durationLabel(minutes))
+                .accessibilityIdentifier(identifier)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { presetButtons }
                 VStack(alignment: .leading, spacing: 8) { presetButtons }
@@ -598,31 +627,19 @@ struct GoalTimeControl: View {
         Text(durationLabel(minutes)).font(.system(.title2, design: .rounded, weight: .black))
             .monospacedDigit().contentTransition(.numericText())
             .lineLimit(1).minimumScaleFactor(0.5)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.16), value: minutes)
             .accessibilityIdentifier(identifier + "Value")
     }
     private var presetButtons: some View {
         ForEach(presets, id: \.self) { value in
-            Button { minutes = value } label: {
+            Button { withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { minutes = value } } label: {
                 Text(durationLabel(value)).font(.subheadline.bold()).lineLimit(1)
                     .frame(maxWidth: .infinity, minHeight: 44).padding(.horizontal, 8)
                     .foregroundStyle(minutes == value ? Palette.onYellow : Palette.ink)
                     .background(minutes == value ? Palette.yellow : Palette.background, in: Capsule())
-            }.buttonStyle(.plain).accessibilityLabel((isGoal ? title + "の目標 " : title + " ") + durationLabel(value))
+            }.buttonStyle(.plain).accessibilityLabel(title + " " + durationLabel(value))
                 .accessibilityAddTraits(minutes == value ? .isSelected : [])
         }
-    }
-    private func adjustmentButton(_ label: String, systemImage: String, delta: Int) -> some View {
-        Button {
-            // Existing goals are preserved until edited; then land on the next tick.
-            let ticks = Double(minutes - bounds.lowerBound) / Double(step)
-            let next = delta > 0 ? Int(floor(ticks)) + 1 : Int(ceil(ticks)) - 1
-            minutes = min(bounds.upperBound, max(bounds.lowerBound, bounds.lowerBound + next * step))
-        } label: {
-            Image(systemName: systemImage).font(.body.bold()).frame(width: 44, height: 44)
-                .background(Palette.background, in: Circle())
-        }.buttonStyle(.plain).accessibilityLabel((isGoal ? title + "の目標を" : title + "を") + String(step) + "分" + label)
-            .accessibilityIdentifier(identifier + (delta > 0 ? "Increase" : "Decrease"))
-            .disabled(delta > 0 ? minutes >= bounds.upperBound : minutes <= bounds.lowerBound)
     }
     private func durationLabel(_ value: Int) -> String {
         let hours = value / 60, remainder = value % 60

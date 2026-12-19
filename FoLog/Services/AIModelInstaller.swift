@@ -13,19 +13,22 @@ import Observation
     // UI fixtures do not download weights or claim to exercise inference.
     nonisolated static var allowsTestSession: Bool {
         #if DEBUG
-        let arguments = ProcessInfo.processInfo.arguments
-        return arguments.contains("--ui-test") && !arguments.contains("--ai-install-required")
+        ProcessInfo.processInfo.arguments.contains("--ui-test")
         #else
         return false
         #endif
     }
-    var readyForFocus: Bool { installed || Self.allowsTestSession }
+    var progressPercent: Int { Int((progress * 100).rounded(.down)) }
+    var formattedSize: String {
+        "約" + ByteCountFormatter.string(fromByteCount: choice.bytes, countStyle: .file)
+    }
     init(choice: AIModelChoice = .current) {
         self.choice = choice; installed = choice.installed
         #if DEBUG
         // Design review shows these states without fetching the weights.
         let arguments = ProcessInfo.processInfo.arguments
         guard arguments.contains("--ui-test") else { return }
+        if arguments.contains("--design-no-ai") { installed = false }
         if arguments.contains("--design-ai-downloading") { downloading = true; progress = 0.38 }
         if arguments.contains("--design-ai-installed") { installed = true }
         #endif

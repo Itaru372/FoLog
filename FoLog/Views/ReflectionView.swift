@@ -8,6 +8,8 @@ struct ReflectionView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     let session: FocusSession
+    @Environment(AIModelInstaller.self) private var installer
+    @State private var downloadedHere = false
     @State private var rating: Int?
     @State private var saveError: String?
     @State private var step = 0
@@ -60,6 +62,7 @@ struct ReflectionView: View {
                 }
             }
         }.fologSheet().onAppear { rating = session.selfRating }
+            .onChange(of: installer.installed) { _, installed in downloadedHere = installed }
             .messageAlert("保存について", message: $saveError)
     }
 
@@ -92,26 +95,29 @@ struct ReflectionView: View {
 
     @ViewBuilder private var scoreStep: some View {
         let summary = session.focusSummary
-        FocusReportView(session: session, rating: rating, showDetails: false, compact: true, reveal: true)
-        NavigationLink { SessionDetailView(session: session, showsClip: false) } label: {
-            VStack(alignment: .leading, spacing: Space.sm) {
-                HStack {
-                    Text("集中のながれ").font(.headline).foregroundStyle(Palette.ink)
-                    Spacer()
-                    HStack(spacing: 4) {
-                        Text("くわしく").font(.subheadline.weight(.semibold))
-                        Image(systemName: "chevron.right").font(.caption.bold()).accessibilityHidden(true)
-                    }.foregroundStyle(Palette.secondary)
-                }
-                VStack(spacing: 6) {
-                    FocusTimeline(session: session, precomputedSummary: summary).frame(height: 22)
+        FocusReportView(session: session, rating: rating, downloadedHere: downloadedHere, compact: true, reveal: true)
+        let availability = summary.scoreAvailability(rating: rating, modelInstalled: installer.installed)
+        if availability != .needsModel && !(downloadedHere && summary.judged == 0) {
+            NavigationLink { SessionDetailView(session: session, showsClip: false) } label: {
+                VStack(alignment: .leading, spacing: Space.sm) {
                     HStack {
-                        Text("0:00"); Spacer(); Text(timeLabel(session.activeSeconds))
-                    }.font(.caption2).monospacedDigit().foregroundStyle(Palette.secondary)
-                }
-                FocusLegend(summary: summary)
-            }.padding(Space.md).background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
-        }.buttonStyle(TactileSelection()).accessibilityIdentifier("reflectionDetails")
+                        Text("集中のながれ").font(.headline).foregroundStyle(Palette.ink)
+                        Spacer()
+                        HStack(spacing: 4) {
+                            Text("くわしく").font(.subheadline.weight(.semibold))
+                            Image(systemName: "chevron.right").font(.caption.bold()).accessibilityHidden(true)
+                        }.foregroundStyle(Palette.supportingText)
+                    }
+                    VStack(spacing: 6) {
+                        FocusTimeline(session: session, precomputedSummary: summary).frame(height: 22)
+                        HStack {
+                            Text("0:00"); Spacer(); Text(timeLabel(session.activeSeconds))
+                        }.font(.caption2).monospacedDigit().foregroundStyle(Palette.supportingText)
+                    }
+                    FocusLegend(summary: summary)
+                }.padding(Space.md).background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
+            }.buttonStyle(TactileSelection()).accessibilityIdentifier("reflectionDetails")
+        }
     }
 
     private func advance(to next: Int) {
@@ -140,13 +146,13 @@ struct RatingFace: View {
     var body: some View {
         VStack(spacing: Space.xs) {
             Image(systemName: RatingScale.symbol(rating)).font(.system(size: 56, weight: .bold))
-                .foregroundStyle(rating == nil ? Palette.secondary.opacity(0.5) : Palette.onYellow)
+                .foregroundStyle(rating == nil ? Palette.secondary : Palette.onYellow)
                 .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                 .frame(width: 112, height: 112)
                 .background(rating == nil ? Palette.surface : Palette.yellow, in: Circle())
                 .scaleEffect(rating == nil || reduceMotion ? 1 : 1 + CGFloat(rating ?? 0) * 0.02)
             Text(RatingScale.label(rating) ?? "なぞって選ぶ").font(.headline)
-                .foregroundStyle(rating == nil ? Palette.secondary : Palette.ink)
+                .foregroundStyle(rating == nil ? Palette.supportingText : Palette.ink)
                 .contentTransition(.opacity)
         }
         .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.6), value: rating)
@@ -158,15 +164,17 @@ struct RatingFace: View {
 struct RatingPicker: View {
     @Binding var rating: Int?
     var track = Palette.surface
+    @GestureState private var dragOffset: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         GeometryReader { proxy in
-            let width = proxy.size.width / 5
+            let width = max(1, proxy.size.width / 5)
+            let offset = dragOffset ?? CGFloat((rating ?? 1) - 1) * width
             ZStack(alignment: .leading) {
-                if let rating {
+                if rating != nil {
                     Capsule().fill(Palette.yellow).frame(width: max(0, width - 8), height: 52)
-                        .offset(x: CGFloat(rating - 1) * width + 4)
-                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                        .offset(x: offset + 4)
+                        .transition(reduceMotion ? .identity : .scale(scale: 0.6).combined(with: .opacity))
                         .accessibilityHidden(true)
                 }
                 HStack(spacing: 0) {
@@ -184,14 +192,19 @@ struct RatingPicker: View {
             }
             .background(track, in: Capsule())
             .contentShape(.capsule)
-            .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { gesture in
-                guard abs(gesture.translation.width) > abs(gesture.translation.height) else { return }
-                let value = min(5, max(1, Int(gesture.location.x / max(1, width)) + 1))
-                if rating != value { rating = value }
-            })
+            .highPriorityGesture(DragGesture(minimumDistance: 8)
+                .updating($dragOffset) { gesture, offset, transaction in
+                    guard abs(gesture.translation.width) > abs(gesture.translation.height) else { return }
+                    transaction.animation = nil
+                    offset = min(width * 4, max(0, gesture.location.x - width / 2))
+                }
+                .onChanged { gesture in
+                    guard abs(gesture.translation.width) > abs(gesture.translation.height) else { return }
+                    rating = DurationDragPosition.index(offset: gesture.location.x - width / 2, segmentWidth: width, count: 5) + 1
+                })
+            .animation(dragOffset == nil && !reduceMotion ? .spring(response: 0.28, dampingFraction: 0.8) : nil, value: offset)
         }
         .frame(height: 60)
-        .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.8), value: rating)
         .sensoryFeedback(.selection, trigger: rating)
     }
 }
