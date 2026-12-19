@@ -1,6 +1,6 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.1";
 import { hasFreshWebAuthentication } from "./fresh-auth.ts";
-import { createRemoteJWKSet, jwtVerify } from "https://esm.sh/jose@6.1.0";
+import { createRemoteJWKSet, jwtVerify } from "https://esm.sh/jose@6.3.1";
 
 const appleKeys = createRemoteJWKSet(
   new URL("https://appleid.apple.com/auth/keys"),

@@ -15,10 +15,13 @@ settings:
 packages:
   MLXSwiftLM:
     url: https://github.com/ml-explore/mlx-swift-lm
-    exactVersion: 2.31.3
+    exactVersion: 3.33.0
   MLXSwift:
     url: https://github.com/ml-explore/mlx-swift
-    exactVersion: 0.31.3
+    exactVersion: 0.33.1
+  SwiftTransformers:
+    url: https://github.com/huggingface/swift-transformers
+    exactVersion: 1.4.0
 targets:
   FoLog:
     type: application
@@ -56,6 +59,8 @@ targets:
         product: MLX
       - package: MLXSwift
         product: MLXNN
+      - package: SwiftTransformers
+        product: Tokenizers
       - framework: Native/LFMRuntime.xcframework
         embed: false
       - sdk: Metal.framework

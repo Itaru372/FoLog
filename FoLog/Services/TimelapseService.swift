@@ -20,7 +20,7 @@ enum ClipFiles {
     static let directory: URL = {
         var root = URL.applicationSupportDirectory
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--design-preview") || ProcessInfo.processInfo.arguments.contains("--ui-test") {
+        if LaunchFlags.isDesignPreview || LaunchFlags.isUITesting {
             root = URL.temporaryDirectory.appending(path: "FoLog-Preview", directoryHint: .isDirectory)
         }
         #endif
