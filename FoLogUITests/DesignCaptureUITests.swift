@@ -47,6 +47,60 @@ final class DesignCaptureUITests: XCTestCase {
         app.swipeUp(); sleep(1); shot("reflection-5-clip-lower")
     }
 
+    func testScoreModelPrompt() {
+        let base = ["--ui-test", "--design-preview", "--reset-controls", "--design-reflection", "--design-no-ai"]
+        for loading in [false, true] {
+            let app = launch(base + (loading ? ["--design-ai-downloading"] : []))
+            let rating = app.buttons["集中の実感 4、5段階中"]
+            XCTAssertTrue(rating.waitForExistence(timeout: 15))
+            rating.tap()
+            app.buttons["showFocusScore"].tap()
+            let control = app.buttons[loading ? "ダウンロードを中断" : "installAI"]
+            XCTAssertTrue(control.waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["reflectionDetails"].exists)
+            sleep(1)
+            shot(loading ? "score-downloading" : "score-no-ai")
+            app.terminate()
+        }
+    }
+
+    func testRecordingSheets() {
+        let base = ["--ui-test", "--design-preview", "--reset-controls"]
+        var app = launch(base + ["--design-schedules"])
+        XCTAssertTrue(app.buttons["予定"].waitForExistence(timeout: 15))
+        app.buttons["予定"].tap()
+        XCTAssertTrue(app.buttons["予定を追加"].waitForExistence(timeout: 5))
+        sleep(1); shot("schedules")
+        app.buttons["予定を追加"].tap()
+        XCTAssertTrue(app.textFields["予定の名前"].waitForExistence(timeout: 5))
+        sleep(1); shot("schedule-editor")
+        app.terminate()
+
+        app = launch(base + ["--design-no-ai", "--design-ai-downloading"])
+        XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 15))
+        app.buttons["設定"].tap()
+        app.swipeUp()
+        app.buttons["recordingSettings"].tap()
+        XCTAssertTrue(app.sliders["focusMinutesSlider"].waitForExistence(timeout: 5))
+        sleep(1); shot("recording")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["AI自動分類"].tap()
+        XCTAssertTrue(app.buttons["ダウンロードを中断"].waitForExistence(timeout: 5))
+        sleep(1); shot("settings-downloading")
+        app.terminate()
+
+        app = launch(base + ["--design-focus", "--design-blocked"])
+        XCTAssertTrue(app.buttons["openAppeal"].waitForExistence(timeout: 15))
+        app.buttons["openAppeal"].tap()
+        let field = app.textFields["appealField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap(); field.typeText("英単語を調べたい")
+        sleep(1); shot("appeal")
+        app.buttons["appealSend"].tap()
+        XCTAssertTrue(app.buttons["grantUse"].waitForExistence(timeout: 5))
+        sleep(1); shot("appeal-time")
+    }
+
     func testLargestText() {
         let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         var app = launch(["--ui-test", "--design-preview", "--reset-controls", "--design-reflection"] + large)
@@ -102,6 +156,7 @@ final class DesignCaptureUITests: XCTestCase {
         let group = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "放課後のいつメン")).firstMatch
         XCTAssertTrue(group.waitForExistence(timeout: 5)); group.tap(); sleep(1); shot("friends-4-group")
     }
+
 
     func testDialogs() {
         let app = launch(["--ui-test", "--design-preview", "--reset-controls", "--design-friends"])

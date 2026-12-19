@@ -164,10 +164,15 @@ struct MusicExcerptEditor: View {
     }
     private func timeControl(_ title: String, id: String, value: Binding<Double>, bounds: ClosedRange<Double>) -> some View {
         VStack(spacing: 8) {
-            Stepper(value: value, in: bounds, step: 1) {
-                HStack { Text(title).font(.subheadline); Spacer(); Text(musicTime(value.wrappedValue)).font(.headline.monospacedDigit()) }
-            }.accessibilityIdentifier("\(id)Stepper")
+            HStack {
+                Text(title).font(.subheadline.weight(.semibold))
+                Spacer()
+                Text(musicTime(value.wrappedValue)).font(.system(.title3, design: .rounded, weight: .bold))
+                    .monospacedDigit().contentTransition(.numericText())
+            }
             Slider(value: value, in: bounds.lowerBound...max(bounds.lowerBound + 1, bounds.upperBound), step: 1)
+                .tint(Palette.interactive)
+                .sensoryFeedback(.selection, trigger: value.wrappedValue)
                 .disabled(bounds.upperBound <= bounds.lowerBound)
                 .accessibilityLabel(title).accessibilityValue(musicTime(value.wrappedValue)).accessibilityIdentifier(id)
         }

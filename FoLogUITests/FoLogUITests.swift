@@ -527,24 +527,34 @@ final class FoLogUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["いい感じ"].waitForExistence(timeout: 5))
     }
 
-    func testAIRequiredBeforeStartAndCanCancelWithoutRecording() {
+    func testStartWithoutAIAndOfferDownloadAtScoreReview() {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-test", "--design-preview", "--ai-install-required"]
+        app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls", "--design-no-ai"]
         app.launch()
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 15))
         app.buttons["startFocus"].tap()
-        XCTAssertTrue(app.buttons["installAI"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["始めるにはダウンロードが必要です"].exists)
-        XCTAssertFalse(app.buttons["startAfterAIInstall"].exists)
-        XCTAssertFalse(app.staticTexts["端末内AI"].exists)
-        XCTAssertFalse(app.staticTexts["LFM3-VL-2B"].exists)
-        XCTAssertFalse(app.staticTexts["focusTimer"].exists)
-        capture("ai-required-before-start", app)
-        app.buttons["閉じる"].tap()
-        XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["focusTimer"].exists)
-        app.buttons["startFocus"].tap()
-        XCTAssertTrue(app.buttons["installAI"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["focusTimer"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["installAI"].exists)
+        XCTAssertFalse(app.staticTexts["AIを使えません"].exists)
+        app.terminate()
+
+        app.launchArguments += ["--design-reflection"]
+        app.launch()
+        let rating = app.buttons["集中の実感 4、5段階中"]
+        XCTAssertTrue(rating.waitForExistence(timeout: 15))
+        rating.tap()
+        app.buttons["showFocusScore"].tap()
+        let download = app.buttons["installAI"]
+        XCTAssertTrue(download.waitForExistence(timeout: 5))
+        XCTAssertTrue(download.isHittable)
+        XCTAssertEqual(app.staticTexts["focusScore"].label, "スコアなし")
+        XCTAssertEqual(app.staticTexts["focusDuration"].label, "20分")
+        XCTAssertFalse(app.buttons["reflectionDetails"].exists)
+        XCTAssertTrue(app.buttons["editReflectionClip"].isHittable)
+        for term in ["モデル", "端末内AI", "オンデバイス", "LFM3-VL-2B", "MLX", "GGUF"] {
+            XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", term)).firstMatch.exists, term)
+        }
+        capture("score-without-ai", app)
     }
 
     func testTimeControlsShareGoalStyleAndSettingsHaveNoSiriSection() {
@@ -557,13 +567,23 @@ final class FoLogUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Siriとショートカット"].exists)
         let recording = app.buttons["recordingSettings"]
         scrollTo(recording, in: app); recording.tap()
-        let increase = app.buttons["focusMinutesSliderIncrease"]
-        XCTAssertTrue(increase.waitForExistence(timeout: 5)); increase.tap()
-        XCTAssertEqual(app.staticTexts["focusMinutesSliderValue"].label, "30分")
-        app.buttons["focusMinutesSliderDecrease"].tap()
+        let focus = app.sliders["focusMinutesSlider"]
+        XCTAssertTrue(focus.waitForExistence(timeout: 5))
+        for id in ["focusMinutesSlider", "breakMinutesSlider"] {
+            XCTAssertFalse(app.buttons[id + "Increase"].exists)
+            XCTAssertFalse(app.buttons[id + "Decrease"].exists)
+        }
+        app.buttons["集中する時間 50分"].tap()
+        XCTAssertEqual(app.staticTexts["focusMinutesSliderValue"].label, "50分")
+        focus.adjust(toNormalizedSliderPosition: 0)
+        XCTAssertEqual(app.staticTexts["focusMinutesSliderValue"].label, "5分")
+        app.buttons["集中する時間 25分"].tap()
         XCTAssertEqual(app.staticTexts["focusMinutesSliderValue"].label, "25分")
-        let rest = app.buttons["breakMinutesSliderIncrease"]
-        scrollTo(rest, in: app); rest.tap()
+        let rest = app.sliders["breakMinutesSlider"]
+        scrollTo(rest, in: app)
+        rest.adjust(toNormalizedSliderPosition: 1)
+        XCTAssertEqual(app.staticTexts["breakMinutesSliderValue"].label, "30分")
+        app.buttons["休憩 10分"].tap()
         XCTAssertEqual(app.staticTexts["breakMinutesSliderValue"].label, "10分")
         capture("shared-time-controls", app)
     }

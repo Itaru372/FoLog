@@ -3,8 +3,8 @@ import SwiftUI
 struct FocusReportView: View {
     let session: FocusSession
     let rating: Int?
-    var showScore = true
-    var showDetails = true
+    @Environment(AIModelInstaller.self) private var installer
+    var downloadedHere = false
     var compact = false
     // Count the score up once, the first time it is shown after a session.
     var reveal = false
@@ -12,15 +12,15 @@ struct FocusReportView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var scoreSize: CGFloat = 104
     @State private var counted: Int?
     @State private var beat = 0
-    private var summary: FocusSummary { session.focusSummary }
     var body: some View {
-        let currentSummary = summary
-        let score = currentSummary.score(rating: rating)
+        let summary = session.focusSummary
+        let availability = summary.scoreAvailability(rating: rating, modelInstalled: installer.installed)
         VStack(alignment: .leading, spacing: Space.xl) {
-            if showScore { scoreCard(summary: currentSummary, score: score) }
-            if showDetails { details(summary: currentSummary) }
+            scoreCard(summary: summary, availability: availability)
+            if !compact && summary.judged > 0 { details(summary: summary) }
         }
     }
+
     private func details(summary: FocusSummary) -> some View {
         VStack(alignment: .leading, spacing: Space.xl) {
             VStack(alignment: .leading, spacing: Space.md) {
@@ -44,8 +44,9 @@ struct FocusReportView: View {
                 .font(.caption).foregroundStyle(Palette.secondary).lineSpacing(3)
         }
     }
-    private func scoreCard(summary: FocusSummary, score: Int?) -> some View {
-        StageCard(padding: Space.lg) {
+    private func scoreCard(summary: FocusSummary, availability: FocusScoreAvailability) -> some View {
+        let score: Int? = if case .available(let value) = availability { value } else { nil }
+        return StageCard(padding: Space.lg) {
             HStack {
                 Text(session.title.isEmpty ? "集中スコア" : "\(session.title) · 集中スコア")
                     .font(.headline).foregroundStyle(.white.opacity(0.8))
@@ -57,31 +58,46 @@ struct FocusReportView: View {
                         .accessibilityLabel("実感 \(label)")
                 }
             }
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text((counted ?? score).map(String.init) ?? "—")
-                    .font(.display(compact ? 96 : min(scoreSize, 132))).tracking(-3).monospacedDigit()
-                    .contentTransition(.numericText()).minimumScaleFactor(0.5).lineLimit(1)
-                    .accessibilityLabel(score.map(String.init) ?? "スコアなし")
+            if availability == .needsModel || (downloadedHere && summary.judged == 0) {
+                Text("スコアなし").font(.headline)
                     .accessibilityIdentifier("focusScore")
-                Text("/ 100").font(.title3.bold()).foregroundStyle(.white.opacity(0.7))
-            }.accessibilityElement(children: .combine).accessibilityIdentifier("focusScoreGroup")
-            FocusMeter(progress: Double(counted ?? score ?? 0) / 100)
-            if !summary.canScore {
-                Text("判定が足りないためスコアは出せません")
-                    .font(.subheadline).foregroundStyle(.white.opacity(0.75))
-            } else if rating == nil {
-                Text("実感を選ぶとスコアが出ます")
-                    .font(.subheadline).foregroundStyle(.white.opacity(0.75))
-            }
-            Rectangle().fill(.white.opacity(0.22)).frame(height: 1).padding(.vertical, 4)
-            HStack(alignment: .top, spacing: Space.md) {
-                stat(summary.judged > 0 ? shortFocusDuration(summary.focused) : "—", "集中した時間", id: "focusPercent")
-                stat(session.durationLabel, "記録した時間", id: "focusDuration")
-            }
-            if !compact {
-                Text(summary.judged == 0 ? "AIの判定はありません"
-                     : "判定できた時間の集中率 \(summary.assessedPercent ?? 0)% · 集中 \(duration(summary.focused))")
-                    .font(.caption).foregroundStyle(.white.opacity(0.75))
+                Rectangle().fill(.white.opacity(0.22)).frame(height: 1).padding(.vertical, 4)
+                Text(session.durationLabel).font(.display(60)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.5).accessibilityIdentifier("focusDuration")
+                Text("記録した時間").font(.subheadline.bold()).foregroundStyle(.white.opacity(0.85))
+                if !installer.installed {
+                    Text("AIをダウンロードすると\n次回から集中スコアが出ます")
+                        .font(.headline).fixedSize(horizontal: false, vertical: true).padding(.top, Space.md)
+                }
+                ModelDownloadControl(readyNote: "次の集中からスコアが出ます")
+                    .padding(.top, Space.sm)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text((counted ?? score).map(String.init) ?? "—")
+                        .font(.display(compact ? 96 : min(scoreSize, 132))).tracking(-3).monospacedDigit()
+                        .contentTransition(.numericText()).minimumScaleFactor(0.5).lineLimit(1)
+                        .accessibilityLabel(score.map(String.init) ?? "スコアなし")
+                        .accessibilityIdentifier("focusScore")
+                    Text("/ 100").font(.title3.bold()).foregroundStyle(.white.opacity(0.7))
+                }.accessibilityElement(children: .combine).accessibilityIdentifier("focusScoreGroup")
+                FocusMeter(progress: Double(counted ?? score ?? 0) / 100)
+                if availability == .insufficientData {
+                    Text("判定が足りないためスコアは出せません")
+                        .font(.subheadline).foregroundStyle(.white.opacity(0.75))
+                } else if availability == .needsRating {
+                    Text("実感を選ぶとスコアが出ます")
+                        .font(.subheadline).foregroundStyle(.white.opacity(0.75))
+                }
+                Rectangle().fill(.white.opacity(0.22)).frame(height: 1).padding(.vertical, 4)
+                HStack(alignment: .top, spacing: Space.md) {
+                    stat(summary.judged > 0 ? shortFocusDuration(summary.focused) : "—", "集中した時間", id: "focusPercent")
+                    stat(session.durationLabel, "記録した時間", id: "focusDuration")
+                }
+                if !compact {
+                    Text(summary.judged == 0 ? "AIの判定はありません"
+                         : "判定できた時間の集中率 \(summary.assessedPercent ?? 0)% · 集中 \(duration(summary.focused))")
+                        .font(.caption).foregroundStyle(.white.opacity(0.75))
+                }
             }
         }
         .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: beat)
@@ -138,7 +154,7 @@ struct FocusLegend: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Space.md) { items }
                 VStack(alignment: .leading, spacing: 6) { items }
-            }.font(.caption.weight(.semibold)).foregroundStyle(Palette.secondary)
+            }.font(.caption.weight(.semibold)).foregroundStyle(Palette.supportingText)
         }
     }
     @ViewBuilder private var items: some View {

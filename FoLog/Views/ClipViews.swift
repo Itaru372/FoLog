@@ -26,6 +26,7 @@ struct ClipShareSheet: UIViewControllerRepresentable {
 }
 
 struct ClipDetailView: View {
+    @Environment(AIModelInstaller.self) private var installer
     let sessions: [FocusSession]
     var isDay = false
     @Environment(\.modelContext) private var context
@@ -67,7 +68,7 @@ struct ClipDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.lg) {
-                HStack(alignment: .firstTextBaseline) {
+                HStack {
                     Text(clipDuration(seconds)).font(.display(44)).tracking(-1)
                         .lineLimit(1).minimumScaleFactor(0.6)
                     Spacer()
@@ -296,26 +297,34 @@ struct ClipDetailView: View {
     // The written record behind this video: score, flow, and a way in to fix it.
     private func recordStrip(_ session: FocusSession) -> some View {
         let summary = session.focusSummary
-        let score = summary.score(rating: session.selfRating)
+        let availability = summary.scoreAvailability(rating: session.selfRating, modelInstalled: installer.installed)
+        let score: Int? = if case .available(let value) = availability { value } else { nil }
+        let prompt = "AIをダウンロードして次回からスコアを表示"
         return NavigationLink { SessionDetailView(session: session, showsClip: false) } label: {
             HStack(spacing: Space.md) {
-                VStack(spacing: 0) {
-                    Text(score.map(String.init) ?? "--").font(.display(34)).monospacedDigit()
-                        .foregroundStyle(score == nil ? Palette.secondary : Palette.ink)
-                    Text("スコア").font(.caption2.weight(.semibold)).foregroundStyle(Palette.secondary)
-                }.frame(minWidth: 56)
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    FocusTimeline(session: session).frame(height: 14)
-                    Text([summary.focusPercent.map { "集中 \($0)%（推定）" }, RatingScale.label(session.selfRating).map { "実感 " + $0 }]
-                        .compactMap { $0 }.joined(separator: " · ").ifEmpty("記録を見る"))
-                        .font(.caption.weight(.semibold)).foregroundStyle(Palette.secondary)
+                if availability == .needsModel {
+                    Label(prompt, systemImage: "arrow.down.circle")
+                        .font(.subheadline.bold()).foregroundStyle(Palette.interactive)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    VStack(spacing: 0) {
+                        Text(score.map(String.init) ?? "--").font(.display(34)).monospacedDigit()
+                            .foregroundStyle(score == nil ? Palette.secondary : Palette.ink)
+                        Text("スコア").font(.caption2.weight(.semibold)).foregroundStyle(Palette.supportingText)
+                    }.frame(minWidth: 56)
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        FocusTimeline(session: session).frame(height: 14)
+                        Text([summary.focusPercent.map { "集中 \($0)%（推定）" }, RatingScale.label(session.selfRating).map { "実感 " + $0 }]
+                            .compactMap { $0 }.joined(separator: " · ").ifEmpty("記録を見る"))
+                            .font(.caption.weight(.semibold)).foregroundStyle(Palette.supportingText)
+                    }
                 }
                 Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Palette.secondary)
             }.padding(Space.md).background(Palette.surface, in: .rect(cornerRadius: Radius.md))
                 .foregroundStyle(Palette.ink)
         }.buttonStyle(TactileSelection())
             .accessibilityElement(children: .ignore).accessibilityLabel("記録の詳細")
-            .accessibilityValue(score.map { "スコア \($0)" } ?? "スコアなし")
+            .accessibilityValue(availability == .needsModel ? prompt : score.map { "スコア \($0)" } ?? "スコアなし")
     }
 
     private func persist() { do { try context.save() } catch { self.error = "保存できませんでした。" } }

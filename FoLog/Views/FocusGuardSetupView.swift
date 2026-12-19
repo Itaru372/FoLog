@@ -8,13 +8,20 @@ struct RecordingPreferencesView: View {
         ScrollView {
             VStack(spacing: Space.lg) {
                 Card {
-                    MinuteSlider(title: "集中する時間", minutes: $minutes, identifier: "focusMinutesSlider")
+                    MinuteSlider(title: "集中する時間", minutes: $minutes, identifier: "focusMinutesSlider", symbol: "timer")
                     Divider().padding(.vertical, 4)
-                    MinuteSlider(title: "休憩", minutes: $breakMinutes, bounds: 5...30, identifier: "breakMinutesSlider")
+                    MinuteSlider(title: "休憩", minutes: $breakMinutes, bounds: 5...30, identifier: "breakMinutesSlider", symbol: "cup.and.saucer.fill")
                 }
                 Card {
-                    Toggle("動画を残す", isOn: $cameraEnabled).font(.headline).tint(Palette.interactive)
-                    Text("オフにすると時間だけを記録します").font(.caption).foregroundStyle(Palette.secondary)
+                    Toggle(isOn: $cameraEnabled) {
+                        HStack(spacing: Space.sm) {
+                            SettingsBadge(symbol: "video.fill")
+                            VStack(alignment: .leading, spacing: Space.xs) {
+                                Text("動画を残す").font(.headline)
+                                Text("オフにすると時間だけを記録します").font(.caption).foregroundStyle(Palette.supportingText)
+                            }
+                        }
+                    }.tint(Palette.interactive).accessibilityLabel("動画を残す")
                 }
             }.padding(Space.xl).readableContent()
         }.background(Palette.background).navigationTitle("撮影の設定").navigationBarTitleDisplayMode(.inline)

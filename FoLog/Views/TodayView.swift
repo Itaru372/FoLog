@@ -5,7 +5,6 @@ private enum HomeRoute: Hashable { case todayClips(Date) }
 
 struct TodayView: View {
     @Environment(FocusCoordinator.self) private var focus
-    @Environment(AIModelInstaller.self) private var installer
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.scenePhase) private var scenePhase
@@ -17,8 +16,6 @@ struct TodayView: View {
     @State private var showSettings = false
     @State private var showSchedules = false
     @State private var starting = false
-    @State private var showAIInstall = false
-    @State private var startAfterInstall = false
     @State private var day = Calendar.current.startOfDay(for: .now)
     @Namespace private var zoom
 
@@ -64,14 +61,6 @@ struct TodayView: View {
             }
             .toolbarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .tabBar)
-            .sheet(isPresented: $showAIInstall, onDismiss: {
-                if startAfterInstall {
-                    startAfterInstall = false
-                    if installer.readyForFocus { startSession() }
-                }
-            }) {
-                AIInstallRequiredView { startAfterInstall = true; showAIInstall = false }
-            }
             .sheet(isPresented: $showSettings) { SettingsView().fologSheet() }
             .sheet(isPresented: $showSchedules) { SchedulesView(service: scheduleService) }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
@@ -90,7 +79,7 @@ struct TodayView: View {
             layout {
                 FocusDurationPicker(minutes: $minutes)
                 Button {
-                    if installer.readyForFocus { startSession() } else { showAIInstall = true }
+                    startSession()
                 } label: {
                     HStack(spacing: 10) {
                         if starting { ProgressView().tint(Palette.onYellow) }
@@ -297,7 +286,6 @@ private struct TodayCounter: View {
 // Schedules and Siri still allow a one-time duration/subject adjustment.
 struct SessionSetupView: View {
     @Environment(FocusCoordinator.self) private var focus
-    @Environment(AIModelInstaller.self) private var installer
     @Environment(\.dismiss) private var dismiss
     var scheduledMinutes: Int = 25
     var scheduledSubject: Subject = .unknown
@@ -306,30 +294,20 @@ struct SessionSetupView: View {
     @AppStorage("preferredCameraEnabled") private var cameraEnabled = true
     @State private var subject = Subject.unknown
     @State private var starting = false
-    @State private var showAIInstall = false
-    @State private var startAfterInstall = false
     @AppStorage(FocusSupportLevel.key) private var supportLevel = FocusSupportLevel.firm
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: Space.lg) {
-                Text("撮影の設定").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                StepContent {
-                    Card {
-                        MinuteSlider(title: "集中する時間", minutes: $minutes, identifier: "focusMinutesSlider")
-                        Divider().padding(.vertical, 4)
-                        HStack {
-                            Text("教科・作業").font(.headline)
-                            Spacer()
-                            Picker("教科・作業", selection: $subject) {
-                                ForEach(Subject.allCases, id: \.self) { Text($0.label).tag($0) }
-                            }.tint(Palette.interactive)
-                        }.frame(minHeight: 44)
-                    }
+            StepContent {
+                Card {
+                    MinuteSlider(title: "集中する時間", minutes: $minutes, identifier: "focusMinutesSlider")
+                    Divider()
+                    SubjectMenu(subject: $subject)
                 }
-            }.padding(Space.xl).readableContent().background(Palette.background)
+            }.padding(Space.lg).readableContent().background(Palette.background)
+            .navigationTitle("撮影の設定").navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 Button {
-                    if installer.readyForFocus { begin() } else { showAIInstall = true }
+                    begin()
                 } label: {
                     HStack(spacing: 10) {
                         if starting { ProgressView().tint(Palette.onYellow) }
@@ -338,11 +316,8 @@ struct SessionSetupView: View {
                 }.buttonStyle(ShutterButton()).disabled(starting)
                     .padding(.horizontal, Space.xl).padding(.vertical, Space.sm).readableContent()
             }
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton() } }
         }.tint(Palette.interactive).onAppear { minutes = scheduledMinutes; subject = scheduledSubject }.fologSheet()
-        .sheet(isPresented: $showAIInstall, onDismiss: {
-            if startAfterInstall { startAfterInstall = false; if installer.readyForFocus { begin() } }
-        }) { AIInstallRequiredView { startAfterInstall = true; showAIInstall = false } }
     }
     private func begin() {
         guard !starting else { return }

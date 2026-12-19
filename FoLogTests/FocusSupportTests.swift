@@ -308,6 +308,19 @@ import UserNotifications
         XCTAssertEqual(rig.client.requests.count, 6)
     }
 
+    func testMissingAISkipsScreenWatchAndFallsBackToReminders() async {
+        let rig = await Rig(level: .firm, verdicts: [], modelIsReady: false)
+        defer { rig.focus.finish() }
+        XCTAssertEqual(rig.screen.starts, 0)
+        XCTAssertFalse(rig.focus.screenWatching)
+        XCTAssertNil(rig.focus.supportNotice)
+        rig.focus.backgrounded()
+        await rig.reminders.waitForPendingWork()
+        XCTAssertTrue(rig.focus.isPaused)
+        XCTAssertNotNil(rig.focus.awaySince)
+        XCTAssertEqual(rig.client.requests.count, 6)
+    }
+
     func testLockingOrEndedSharingCountsAsLeaving() async {
         let rig = await Rig(level: .firm, verdicts: [])
         defer { rig.focus.finish() }
@@ -444,12 +457,12 @@ private func screenImage(dimension: Int, fill: UInt8,
     let reminders: FocusReminderService
     private(set) var focus: FocusCoordinator!
 
-    init(level: FocusSupportLevel, verdicts: [ScreenVerdict], shares: Bool = true) async {
+    init(level: FocusSupportLevel, verdicts: [ScreenVerdict], shares: Bool = true, modelIsReady: Bool = true) async {
         screen = ScreenStub(shares: shares)
         reminders = FocusReminderService(client: client)
         await reminders.prepare(mode: level.reminderMode)
         let queue = VerdictQueue(verdicts)
-        focus = FocusCoordinator(reminders: reminders, modelIsReady: { true }, uptime: { [unowned self] in self.uptime },
+        focus = FocusCoordinator(reminders: reminders, modelIsReady: { modelIsReady }, uptime: { [unowned self] in self.uptime },
                                  wallClock: { [unowned self] in self.date }, thermalState: { [unowned self] in self.thermalState },
                                  screen: screen, shield: shield,
                                  canJudgeScreen: { true }, screenJudge: { _ in try queue.next() })
