@@ -84,7 +84,6 @@ struct OnboardingNameStep: View {
     @SwiftUI.FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    private let colors = ["コーラル", "みどり", "イエロー", "あお"]
     private var initial: String { String(profile.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1)) }
 
     var body: some View {
@@ -99,7 +98,7 @@ struct OnboardingNameStep: View {
                         avatar
                         field
                     }
-                    swatches
+                    AvatarSwatches(avatar: $profile.avatar)
                 }
             }
             .frame(maxWidth: 420)
@@ -123,31 +122,6 @@ struct OnboardingNameStep: View {
             .onTapGesture { focused = true }
             .glass(interactive: true)
             .accessibilityIdentifier("onboardingName")
-    }
-
-    private var swatches: some View {
-        HStack(spacing: Space.sm) {
-            ForEach(0..<4, id: \.self) { index in
-                Button { profile.avatar = index } label: {
-                    Circle().fill(Palette.avatar(index)).frame(width: 44, height: 44)
-                        .overlay {
-                            if profile.avatar == index {
-                                Image(systemName: "checkmark").font(.headline.bold()).foregroundStyle(Palette.onTint)
-                                    .transition(.scale.combined(with: .opacity))
-                            }
-                        }
-                        .padding(4)
-                        .overlay { Circle().strokeBorder(.white, lineWidth: profile.avatar == index ? 3 : 0) }
-                }
-                .buttonStyle(TactileSelection())
-                .accessibilityLabel(colors[index])
-                .accessibilityAddTraits(profile.avatar == index ? .isSelected : [])
-            }
-        }
-        .padding(Space.xs)
-        .glass()
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: profile.avatar)
     }
 
     private var avatar: some View {
@@ -182,16 +156,48 @@ struct OnboardingNameStep: View {
     }
 }
 
+struct AvatarSwatches: View {
+    @Binding var avatar: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let colors = ["コーラル", "みどり", "イエロー", "あお"]
+    var body: some View {
+        HStack(spacing: Space.sm) {
+            ForEach(0..<4, id: \.self) { index in
+                Button { avatar = index } label: {
+                    Circle().fill(Palette.avatar(index)).frame(width: 44, height: 44)
+                        .overlay {
+                            if avatar == index {
+                                Image(systemName: "checkmark").font(.headline.bold()).foregroundStyle(Palette.onTint)
+                                    .transition(.scale.combined(with: .opacity))
+                            }
+                        }
+                        .padding(4)
+                        .overlay { Circle().strokeBorder(Palette.ink, lineWidth: avatar == index ? 3 : 0) }
+                }
+                .buttonStyle(TactileSelection())
+                .accessibilityLabel(colors[index])
+                .accessibilityAddTraits(avatar == index ? .isSelected : [])
+            }
+        }
+        .padding(Space.xs)
+        .glass()
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: avatar)
+        .sensoryFeedback(.selection, trigger: avatar)
+    }
+}
+
 // MARK: - AI
 
 struct OnboardingModelStep: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
-        OnboardingStepLayout(title: "教科はAIがメモする", detail: "撮っているあいだの教科や作業を自動で記録します。判定はこのiPhoneの中で行います。") {
+        OnboardingStepLayout(title: "集中スコアと教科", detail: "撮影中の様子から、AIが教科や作業を記録します。") {
             VStack(spacing: verticalSizeClass == .compact ? Space.sm : Space.lg) {
                 ModelViewfinder()
-                ModelDownloadControl()
+                ModelDownloadControl(identifier: "onboardingDownload",
+                                     idleNote: "ダウンロードすると集中スコアが出ます。Wi-Fiがおすすめです。")
             }
             .frame(maxWidth: 420)
         }
@@ -249,84 +255,6 @@ private struct ModelViewfinder: View {
         Label(text, systemImage: symbol).font(.subheadline.bold()).lineLimit(1).fixedSize()
             .padding(.horizontal, Space.sm).frame(height: 36)
             .glass()
-    }
-}
-
-// One piece of glass: the download button splits into progress and stop, then settles as a check.
-private struct ModelDownloadControl: View {
-    @Environment(AIModelInstaller.self) private var installer
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var glass
-
-    private enum Phase { case idle, loading, ready }
-    private var phase: Phase { installer.installed ? .ready : installer.downloading ? .loading : .idle }
-    private var percent: Int { Int((installer.progress * 100).rounded(.down)) }
-    private var note: String {
-        switch phase {
-        case .ready: "オフラインでも使えます"
-        case .loading: installer.progress >= 0.999 ? "仕上げ中…" : "アプリを開いたままにしてください"
-        case .idle: installer.errorMessage ?? (installer.progress > 0 ? "中断したところから再開できます" : "最初に撮るまでに必要です。Wi-Fiがおすすめです。")
-        }
-    }
-
-    var body: some View {
-        VStack(spacing: Space.sm) {
-            GlassEffectContainer(spacing: Space.sm) {
-                HStack(spacing: Space.sm) {
-                    switch phase {
-                    case .idle:
-                        Button { installer.install() } label: {
-                            let title = Label(installer.errorMessage != nil ? "もう一度" : installer.progress > 0 ? "つづきから" : "ダウンロード", systemImage: "arrow.down")
-                            let size = Text("約" + ByteCountFormatter.string(fromByteCount: installer.choice.bytes, countStyle: .file))
-                                .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.cobalt.opacity(0.7))
-                            // One row; at large text sizes the size drops under the label instead of wrapping.
-                            ViewThatFits(in: .horizontal) {
-                                HStack(spacing: Space.xs) { title; Spacer(minLength: Space.md); size }
-                                VStack(spacing: 2) { title; size }.minimumScaleFactor(0.6).padding(.vertical, Space.xs)
-                            }
-                            .lineLimit(1)
-                            .font(.headline).foregroundStyle(Palette.cobalt)
-                            .padding(.horizontal, Space.lg).frame(maxWidth: .infinity, minHeight: 56)
-                            .contentShape(.capsule)
-                            .glass(tint: .white, interactive: true).glassEffectID("model", in: glass)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("onboardingDownload")
-                    case .loading:
-                        HStack(spacing: Space.sm) {
-                            FocusMeter(progress: installer.progress, count: 24)
-                            Text("\(percent)%").font(.headline).monospacedDigit()
-                                .contentTransition(.numericText(value: Double(percent)))
-                                .frame(minWidth: 48, alignment: .trailing)
-                        }
-                        .padding(.horizontal, Space.lg).frame(maxWidth: .infinity, minHeight: 56)
-                        .glass().glassEffectID("model", in: glass)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("AIをダウンロード中").accessibilityValue("\(percent)パーセント")
-                        Button { installer.cancel() } label: {
-                            Image(systemName: "xmark").font(.body.bold())
-                                .frame(width: 56, height: 56).contentShape(.circle)
-                                .glass(interactive: true, in: Circle()).glassEffectID("stop", in: glass)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("ダウンロードを中断")
-                    case .ready:
-                        Label("準備OK", systemImage: "checkmark").font(.headline).foregroundStyle(Palette.onYellow)
-                            .padding(.horizontal, Space.lg).frame(minHeight: 56)
-                            .glass(tint: Palette.yellow).glassEffectID("model", in: glass)
-                    }
-                }
-            }
-            Text(note).font(.footnote).foregroundStyle(.white.opacity(0.75))
-                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                .contentTransition(.opacity)
-        }
-        .animation(reduceMotion ? nil : .smooth(duration: 0.45), value: phase)
-        .animation(.snappy(duration: 0.3), value: percent)
-        .sensoryFeedback(trigger: phase) { _, phase in
-            phase == .ready ? .success : phase == .loading ? .impact(weight: .light) : nil
-        }
-        .sensoryFeedback(.error, trigger: installer.errorMessage) { _, message in message != nil }
     }
 }
 
@@ -544,7 +472,7 @@ struct OnboardingReadyStep: View {
 
     // The AI is the one thing that can still be on its way.
     @ViewBuilder private var model: some View {
-        let percent = Int((installer.progress * 100).rounded(.down))
+        let percent = installer.progressPercent
         Group {
             if installer.installed {
                 Label("AIも準備OK", systemImage: "checkmark.circle.fill")
@@ -552,11 +480,11 @@ struct OnboardingReadyStep: View {
                 Label("AIをダウンロード中 \(percent)%", systemImage: "arrow.down.circle")
                     .monospacedDigit().contentTransition(.numericText(value: Double(percent)))
             } else {
-                Label("AIは最初に撮る前にダウンロード", systemImage: "arrow.down.circle")
+                Label("AIはあとからでもダウンロードできます", systemImage: "arrow.down.circle")
             }
         }
         .font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.75))
         .multilineTextAlignment(.center)
-        .animation(.snappy(duration: 0.3), value: percent)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: percent)
     }
 }

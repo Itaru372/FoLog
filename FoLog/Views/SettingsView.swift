@@ -17,6 +17,9 @@ struct SettingsView: View {
     @State private var signingOut = false
     @State private var showingWelcome = false
     @State private var profile = LocalProfile()
+    private var aiStatus: String {
+        installer.downloading ? "\(installer.progressPercent)%" : installer.installed ? "準備OK" : "未ダウンロード"
+    }
     private var previewing: Bool {
         #if DEBUG
         LaunchFlags.isDesignPreview
@@ -51,8 +54,8 @@ struct SettingsView: View {
                             }.accessibilityLabel("集中サポート").accessibilityValue(supportLevel.label).accessibilityIdentifier("focusSupportSettings")
                             rowDivider
                             NavigationLink { AIModelView() } label: {
-                                settingsRow("AI自動分類", symbol: "sparkles", value: installer.installed ? "準備OK" : "未ダウンロード")
-                            }.accessibilityLabel("AI自動分類").accessibilityValue(installer.installed ? "準備OK" : "未ダウンロード")
+                                settingsRow("AI自動分類", symbol: "sparkles", value: aiStatus)
+                            }.accessibilityLabel("AI自動分類").accessibilityValue(aiStatus)
                         }
                     }
                     settingsSection("友だち") {
@@ -330,7 +333,6 @@ struct ProfileEditorView: View {
     @State private var name = ""
     @State private var avatar = 0
     @State private var saving = false
-    private let colors = ["コーラル", "みどり", "イエロー", "あお"]
     private var trimmed: String { String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30)) }
     var body: some View {
         NavigationStack {
@@ -351,15 +353,7 @@ struct ProfileEditorView: View {
                         .submitLabel(.done)
                         .padding(Space.md).background(Palette.surface, in: .rect(cornerRadius: Radius.md))
                         .disabled(saving)
-                    HStack(spacing: Space.sm) {
-                        ForEach(0..<4, id: \.self) { index in
-                            Button { avatar = index } label: {
-                                Circle().fill(Palette.avatar(index)).frame(maxWidth: .infinity).frame(height: 56)
-                                    .overlay { if avatar == index { Image(systemName: "checkmark").font(.headline.bold()).foregroundStyle(Palette.onTint) } }
-                                    .padding(5).overlay(Circle().strokeBorder(avatar == index ? Palette.ink : .clear, lineWidth: 3))
-                            }.buttonStyle(TactileSelection()).accessibilityLabel(colors[index]).accessibilityAddTraits(avatar == index ? .isSelected : [])
-                        }
-                    }.sensoryFeedback(.selection, trigger: avatar).disabled(saving)
+                    AvatarSwatches(avatar: $avatar).frame(maxWidth: .infinity).disabled(saving)
                     Button(saving ? "保存しています…" : "保存") {
                         let submitted = LocalProfile(name: trimmed, avatar: avatar)
                         saving = true

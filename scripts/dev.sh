@@ -85,6 +85,7 @@ preset_args() {
     focus) echo "$preview --design-focus" ;;
     focus-target) echo "$preview --design-focus --design-focus-target" ;;
     reflection) echo "$preview --design-reflection" ;;
+    reflection-no-ai) echo "$preview --design-reflection --design-no-ai" ;;
     friends) echo "$preview --design-friends" ;;
     records) echo "$preview --intent-records" ;;
     invite) echo "$preview --design-invite" ;;
@@ -96,7 +97,7 @@ preset_args() {
     *) return 1 ;;
   esac
 }
-PRESETS="home focus focus-target reflection friends records invite cards group-invitation schedules onboarding onboarding-name onboarding-model onboarding-goal onboarding-ready"
+PRESETS="home focus focus-target reflection reflection-no-ai friends records invite cards group-invitation schedules onboarding onboarding-name onboarding-model onboarding-goal onboarding-ready"
 
 launch_args() {
   local preset=$1; shift

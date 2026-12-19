@@ -361,6 +361,12 @@ enum FocusTimelineLayout {
         return result
     }
 }
+enum FocusScoreAvailability: Equatable, Sendable {
+    case available(Int)
+    case needsModel
+    case needsRating
+    case insufficientData
+}
 struct FocusSummary {
     let elapsed: Double
     let focused: Double
@@ -396,6 +402,13 @@ struct FocusSummary {
         let ai = focused / judged * 100
         let personal = Double(rating - 1) / 4 * 100
         return Int((ai * 0.7 + personal * 0.3).rounded())
+    }
+    func scoreAvailability(rating: Int?, modelInstalled: Bool) -> FocusScoreAvailability {
+        if canScore {
+            if let value = score(rating: rating) { return .available(value) }
+            return .needsRating
+        }
+        return judged == 0 && !modelInstalled ? .needsModel : .insufficientData
     }
 }
 

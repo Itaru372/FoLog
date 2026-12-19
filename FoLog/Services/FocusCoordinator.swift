@@ -43,7 +43,7 @@ import SwiftData
     private let thermalState: () -> ProcessInfo.ThermalState
 
     init(reminders: FocusReminderService? = nil,
-         modelIsReady: @escaping () -> Bool = { AIModelChoice.current.installed || AIModelInstaller.allowsTestSession },
+         modelIsReady: @escaping () -> Bool = { AIModelChoice.current.installed },
          uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
          wallClock: @escaping () -> Date = { .now },
          thermalState: @escaping () -> ProcessInfo.ThermalState = { ProcessInfo.processInfo.thermalState },
@@ -156,10 +156,6 @@ import SwiftData
         await finalizingClip?.value
         await backgroundClipFinalization?.value
         guard active == nil, !isInBackground else { return }
-        guard modelIsReady() else {
-            errorMessage = "始めるにはAIのダウンロードが必要です。"
-            return
-        }
         self.reminderMode = reminderMode
         supportLevel = support
         block = .clear; supportNotice = nil; showAppeal = false
@@ -198,7 +194,7 @@ import SwiftData
         }
         if cameraEnabled {
             #if !targetEnvironment(simulator)
-            if !AIModelInstaller.allowsTestSession && AIModelChoice.current.installed {
+            if !AIModelInstaller.allowsTestSession && modelIsReady() {
                 let lfm = self.lfm ?? LFMService()
                 self.lfm = lfm
                 warmupTask?.cancel()
@@ -218,7 +214,7 @@ import SwiftData
         await beginScreenWatch(for: session)
     }
     private func beginScreenWatch(for session: FocusSession) async {
-        guard supportLevel != .off, let screen, screen.isAvailable, canJudgeScreen() else { return }
+        guard supportLevel != .off, let screen, screen.isAvailable, modelIsReady(), canJudgeScreen() else { return }
         screen.onStopped = { [weak self] in self?.screenSharingEnded() }
         let started = await screen.start()
         guard active?.id == session.id else { screen.stop(); return }
@@ -236,7 +232,7 @@ import SwiftData
         cameraReady = ready
         if ready, active?.clipState == "unavailable" { active?.clipState = "recording" }
         if recordWithCamera && !ready && !thermalPaused && active?.clipState != "failed" { active?.clipState = "unavailable" }
-        aiStatus = !ready ? "時間だけ記録" : AIModelChoice.current.installed ? "AIの判定待ち" : "AIを使えません"
+        aiStatus = !ready ? "時間だけ記録" : (modelIsReady() ? "AIの判定待ち" : "")
     }
     func tick() {
         guard let active else { return }
@@ -279,7 +275,7 @@ import SwiftData
     }
 
     private var canSample: Bool {
-        cameraReady && !isPaused && !isResting && !isInBackground && !tooHot && AIModelChoice.current.installed
+        cameraReady && !isPaused && !isResting && !isInBackground && !tooHot && modelIsReady()
     }
 
     static func samplingInterval(processingTime: TimeInterval, minimum: TimeInterval = 10) -> TimeInterval {

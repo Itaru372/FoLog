@@ -82,20 +82,23 @@ struct FocusAppealView: View {
     }
 
     private var composer: some View {
-        HStack(alignment: .bottom, spacing: Space.xs) {
-            TextField("理由", text: $draft, prompt: Text("例：英単語を調べたい"), axis: .vertical)
-                .lineLimit(1...4).focused($typing)
-                .padding(.horizontal, Space.md).padding(.vertical, 12)
-                .background(Palette.surface, in: .rect(cornerRadius: 22))
-                .accessibilityIdentifier("appealField")
-            Button(action: send) {
-                Image(systemName: "arrow.up").font(.body.bold()).foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(message.isEmpty || thinking ? Palette.secondary.opacity(0.4) : Palette.cobalt, in: Circle())
+        let canSend = !message.isEmpty && !thinking
+        return GlassEffectContainer(spacing: Space.xs) {
+            HStack(alignment: .bottom, spacing: Space.xs) {
+                TextField("理由", text: $draft, prompt: Text("例：英単語を調べたい"), axis: .vertical)
+                    .lineLimit(1...4).focused($typing)
+                    .padding(.leading, Space.md).padding(.vertical, 11).frame(minHeight: 44)
+                    .accessibilityIdentifier("appealField")
+                Button(action: send) {
+                    Image(systemName: "arrow.up").font(.title3.bold())
+                        .foregroundStyle(canSend ? .white : Palette.ink.opacity(0.65))
+                        .frame(width: 44, height: 44)
+                        .background(canSend ? Palette.cobalt : Palette.line, in: Circle())
+                }
+                .buttonStyle(.plain).disabled(!canSend)
+                .accessibilityLabel("送る").accessibilityIdentifier("appealSend")
             }
-            .buttonStyle(TactileSelection())
-            .disabled(message.isEmpty || thinking)
-            .accessibilityLabel("送る").accessibilityIdentifier("appealSend")
+            .padding(5).glass(in: RoundedRectangle(cornerRadius: 27))
         }
         .padding(.horizontal, Space.lg).padding(.vertical, Space.sm)
         .readableContent()
@@ -129,8 +132,8 @@ private struct AppealBubble: View {
         let mine = turn.role == .user
         Text(turn.text).font(.body)
             .foregroundStyle(mine ? .white : Palette.ink)
-            .padding(.horizontal, Space.md).padding(.vertical, 10)
-            .background(mine ? Palette.cobalt : Palette.surface, in: .rect(cornerRadius: 20))
+            .padding(.horizontal, mine ? Space.md : 0).padding(.vertical, 10)
+            .background(mine ? Palette.cobalt : .clear, in: .rect(cornerRadius: 20))
             .frame(maxWidth: 300, alignment: mine ? .trailing : .leading)
             .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
             .accessibilityLabel((mine ? "自分：" : "AI：") + turn.text)
@@ -142,8 +145,7 @@ private struct AppealThinking: View {
     var body: some View {
         Image(systemName: "ellipsis").font(.title3.bold()).foregroundStyle(Palette.secondary)
             .symbolEffect(.variableColor.iterative, isActive: !reduceMotion)
-            .padding(.horizontal, Space.md).frame(minHeight: 40)
-            .background(Palette.surface, in: .rect(cornerRadius: 20))
+            .frame(minHeight: 40)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityLabel("AIが考えています")
     }

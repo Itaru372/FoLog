@@ -162,10 +162,14 @@ struct FriendsView: View {
                 Spacer(minLength: 0)
             }.accessibilityElement(children: .combine)
             HStack(spacing: Space.sm) {
-                Button("参加する") { respond(invitation, accept: true) }
+                Button { respond(invitation, accept: true) } label: {
+                    Text("参加する").lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+                }
                     .buttonStyle(PrimaryButton(compact: true)).accessibilityIdentifier("acceptGroupInvitation")
-                Button("参加しない") { respond(invitation, accept: false) }
-                    .buttonStyle(SecondaryButton()).accessibilityIdentifier("declineGroupInvitation")
+                Button { respond(invitation, accept: false) } label: {
+                    Text("参加しない").lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+                }
+                    .buttonStyle(SecondaryButton(compact: true)).accessibilityIdentifier("declineGroupInvitation")
             }.disabled(responding || previewing).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.surface, in: .rect(cornerRadius: Radius.lg))

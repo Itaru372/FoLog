@@ -187,6 +187,8 @@ struct RecordsView: View {
 }
 
 struct SessionDetailView: View {
+    @Environment(AIModelInstaller.self) private var installer
+    @State private var downloadedHere = false
     @Environment(\.modelContext) private var context
     @Environment(SocialService.self) private var social
     @Bindable var session: FocusSession
@@ -217,7 +219,7 @@ struct SessionDetailView: View {
                             .matchedTransitionSource(id: session.id, in: zoom)
                     }.buttonStyle(TactileSelection()).accessibilityLabel("動画を再生")
                 }
-                FocusReportView(session: session, rating: session.selfRating)
+                FocusReportView(session: session, rating: session.selfRating, downloadedHere: downloadedHere)
                 Card {
                     HStack {
                         Text("自分の実感").font(.headline)
@@ -231,8 +233,9 @@ struct SessionDetailView: View {
                     let identity = ShareIdentity(sessionID: session.id, account: account)
                     SessionSharingCard(session: session, identity: identity).id(identity)
                 }
-                Text("AIの判定").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-                if session.observations.isEmpty { Text("判定はありません").font(.subheadline).foregroundStyle(Palette.secondary) }
+                if !session.observations.isEmpty {
+                    Text("AIの判定").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                }
                 ForEach(session.observations.sorted { $0.offset < $1.offset }) { observation in
                     Button { selected = observation } label: {
                         HStack(spacing: Space.sm) {
@@ -250,6 +253,7 @@ struct SessionDetailView: View {
                 }
             }.padding(Space.lg).readableContent()
         }.background(Palette.background).navigationTitle(session.title).navigationBarTitleDisplayMode(.inline)
+        .onChange(of: installer.installed) { _, installed in downloadedHere = installed }
         .onChange(of: session.selfRating) { _, _ in do { try context.save() } catch { errorMessage = "保存できませんでした。" } }
         .sheet(item: $selected) { observation in CorrectionView(observation: observation) }
         .messageAlert("保存について", message: $errorMessage)
@@ -314,13 +318,20 @@ struct CorrectionView: View {
     @State private var errorMessage: String?
     var body: some View {
         NavigationStack {
-            Form {
-                Section("この区間を直す") {
-                    Picker("集中の状態", selection: $focusState) { ForEach(FocusState.allCases, id: \.self) { Text($0.label).tag($0) } }
-                    Picker("活動", selection: $activity) { ForEach(Activity.allCases, id: \.self) { Text($0.label).tag($0) } }
-                    Picker("教科・作業", selection: $subject) { ForEach(Subject.allCases, id: \.self) { Text($0.label).tag($0) } }
+            ScrollView {
+                Card {
+                    MenuPickerRow(title: "集中の状態", selection: $focusState) {
+                        ForEach(FocusState.allCases, id: \.self) { Label($0.label, systemImage: $0.symbol).tag($0) }
+                    }
+                    Divider()
+                    MenuPickerRow(title: "活動", selection: $activity) {
+                        ForEach(Activity.allCases, id: \.self) { Label($0.label, systemImage: $0.symbol).tag($0) }
+                    }
+                    Divider()
+                    SubjectMenu(subject: $subject)
                 }
-                Section { Text("変更は自分の記録に反映されます").font(.footnote).foregroundStyle(Palette.secondary) }
+                .padding(Space.lg).readableContent()
+                Text("変更は自分の記録に反映されます").font(.footnote).foregroundStyle(Palette.secondary)
             }
             .navigationTitle("記録を訂正").navigationBarTitleDisplayMode(.inline)
             .toolbar {
