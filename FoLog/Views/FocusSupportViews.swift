@@ -119,9 +119,9 @@ struct FocusSupportView: View {
             .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: level)
         }
         .background(Palette.background).navigationTitle("集中サポート").navigationBarTitleDisplayMode(.inline)
-        .onChange(of: level) { Task { await focus.updateReminderPreference(level.reminderMode) } }
+        .onChange(of: level) { Task { await focus.updateSupportPreference(level) } }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await focus.updateReminderPreference(level.reminderMode) } }
+            if phase == .active { Task { await focus.updateSupportPreference(level) } }
         }
     }
 }

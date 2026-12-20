@@ -188,6 +188,7 @@ import UserNotifications
         rig.focus.deviceLocked()
         XCTAssertTrue(rig.focus.isPaused)
         XCTAssertNotNil(rig.focus.awaySince)
+        XCTAssertFalse(rig.screen.running)
         rig.focus.foregrounded()
         await rig.focus.resume()
         XCTAssertFalse(rig.focus.isPaused)
@@ -197,6 +198,35 @@ import UserNotifications
         XCTAssertFalse(rig.focus.screenWatching)
         XCTAssertTrue(rig.focus.isPaused)
         XCTAssertNotNil(rig.focus.awaySince)
+    }
+
+    func testPauseAndBreakStopSharingAndResumeAsksAgain() async {
+        let rig = await Rig(level: .firm, verdicts: [])
+        defer { rig.focus.finish() }
+        XCTAssertTrue(rig.screen.running)
+        XCTAssertFalse(rig.screen.deliversFrames)
+        rig.focus.backgrounded()
+        XCTAssertTrue(rig.screen.deliversFrames)
+        rig.focus.foregrounded()
+        XCTAssertFalse(rig.screen.deliversFrames)
+
+        rig.focus.pause()
+        XCTAssertFalse(rig.screen.running)
+        XCTAssertFalse(rig.focus.screenWatching)
+        await rig.focus.resume()
+        XCTAssertEqual(rig.screen.starts, 2)
+        XCTAssertTrue(rig.focus.screenWatching)
+
+        rig.focus.takeBreak()
+        XCTAssertFalse(rig.screen.running)
+        XCTAssertFalse(rig.focus.screenWatching)
+        await rig.focus.resume()
+        XCTAssertEqual(rig.screen.starts, 3)
+        rig.focus.stopScreenSharing()
+        rig.focus.pause()
+        await rig.focus.resume()
+        XCTAssertEqual(rig.screen.starts, 3)
+        XCTAssertFalse(rig.focus.screenWatching)
     }
 
     func testOffNeverAsksToShareTheScreen() async {
@@ -345,11 +375,13 @@ private final class VerdictQueue: @unchecked Sendable {
     var pixels = Data(count: 12)
     var onStopped: (() -> Void)?
     private(set) var running = false
+    private(set) var deliversFrames = false
     private(set) var starts = 0
     init(shares: Bool) { self.shares = shares }
     func start() async -> Bool { starts += 1; running = shares; return shares }
-    func stop() { running = false }
-    func frame() async -> Data? { running ? pixels : nil }
+    func stop() { running = false; deliversFrames = false }
+    func setFrameDeliveryEnabled(_ enabled: Bool) { deliversFrames = enabled && running }
+    func frame() async -> Data? { running && deliversFrames ? pixels : nil }
     func end() { running = false; onStopped?() }
 }
 

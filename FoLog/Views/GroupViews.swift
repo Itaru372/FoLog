@@ -232,6 +232,7 @@ struct GroupDetailView: View {
     @State private var selectedActivity: SharedActivity?
     @State private var blocking: FriendProfile?
     @State private var reporting: FriendProfile?
+    @State private var reportingGroupName = false
     private var previewing: Bool {
         #if DEBUG
         LaunchFlags.isDesignPreview
@@ -251,6 +252,13 @@ struct GroupDetailView: View {
                             if loaded { Text("\(members.count)人のグループ").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.75)) }
                             else if !membersRefreshFailed { ProgressView().tint(.white).accessibilityLabel("読み込み中") }
                         }
+                        Spacer(minLength: 0)
+                        Menu {
+                            Button("グループ名を報告", systemImage: "exclamationmark.bubble") { reportingGroupName = true }
+                        } label: {
+                            Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(.white)
+                                .frame(width: 44, height: 44).contentShape(.rect)
+                        }.accessibilityLabel("グループのメニュー").disabled(previewing)
                     }
                     let active = members.filter { $0.currentActivity?.countsAsFocusing == true }.count
                     if loaded, active > 0 {
@@ -321,6 +329,9 @@ struct GroupDetailView: View {
             } message: { _ in Text("おたがいのログと活動が見えなくなります。") }
             .confirmationDialog("\(reporting?.display_name ?? "")さんについて報告する？", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible, presenting: reporting) { member in
                 Button("問題を報告") { Task { await social.report(member) } }
+            }
+            .confirmationDialog("グループ名を報告する？", isPresented: $reportingGroupName, titleVisibility: .visible) {
+                Button("報告する") { Task { await social.reportGroupName(group) } }
             }
             .alert("いまの活動", isPresented: Binding(get: { selectedActivity != nil }, set: { if !$0 { selectedActivity = nil } })) { Button("OK") { selectedActivity = nil } } message: { Text("\(selectedActivity?.emoji ?? "") \(selectedActivity?.label ?? "")\nAIの推定は目安です。") }
             .socialAlert()
