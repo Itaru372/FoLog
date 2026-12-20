@@ -9,24 +9,24 @@ enum IntroBeat: Int, CaseIterable {
 
     var headline: String {
         switch self {
-        case .shoot: "勉強する手元を\n撮ろう"
-        case .keep: "25分の勉強が\n10秒の動画になる"
-        case .friends: "勉強中の友だちが\n見える"
+        case .shoot: String(localized: "Film your\nstudy desk")
+        case .keep: String(localized: "25 min becomes\na 10-sec clip")
+        case .friends: String(localized: "See who's\nstudying now")
         }
     }
     var detail: String {
         switch self {
-        case .shoot: "時間を決めてスマホを机に向けるだけです"
-        case .keep: "1回ごとの動画も1日のまとめも見返せます"
-        case .friends: "友だちに伝わるのは「勉強してる」までです。動画は自分で送ったときだけ届きます。"
+        case .shoot: String(localized: "Set a timer and point your iPhone at your desk.")
+        case .keep: String(localized: "Watch each session or your whole day back.")
+        case .friends: String(localized: "Friends only see \"Studying.\" Videos stay private unless you share them.")
         }
     }
     // What the sample shows, for VoiceOver.
     var sample: String {
         switch self {
-        case .shoot: "サンプル。机の上を撮りながら25分を数えている。"
-        case .keep: "サンプル。撮った動画が1回ぶんと1日ぶんで残っている。"
-        case .friends: "サンプル。あおは勉強してる。はるは読書してる。ゆいは作業してる。"
+        case .shoot: String(localized: "Sample. Timing 25 minutes while filming a desk.")
+        case .keep: String(localized: "Sample. Saved clips for a session and a full day.")
+        case .friends: String(localized: "Sample. Ao is studying. Haru is reading. Yui is working.")
         }
     }
     var next: IntroBeat { IntroBeat(rawValue: (rawValue + 1) % Self.allCases.count) ?? .shoot }
@@ -143,7 +143,7 @@ struct OnboardingIntro: View {
             .accessibilityElement()
             .accessibilityLabel(beat.sample)
             .accessibilityValue("\(beat.rawValue + 1) / \(IntroBeat.allCases.count)")
-            .accessibilityHint("次の紹介へ")
+            .accessibilityHint("Next slide")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { show(beat.next, touched: true) }
             .accessibilityAdjustableAction { show($0 == .increment ? beat.next : beat.previous, touched: true) }
@@ -204,7 +204,7 @@ struct OnboardingIntro: View {
             .lineLimit(2, reservesSpace: true).minimumScaleFactor(0.5)
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .shadow(color: .black.opacity(0.25), radius: 10, y: 2)
-            .accessibilityLabel(self.beat.headline.replacingOccurrences(of: "\n", with: ""))
+            .accessibilityLabel(beat.headline.replacingOccurrences(of: "\n", with: AppLanguage.isJapanese ? "" : " "))
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("introHeadline")
     }
@@ -217,7 +217,7 @@ struct OnboardingIntro: View {
                 .glass(interactive: true, in: Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("次の紹介へ")
+        .accessibilityLabel("Next slide")
         .accessibilityValue("\(beat.rawValue + 1) / \(IntroBeat.allCases.count)")
         .accessibilityAdjustableAction { show($0 == .increment ? beat.next : beat.previous, touched: true) }
         .accessibilityIdentifier("introNextBeat")
@@ -444,7 +444,7 @@ private struct IntroFilm: View {
                         HStack(spacing: Space.xs) {
                             Circle().fill(.red).frame(width: 8, height: 8)
                                 .modifier(Blink(active: moving && beat == .shoot))
-                            Text("記録中").font(.subheadline.bold())
+                            Text("Recording").font(.subheadline.bold())
                         }
                         .padding(.horizontal, 14).frame(height: 38)
                         .glass()
@@ -471,8 +471,8 @@ private struct IntroFilm: View {
     private var sticker: some View {
         let stuck = ramp(printing, 0.7, 1)
         return VStack(alignment: .leading, spacing: 2) {
-            Text(day ? "1時間15分" : "数学 25分").font(.system(.title3, design: .rounded, weight: .black))
-            Text(day ? "今日の動画 3本" : "動画 0:10").font(.caption.bold())
+            Text(day ? String(localized: "1h 15m") : String(localized: "Math 25 min")).font(.system(.title3, design: .rounded, weight: .black))
+            Text(day ? String(localized: "3 clips today") : String(localized: "Clip 0:10")).font(.caption.bold())
         }
         .contentTransition(.numericText())
         .foregroundStyle(Palette.onYellow)
@@ -508,13 +508,13 @@ private struct IntroFilm: View {
             CGPoint(x: zone.minX + zone.width * spots[index].x, y: zone.minY + zone.height * spots[index].y)
         }
         return ZStack {
-            IntroFriend(name: "あお", color: Palette.peach, activity: .study, size: unit * 0.36,
+            IntroFriend(name: String(localized: "Ao"), color: Palette.peach, activity: .study, size: unit * 0.36,
                         shown: ramp(leaving, 0.25, 0.75), speaking: speaking && cue >= 1, live: moving)
                 .position(spot(0))
-            IntroFriend(name: "はる", color: Palette.sky, activity: .reading, size: unit * 0.3,
+            IntroFriend(name: String(localized: "Haru"), color: Palette.sky, activity: .reading, size: unit * 0.3,
                         shown: ramp(leaving, 0.4, 0.9), speaking: speaking && cue >= 2, live: moving)
                 .position(spot(1))
-            IntroFriend(name: "ゆい", color: Palette.mint, activity: .work, size: unit * 0.24,
+            IntroFriend(name: String(localized: "Yui"), color: Palette.mint, activity: .work, size: unit * 0.24,
                         shown: ramp(leaving, 0.55, 1), speaking: speaking && cue >= 2, live: moving)
                 .position(spot(2))
         }

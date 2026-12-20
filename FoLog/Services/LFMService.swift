@@ -51,6 +51,20 @@ actor AsyncSingleFlight<Value: Sendable> {
     }
 }
 
+enum LFMError: LocalizedError {
+    case simulatorUnsupported
+    case downloadRequired
+    case setupRequired
+
+    var errorDescription: String? {
+        switch self {
+        case .simulatorUnsupported: String(localized: "Camera AI works on a physical iPhone. Only the timer is available in Simulator.")
+        case .downloadRequired: String(localized: "Download AI Auto-Tag in Settings first.")
+        case .setupRequired: String(localized: "AI Auto-Tag setup is required.")
+        }
+    }
+}
+
 actor MLXService {
     private struct LoadedModel: Sendable {
         let container: MLXLMCommon.ModelContainer
@@ -63,13 +77,13 @@ actor MLXService {
     nonisolated private let cancellation = InferenceCancellation()
     func prepare() async throws {
         #if targetEnvironment(simulator)
-        throw NSError(domain: "FoLog", code: 2, userInfo: [NSLocalizedDescriptionKey: "画像AIは実機のiPhoneで使えます。シミュレーターではタイマーだけ使えます。"])
+        throw LFMError.simulatorUnsupported
         #else
         guard loadedModel == nil else { return }
         let choice = self.choice
         loadedModel = try await loader.load {
             guard choice.downloaded else {
-                throw NSError(domain: "FoLog", code: 1, userInfo: [NSLocalizedDescriptionKey: "設定の「AI自動分類」からダウンロードしてください。"])
+                throw LFMError.downloadRequired
             }
             Memory.cacheLimit = 32 * 1024 * 1024
             return try await Self.loadLocalModel(choice.directory)
@@ -231,11 +245,11 @@ actor GGUFService {
     func setBackground(_ background: Bool) { wantsGPU = !background }
     func prepare() async throws {
         #if targetEnvironment(simulator)
-        throw NSError(domain: "FoLog", code: 2, userInfo: [NSLocalizedDescriptionKey: "画像AIは実機のiPhoneで使えます。シミュレーターではタイマーだけ使えます。"])
+        throw LFMError.simulatorUnsupported
         #else
         if ready, usesGPU != wantsGPU { box.engine.unload(); ready = false }
         guard !ready else { return }
-        guard choice.downloaded else { throw NSError(domain: "FoLog", code: 1, userInfo: [NSLocalizedDescriptionKey: "AI自動分類の準備が必要です。"]) }
+        guard choice.downloaded else { throw LFMError.setupRequired }
         try box.engine.loadModel(choice.directory.appending(path: choice.modelFile).path, projector: choice.directory.appending(path: choice.projectorFile).path, useGPU: wantsGPU)
         usesGPU = wantsGPU
         ready = true

@@ -17,13 +17,13 @@ import Observation
         notice = nil
         guard enabled else { return }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
-            notice = "Live Activityはオフです。iPhoneの設定から許可できます。"; return
+            notice = String(localized: "Live Activities are off. You can enable them in iPhone Settings."); return
         }
         do {
             activity = try ActivityKit.Activity.request(
                 attributes: FoLogFocusAttributes(sessionID: sessionID, targetMinutes: targetMinutes),
                 content: content(state), pushType: nil)
-        } catch { notice = "Live Activityを表示できませんでした。" }
+        } catch { notice = String(localized: "Couldn't show Live Activity.") }
     }
 
     func update(_ state: FoLogFocusAttributes.ContentState) {

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark"><meta name="theme-color" content="#2645f0"><meta name="referrer" content="no-referrer">
-<title>FoLogにログイン</title>
+<title>Sign in to FoLog</title>
 <link rel="icon" href="/brand.png"><link rel="apple-touch-icon" href="/brand.png">
 <link rel="stylesheet" href="/style.css">
 </head>
@@ -14,7 +14,7 @@
 <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" focusable="false"><circle cx="14" cy="14" r="14" fill="#ffe64d"/><path d="M11.2 8.9a1.2 1.2 0 0 1 1.8-1l7.4 5.1a1.2 1.2 0 0 1 0 2l-7.4 5.1a1.2 1.2 0 0 1-1.8-1z" fill="#2645f0"/></svg>
 <span>FoLog</span>
 </div>
-<button id="back" class="round" type="button" aria-label="戻る">
+<button id="back" class="round" type="button" aria-label="Back" data-i18n-aria="backAria">
 <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
 </button>
 </header>
@@ -53,69 +53,69 @@
 
 <section id="signin" class="view">
 <div class="copy">
-<h1 id="title" tabindex="-1">FoLogにログイン</h1>
-<p id="description">顔や指紋ですぐにログインできます</p>
+<h1 id="title" tabindex="-1" data-i18n="signinTitle">Sign in to FoLog</h1>
+<p id="description" data-i18n="signinDescription">Sign in quickly with your face or fingerprint.</p>
 </div>
 <div class="actions">
 <p id="error" class="notice" role="alert" hidden></p>
-<button id="passkey" class="button primary" type="button" data-busy="ログイン中…">パスキーでログイン</button>
-<button id="to-mail" class="button glass" type="button">メールで続ける</button>
-<p id="mail-hint" class="small">はじめての人やパスキーが使えない人はメールで続けられます</p>
-<p class="small">パスキーはパスワードアプリに保存されます。顔や指紋の情報がFoLogに届くことはありません。</p>
+<button id="passkey" class="button primary" type="button" data-i18n="passkeyButton" data-i18n-busy="passkeyBusy" data-busy="Signing in…">Sign in with passkey</button>
+<button id="to-mail" class="button glass" type="button" data-i18n="toMailButton">Continue with email</button>
+<p id="mail-hint" class="small" data-i18n="mailHint">New here or no passkey? Continue with email.</p>
+<p class="small" data-i18n="passkeyFootnote">Passkeys stay in your Passwords app. FoLog never receives your face or fingerprint data.</p>
 </div>
 </section>
 
 <section id="mail" class="view" hidden>
 <div class="copy">
-<h1 id="mail-title" tabindex="-1">メールで続ける</h1>
-<p id="mail-description">確認リンクを送ります。開くとパスキーをつくれます。</p>
+<h1 id="mail-title" tabindex="-1" data-i18n="mailTitle">Continue with email</h1>
+<p id="mail-description" data-i18n="mailDescription">We'll send a verification link. Open it to create a passkey.</p>
 </div>
 <form id="email-form" class="actions">
 <div class="field">
-<label for="email">メールアドレス</label>
+<label for="email" data-i18n="emailLabel">Email address</label>
 <input id="email" name="email" type="email" autocomplete="email" inputmode="email" enterkeyhint="send" autocapitalize="off" spellcheck="false" required maxlength="254" placeholder="you@example.com" aria-describedby="mail-description">
 </div>
-<button id="send-email" class="button primary" type="submit" data-busy="送信中…">確認リンクを送る</button>
-<p class="small">アカウントの復旧にも使います。</p>
+<button id="send-email" class="button primary" type="submit" data-i18n="sendEmailButton" data-i18n-busy="sendEmailBusy" data-busy="Sending…">Send verification link</button>
+<p class="small" data-i18n="recoveryFootnote">Also used to recover your account.</p>
 </form>
 </section>
 
 <section id="sent" class="view" hidden>
 <div class="copy">
-<h1 tabindex="-1">メールを確認してください</h1>
-<p><strong id="sent-to"></strong> にリンクを送りました。10分以内に開いてください。</p>
+<h1 tabindex="-1" data-i18n="sentTitle">Check your email</h1>
+<p><span data-i18n="sentBefore">We sent a link to </span><strong id="sent-to"></strong><span data-i18n="sentAfter">. Open it within 10 minutes.</span></p>
 </div>
 <div class="actions">
-<button id="resend" class="button glass" type="button" data-busy="送信中…">もう一度送る</button>
+<button id="resend" class="button glass" type="button" data-i18n="resendButton" data-i18n-busy="resendBusy" data-busy="Sending…">Resend link</button>
 </div>
 </section>
 
 <section id="enroll" class="view" hidden>
 <div class="copy">
-<h1 tabindex="-1">パスキーをつくろう</h1>
-<p>メールを確認できました。次からは顔や指紋ですぐにログインできます。</p>
+<h1 tabindex="-1" data-i18n="enrollTitle">Create a passkey</h1>
+<p data-i18n="enrollDescription">Email verified. Next time, sign in quickly with your face or fingerprint.</p>
 </div>
 <div class="actions">
-<button id="register" class="button primary" type="button" data-busy="作成中…">パスキーをつくる</button>
-<button id="email-continue" class="button quiet" type="button">今回はメールだけで続ける</button>
-<p class="small">パスキーはパスワードアプリに保存されます。顔や指紋の情報がFoLogに届くことはありません。</p>
+<button id="register" class="button primary" type="button" data-i18n="registerButton" data-i18n-busy="registerBusy" data-busy="Creating…">Create passkey</button>
+<button id="email-continue" class="button quiet" type="button" data-i18n="emailContinueButton">Continue with email for now</button>
+<p class="small" data-i18n="passkeyFootnote">Passkeys stay in your Passwords app. FoLog never receives your face or fingerprint data.</p>
 </div>
 </section>
 
 <section id="complete" class="view" hidden>
 <div class="copy">
-<h1 id="success" tabindex="-1">ログインできました</h1>
-<p id="success-note" hidden>FoLogに戻るとアカウントを削除します。</p>
+<h1 id="success" tabindex="-1" data-i18n="completeTitle">You're signed in</h1>
+<p id="success-note" hidden data-i18n="completeNote">Return to FoLog to finish deleting your account.</p>
 </div>
 <div class="actions">
-<a id="return" class="button primary" href="#">FoLogに戻る</a>
+<a id="return" class="button primary" href="#" data-i18n="returnButton">Return to FoLog</a>
 </div>
 </section>
 
 <section id="blocked" class="view" hidden>
 <div class="copy">
-<h1 tabindex="-1">FoLogからやり直してください</h1>
-<p>この画面はFoLogアプリから開きます。メールのリンクは10分以内に開いてください。</p>
+<h1 tabindex="-1" data-i18n="blockedTitle">Start again from FoLog</h1>
+<p data-i18n="blockedDescription">Open this screen from the FoLog app. Email links expire after 10 minutes.</p>
 </div>
 </section>
 

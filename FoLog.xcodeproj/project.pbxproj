@@ -13,6 +13,7 @@
 		08AAF9FF139F01F9F5C7880F /* SchedulesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3B8C22FEEE897553B4C589E /* SchedulesView.swift */; };
 		0CBB1E732B4EDDEA00AE0409 /* SocialSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EE1D08E9CABB56D723F72B /* SocialSupport.swift */; };
 		0CD3FE3EB4FA923FA3B16BC6 /* ClipCaption.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D947273206FD581CF6CA09F /* ClipCaption.swift */; };
+		1417747044BF543C58398F50 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 075CB70A4E5AF0011A916712 /* InfoPlist.xcstrings */; };
 		1549A8DED9A00237B63D90AE /* LLAMA-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = CB04EEC39DE6CDD1434B26A9 /* LLAMA-LICENSE.txt */; };
 		1568829FA79D92921E3FDD40 /* ClipUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49F41202354F4AA684C78C3D /* ClipUITests.swift */; };
 		1D974A5A5D942F2D2859538A /* FriendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 487205F0EA8A4811E62FB35A /* FriendsView.swift */; };
@@ -24,17 +25,21 @@
 		31D65CFF7D1688A576E5CF7F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 2A32A8422C0CD61078B4C902 /* PrivacyInfo.xcprivacy */; };
 		35E746CEF2451342FDBDD649 /* ClipViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BD9881B1308544B47A9DE3D /* ClipViews.swift */; };
 		36B0A435AD40FB83D4DA863E /* FocusDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F6469F119B36749E32F6FDA /* FocusDesign.swift */; };
+		3924A64498CD933FB1B299BB /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 393908683078C343CAD5F5B2 /* Localizable.xcstrings */; };
 		40ADD3F767C2A9021E3B1685 /* FocusReminderService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE70CBE3751106386F8CFFC1 /* FocusReminderService.swift */; };
 		40BC358C4C1358A0A40346F3 /* SocialService.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD8D4A5BBCC1EB6EB57C29AA /* SocialService.swift */; };
 		417A54709D48F7A9B8764E5A /* AppShortcuts.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 756A58142EDA2C1FA64E2EBD /* AppShortcuts.xcstrings */; };
 		4484B121D4C1946DAC53A33C /* FocusActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C02944C4C6F167EF37615F88 /* FocusActivityAttributes.swift */; };
+		476A62FB23F6399157E4A3D8 /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 273ED3DF890180F4A15C8E20 /* Localization.swift */; };
 		4A894EAF9FEE2F6BCC999C1A /* DoubleTapLike.swift in Sources */ = {isa = PBXBuildFile; fileRef = 951B072D7E9E0C6168C36932 /* DoubleTapLike.swift */; };
 		5223AFBC4C2AC32207DF8ED2 /* MLXNN in Frameworks */ = {isa = PBXBuildFile; productRef = 99A7DED258E22842A4671DCB /* MLXNN */; };
 		54806CC00738C3F3B4637FBE /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 545263CCAEDE18A9D08E67AC /* TodayView.swift */; };
 		553BF9BDEF429CEC2706706D /* RecordsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA6FBEB14AF1E356F27F420 /* RecordsView.swift */; };
 		5A8EEA442382FDF26551CC83 /* FocusSupportModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1683820C145F833C83780D7 /* FocusSupportModels.swift */; };
 		61ADACBF4E44E5B1435DCA8C /* FocusGuardModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5B29DC64FADE2BB6A11B10D /* FocusGuardModels.swift */; };
+		630EF1288EDC5D01799B424D /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 393908683078C343CAD5F5B2 /* Localizable.xcstrings */; };
 		651BABCABC88E6E429A2EA1B /* FocusSupportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E14FE00834FF40ED9E9EB39 /* FocusSupportTests.swift */; };
+		6752050525D0065CD7BDA66D /* LocalizationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9773358016E399733471F13A /* LocalizationTests.swift */; };
 		6D8E78F6ED539198F91EF920 /* FocusModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 356CA50D4F6701D07C6C2E99 /* FocusModels.swift */; };
 		744654151C79BD35C6556F95 /* MLX in Frameworks */ = {isa = PBXBuildFile; productRef = 798AC466706CD13C7D4CD014 /* MLX */; };
 		747093B438E3C32305DF1317 /* TimelapseService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13E4A338BDED2576D24C001F /* TimelapseService.swift */; };
@@ -46,11 +51,13 @@
 		81A979A3D65D3E32014DDB12 /* FocusSupportViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2895AB6B1B352D816B1D346 /* FocusSupportViews.swift */; };
 		8481CA98CA3D3EE256888F17 /* AIModelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7464D96094C6804145C8CDC0 /* AIModelView.swift */; };
 		85398B70D790F1C9DA70FB14 /* FocusGuardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FC99EEBE8450808F3060CAD /* FocusGuardTests.swift */; };
+		87B469D826BB74308F2AC098 /* LocalizationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BA9E4357F009DC9A96A4BEF /* LocalizationUITests.swift */; };
 		8C3028EC98FA9182334A9B43 /* Backend.json in Resources */ = {isa = PBXBuildFile; fileRef = F61DA33AE526319A73547371 /* Backend.json */; };
 		90F127D89F3C5535263DCDBD /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EBF649F5384896EE4B0AC7BF /* Assets.xcassets */; };
 		91948E5B00B9BFC863BD8AD5 /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = 2BE9EF18F10E0405FD905636 /* MLXLMCommon */; };
 		926882DE0346108DBAEC0682 /* Tokenizers in Frameworks */ = {isa = PBXBuildFile; productRef = 5232E30FAE9BDA881B0A06B9 /* Tokenizers */; };
 		9D28773CB4249E9BD4F515DB /* AIModelPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F9936FC0EEEA22D201155DD /* AIModelPolicy.swift */; };
+		9E2F8E297C3D5A73883B7788 /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 273ED3DF890180F4A15C8E20 /* Localization.swift */; };
 		A2D3E3B786C1A8032B3DF993 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 84F93B289ABAAA46B5AFDBAF /* Metal.framework */; };
 		A4D0E69C2CE89B26919C1B27 /* FocusGuardSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EB3D2F16B911BE288D2C7AC /* FocusGuardSetupView.swift */; };
 		A770D3CE2E7221F3C8924312 /* InviteViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5E7F4D8211C8C406A937314 /* InviteViews.swift */; };
@@ -125,12 +132,14 @@
 /* Begin PBXFileReference section */
 		04EE1D08E9CABB56D723F72B /* SocialSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialSupport.swift; sourceTree = "<group>"; };
 		058039823AB10D199557E08C /* FocusLiveActivityService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusLiveActivityService.swift; sourceTree = "<group>"; };
+		075CB70A4E5AF0011A916712 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		0C54B5B53255400B456FED04 /* LFMNativeEngine.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = LFMNativeEngine.mm; sourceTree = "<group>"; };
 		0FA6FBEB14AF1E356F27F420 /* RecordsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordsView.swift; sourceTree = "<group>"; };
 		13E4A338BDED2576D24C001F /* TimelapseService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelapseService.swift; sourceTree = "<group>"; };
 		17269B6F38F15CB051759281 /* WebAuthenticationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAuthenticationTests.swift; sourceTree = "<group>"; };
 		1AE828F94544BC9980583D10 /* FoLogUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = FoLogUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		1F03ABBA1F7343B53736E1F3 /* ClipPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipPlayerView.swift; sourceTree = "<group>"; };
+		273ED3DF890180F4A15C8E20 /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
 		28AF73C32C14F6B8994C5112 /* LaunchFlags.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchFlags.swift; sourceTree = "<group>"; };
 		2A32A8422C0CD61078B4C902 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		2BD9881B1308544B47A9DE3D /* ClipViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipViews.swift; sourceTree = "<group>"; };
@@ -143,6 +152,8 @@
 		3238045F395717DD7335F7CA /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		34351ADA7179D99F2FD841FD /* LFMRuntime.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = LFMRuntime.xcframework; path = Native/LFMRuntime.xcframework; sourceTree = "<group>"; };
 		356CA50D4F6701D07C6C2E99 /* FocusModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusModels.swift; sourceTree = "<group>"; };
+		393908683078C343CAD5F5B2 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		3BA9E4357F009DC9A96A4BEF /* LocalizationUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizationUITests.swift; sourceTree = "<group>"; };
 		44925F152ECB2EE94436AA7B /* GroupViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupViews.swift; sourceTree = "<group>"; };
 		487205F0EA8A4811E62FB35A /* FriendsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FriendsView.swift; sourceTree = "<group>"; };
 		48BC6EE7C2B09FAF4DEAEDA7 /* FoLogFocusWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoLogFocusWidget.swift; sourceTree = "<group>"; };
@@ -169,6 +180,7 @@
 		8EB3D2F16B911BE288D2C7AC /* FocusGuardSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusGuardSetupView.swift; sourceTree = "<group>"; };
 		8ED9BD35DFFE558FE0733A4E /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		951B072D7E9E0C6168C36932 /* DoubleTapLike.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DoubleTapLike.swift; sourceTree = "<group>"; };
+		9773358016E399733471F13A /* LocalizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizationTests.swift; sourceTree = "<group>"; };
 		AAB4E5F610DDE359020A58BF /* LFMService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LFMService.swift; sourceTree = "<group>"; };
 		AD23CF2042B2F00424BC09AF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		AE41AD822439BC116BF034CD /* RGBFrameConverterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RGBFrameConverterTests.swift; sourceTree = "<group>"; };
@@ -250,6 +262,7 @@
 				2FC99EEBE8450808F3060CAD /* FocusGuardTests.swift */,
 				7E14FE00834FF40ED9E9EB39 /* FocusSupportTests.swift */,
 				FF81E3D252FB11D11BF88359 /* FoLogTests.swift */,
+				9773358016E399733471F13A /* LocalizationTests.swift */,
 				AE41AD822439BC116BF034CD /* RGBFrameConverterTests.swift */,
 				17269B6F38F15CB051759281 /* WebAuthenticationTests.swift */,
 			);
@@ -273,8 +286,10 @@
 				756A58142EDA2C1FA64E2EBD /* AppShortcuts.xcstrings */,
 				EBF649F5384896EE4B0AC7BF /* Assets.xcassets */,
 				F61DA33AE526319A73547371 /* Backend.json */,
+				075CB70A4E5AF0011A916712 /* InfoPlist.xcstrings */,
 				D9218276640796BA1ADCB496 /* LFM-LICENSE.txt */,
 				CB04EEC39DE6CDD1434B26A9 /* LLAMA-LICENSE.txt */,
+				393908683078C343CAD5F5B2 /* Localizable.xcstrings */,
 				2A32A8422C0CD61078B4C902 /* PrivacyInfo.xcprivacy */,
 				31CF4A2AFDCE76CEDAE3FED7 /* ThirdParty-LICENSES.txt */,
 			);
@@ -302,6 +317,7 @@
 				E5B29DC64FADE2BB6A11B10D /* FocusGuardModels.swift */,
 				356CA50D4F6701D07C6C2E99 /* FocusModels.swift */,
 				D1683820C145F833C83780D7 /* FocusSupportModels.swift */,
+				273ED3DF890180F4A15C8E20 /* Localization.swift */,
 				858D814759ACBDFB4F29B6BF /* SocialModels.swift */,
 			);
 			path = Models;
@@ -382,6 +398,7 @@
 				49F41202354F4AA684C78C3D /* ClipUITests.swift */,
 				49E58D83577DF3A3A2FE7D0E /* DesignCaptureUITests.swift */,
 				6B401194FAB944434C750294 /* FoLogUITests.swift */,
+				3BA9E4357F009DC9A96A4BEF /* LocalizationUITests.swift */,
 			);
 			path = FoLogUITests;
 			sourceTree = "<group>";
@@ -436,6 +453,7 @@
 			buildConfigurationList = 58B4FDF7DD5FB506CDDC5103 /* Build configuration list for PBXNativeTarget "FoLogWidgets" */;
 			buildPhases = (
 				9B5C66D0639ECD9E1C6DB407 /* Sources */,
+				E1A3E39A950F904FED37F642 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -515,10 +533,11 @@
 				};
 			};
 			buildConfigurationList = 57C7B2B2A3AFAC229CEF0CDC /* Build configuration list for PBXProject "FoLog" */;
-			developmentRegion = ja;
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				Base,
+				en,
 				ja,
 			);
 			mainGroup = 6F2A06FD002C2627F712A209;
@@ -542,6 +561,14 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		E1A3E39A950F904FED37F642 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3924A64498CD933FB1B299BB /* Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		FEC23A8D83574E2CD2D1B72F /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -549,8 +576,10 @@
 				417A54709D48F7A9B8764E5A /* AppShortcuts.xcstrings in Resources */,
 				90F127D89F3C5535263DCDBD /* Assets.xcassets in Resources */,
 				8C3028EC98FA9182334A9B43 /* Backend.json in Resources */,
+				1417747044BF543C58398F50 /* InfoPlist.xcstrings in Resources */,
 				D47C4094D149DCF36EE46F85 /* LFM-LICENSE.txt in Resources */,
 				1549A8DED9A00237B63D90AE /* LLAMA-LICENSE.txt in Resources */,
+				630EF1288EDC5D01799B424D /* Localizable.xcstrings in Resources */,
 				31D65CFF7D1688A576E5CF7F /* PrivacyInfo.xcprivacy in Resources */,
 				E97247B0FB2BDB2FD20CFF46 /* ThirdParty-LICENSES.txt in Resources */,
 			);
@@ -593,6 +622,7 @@
 				F7584839E2552D546EF67ECC /* LFMNativeEngine.mm in Sources */,
 				A777051F7538ADC6AD7777C6 /* LFMService.swift in Sources */,
 				E1DA21FEF7758E50B83962F0 /* LaunchFlags.swift in Sources */,
+				476A62FB23F6399157E4A3D8 /* Localization.swift in Sources */,
 				E2576672B25BD7D02E31348A /* OnboardingIntro.swift in Sources */,
 				74A8C2475114B84DB91264F8 /* OnboardingSetup.swift in Sources */,
 				FD410EF784CF7B1BF4C5C6AA /* OnboardingView.swift in Sources */,
@@ -620,6 +650,7 @@
 				00894298B520A2AA19A069F1 /* FoLogTests.swift in Sources */,
 				85398B70D790F1C9DA70FB14 /* FocusGuardTests.swift in Sources */,
 				651BABCABC88E6E429A2EA1B /* FocusSupportTests.swift in Sources */,
+				6752050525D0065CD7BDA66D /* LocalizationTests.swift in Sources */,
 				C969C36EDD453710E7C2B97D /* RGBFrameConverterTests.swift in Sources */,
 				ABD3AF7897453053FF5C0DA7 /* WebAuthenticationTests.swift in Sources */,
 			);
@@ -632,6 +663,7 @@
 				1568829FA79D92921E3FDD40 /* ClipUITests.swift in Sources */,
 				296433CBA7184411CB20EA02 /* DesignCaptureUITests.swift in Sources */,
 				FA16038219B2E53E6F790199 /* FoLogUITests.swift in Sources */,
+				87B469D826BB74308F2AC098 /* LocalizationUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -642,6 +674,7 @@
 				E2AEF3D5F7D71682F5AA99BC /* FoLogFocusWidget.swift in Sources */,
 				78655121B7DA07EEC4CFB882 /* FocusActivityAttributes.swift in Sources */,
 				61ADACBF4E44E5B1435DCA8C /* FocusGuardModels.swift in Sources */,
+				9E2F8E297C3D5A73883B7788 /* Localization.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -680,9 +713,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FoLog/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = FoLog;
-				INFOPLIST_KEY_NSCameraUsageDescription = "勉強の動画の撮影と教科の判定、招待QRの読み取りに使います。動画は自分で共有するまで公開されません。";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "動画を写真に保存するために使います。";
-				INFOPLIST_KEY_NSScreenCaptureUsageDescription = "集中中にほかのアプリを使っているあいだ、画面をこのiPhoneの中で確認します。画像は保存も送信もしません。";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Used to record study timelapses, detect subjects on device, and scan invite QR codes. Videos stay private unless you share them.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Used to save your study timelapses to Photos.";
+				INFOPLIST_KEY_NSScreenCaptureUsageDescription = "Checks your screen on device while you use other apps during focus sessions. Images are never saved or uploaded.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -712,9 +745,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FoLog/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = FoLog;
-				INFOPLIST_KEY_NSCameraUsageDescription = "勉強の動画の撮影と教科の判定、招待QRの読み取りに使います。動画は自分で共有するまで公開されません。";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "動画を写真に保存するために使います。";
-				INFOPLIST_KEY_NSScreenCaptureUsageDescription = "集中中にほかのアプリを使っているあいだ、画面をこのiPhoneの中で確認します。画像は保存も送信もしません。";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Used to record study timelapses, detect subjects on device, and scan invite QR codes. Videos stay private unless you share them.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Used to save your study timelapses to Photos.";
+				INFOPLIST_KEY_NSScreenCaptureUsageDescription = "Checks your screen on device while you use other apps during focus sessions. Images are never saved or uploaded.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -814,6 +847,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MARKETING_VERSION = 0.1.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -900,6 +934,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MARKETING_VERSION = 0.1.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;

@@ -8,7 +8,7 @@ struct DoubleTapLike: ViewModifier {
     func body(content: Content) -> some View {
         content.contentShape(Rectangle())
             .onTapGesture(count: 2) { send() }
-            .accessibilityAction(named: "いいね") { send() }
+            .accessibilityAction(named: "Like") { send() }
             .overlay {
                 if pulse {
                     Image(systemName: "heart.fill").font(.system(size: 76, weight: .black)).foregroundStyle(Palette.yellow)

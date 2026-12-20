@@ -10,12 +10,14 @@ export const decode = value => {
 export function readAttempt(url) {
   const params = url.searchParams;
   if (params.getAll('state').length !== 1 || params.getAll('key').length !== 1 || params.getAll('mode').length !== 1 ||
-      [...params.keys()].some(key => !['state', 'key', 'mode'].includes(key))) throw new Error('invalid_attempt');
-  const state = params.get('state'), key = params.get('key'), mode = params.get('mode');
+      params.getAll('lang').length > 1 ||
+      [...params.keys()].some(key => !['state', 'key', 'mode', 'lang'].includes(key))) throw new Error('invalid_attempt');
+  const state = params.get('state'), key = params.get('key'), mode = params.get('mode'), lang = params.get('lang');
+  if (lang !== null && !['en', 'ja'].includes(lang)) throw new Error('invalid_attempt');
   if (!/^[A-Fa-f0-9-]{72}$/.test(state) || !['signin', 'reauth'].includes(mode)) throw new Error('invalid_attempt');
   const publicKey = decode(key);
   if (publicKey.length !== 65 || publicKey[0] !== 4) throw new Error('invalid_attempt');
-  return { state, publicKey, mode };
+  return { state, publicKey, mode, lang };
 }
 export async function encryptedCallback(attempt, session) {
   if (!session?.access_token || !session?.refresh_token || !session?.user?.id) throw new Error('invalid_session');

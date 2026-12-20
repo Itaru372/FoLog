@@ -35,15 +35,15 @@ struct ReflectionView: View {
             .safeAreaBar(edge: .bottom, spacing: 0) {
                 VStack(spacing: 4) {
                     if step == 0 {
-                        Button("スコアを見る") { advance(to: 1) }.buttonStyle(PrimaryButton())
+                        Button("See Score") { advance(to: 1) }.buttonStyle(PrimaryButton())
                             .disabled(rating == nil).accessibilityIdentifier("showFocusScore")
-                        Button("スキップ") { advance(to: 1) }.tapTarget().accessibilityIdentifier("skipRating")
+                        Button("Skip") { advance(to: 1) }.tapTarget().accessibilityIdentifier("skipRating")
                     } else if step == 1 {
                         if hasClip {
-                            Button { advance(to: 2) } label: { Label("動画を見る", systemImage: "play.fill") }
+                            Button { advance(to: 2) } label: { Label("Watch Clip", systemImage: "play.fill") }
                                 .buttonStyle(PrimaryButton()).accessibilityIdentifier("editReflectionClip")
                         } else {
-                            Button("完了") { finishReflection(rating) }.buttonStyle(PrimaryButton())
+                            Button("Done") { finishReflection(rating) }.buttonStyle(PrimaryButton())
                         }
                     }
                 }.padding(.horizontal, step < 2 ? Space.xl : 0).padding(.vertical, step < 2 ? 10 : 0).readableContent()
@@ -51,19 +51,19 @@ struct ReflectionView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if step == 1 {
-                        Button("実感", systemImage: "chevron.left") { step = 0 }.accessibilityIdentifier("backToRating")
+                        Button("Feeling", systemImage: "chevron.left") { step = 0 }.accessibilityIdentifier("backToRating")
                     } else if step == 2 {
-                        Button("スコア", systemImage: "chevron.left") { step = 1 }.accessibilityIdentifier("backToScore")
+                        Button("Score", systemImage: "chevron.left") { step = 1 }.accessibilityIdentifier("backToScore")
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    // One "完了" at a time: the bottom button owns it when the score is the last step.
-                    if step != 1 || hasClip { Button("完了") { finishReflection(step == 2 ? session.selfRating : rating) } }
+                    // One Done at a time: the bottom button owns it when the score is the last step.
+                    if step != 1 || hasClip { Button("Done") { finishReflection(step == 2 ? session.selfRating : rating) } }
                 }
             }
         }.fologSheet().onAppear { rating = session.selfRating }
             .onChange(of: installer.installed) { _, installed in downloadedHere = installed }
-            .messageAlert("保存について", message: $saveError)
+            .messageAlert("Saving", message: $saveError)
     }
 
     // What was just recorded, then one question answered with one drag.
@@ -83,7 +83,7 @@ struct ReflectionView: View {
             FocusMeter(progress: session.activeSeconds / (Double(max(1, session.targetMinutes)) * 60))
         }.accessibilityElement(children: .combine)
         VStack(spacing: Space.md) {
-            Text("どうだった？").font(.title.bold()).accessibilityAddTraits(.isHeader)
+            Text("How did it go?").font(.title.bold()).accessibilityAddTraits(.isHeader)
             // At the largest sizes the track must stay on screen, so the big face gives way to a word.
             if !typeSize.isAccessibilitySize { RatingFace(rating: rating) }
             RatingPicker(rating: $rating)
@@ -101,10 +101,10 @@ struct ReflectionView: View {
             NavigationLink { SessionDetailView(session: session, showsClip: false) } label: {
                 VStack(alignment: .leading, spacing: Space.sm) {
                     HStack {
-                        Text("集中のながれ").font(.headline).foregroundStyle(Palette.ink)
+                        Text("Focus timeline").font(.headline).foregroundStyle(Palette.ink)
                         Spacer()
                         HStack(spacing: 4) {
-                            Text("くわしく").font(.subheadline.weight(.semibold))
+                            Text("Details").font(.subheadline.weight(.semibold))
                             Image(systemName: "chevron.right").font(.caption.bold()).accessibilityHidden(true)
                         }.foregroundStyle(Palette.supportingText)
                     }
@@ -123,18 +123,20 @@ struct ReflectionView: View {
     private func advance(to next: Int) {
         session.selfRating = rating
         do { try context.save(); step = next }
-        catch { saveError = "保存できませんでした。もう一度試してください。" }
+        catch { saveError = String(localized: "Couldn't save. Please try again.") }
     }
     private func finishReflection(_ value: Int?) {
         session.selfRating = value
         do { try context.save(); focus.completed = nil; dismiss() }
-        catch { saveError = "記録を保存できませんでした。空き容量を確認してください。" }
+        catch { saveError = String(localized: "Couldn't save your log. Check available storage.") }
     }
 }
 
 enum RatingScale {
     static let symbols = ["cloud.rain.fill", "cloud.fill", "cloud.sun.fill", "sun.max.fill", "sparkles"]
-    static let labels = ["ぜんぜん", "いまいち", "ふつう", "いい感じ", "最高"]
+    static var labels: [String] {
+        [String(localized: "Rough"), String(localized: "Meh"), String(localized: "Okay"), String(localized: "Good"), String(localized: "Great")]
+    }
     static func symbol(_ rating: Int?) -> String { rating.flatMap { (1...5).contains($0) ? symbols[$0 - 1] : nil } ?? "questionmark" }
     static func label(_ rating: Int?) -> String? { rating.flatMap { (1...5).contains($0) ? labels[$0 - 1] : nil } }
 }
@@ -151,7 +153,7 @@ struct RatingFace: View {
                 .frame(width: 112, height: 112)
                 .background(rating == nil ? Palette.surface : Palette.yellow, in: Circle())
                 .scaleEffect(rating == nil || reduceMotion ? 1 : 1 + CGFloat(rating ?? 0) * 0.02)
-            Text(RatingScale.label(rating) ?? "なぞって選ぶ").font(.headline)
+            Text(RatingScale.label(rating) ?? String(localized: "Slide to pick")).font(.headline)
                 .foregroundStyle(rating == nil ? Palette.supportingText : Palette.ink)
                 .contentTransition(.opacity)
         }
@@ -185,7 +187,7 @@ struct RatingPicker: View {
                                 .foregroundStyle(selected ? Palette.onYellow : Palette.secondary)
                                 .frame(width: width, height: 60).contentShape(.rect)
                         }.buttonStyle(.plain)
-                            .accessibilityLabel("集中の実感 \(value)、5段階中").accessibilityValue(RatingScale.labels[value - 1])
+                            .accessibilityLabel("Focus rating \(value) of 5").accessibilityValue(RatingScale.labels[value - 1])
                             .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }

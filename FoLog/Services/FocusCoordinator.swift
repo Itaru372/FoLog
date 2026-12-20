@@ -9,7 +9,7 @@ import SwiftData
     var isResting = false
     var restRemaining = 0
     var cameraReady = false
-    private(set) var aiStatus = "時間だけ記録"
+    private(set) var aiStatus = String(localized: "Timer only")
     var latestResult: DeskResult?
     var errorMessage: String?
     var showSetup = false
@@ -162,7 +162,7 @@ import SwiftData
         session.clipState = cameraEnabled ? "recording" : nil
         recordWithCamera = cameraEnabled
         thermalPaused = false
-        aiStatus = cameraEnabled ? "カメラを準備中" : "時間だけ記録"
+        aiStatus = cameraEnabled ? String(localized: "Preparing camera") : String(localized: "Timer only")
         context?.insert(session); active = session; completed = nil
         clock = FocusClock(); elapsed = 0; isPaused = false; isResting = false; targetReached = false
         lastSavedBucket = 0
@@ -201,7 +201,7 @@ import SwiftData
             let camera = self.camera ?? CameraService()
             self.camera = camera
             do { try await camera.beginRecording(id: session.id) }
-            catch { session.clipState = "failed"; errorMessage = error.localizedDescription }
+            catch { session.clipState = "failed"; errorMessage = ClipError.userMessage(for: error, fallback: String(localized: "Couldn't start recording.")) }
         }
         guard generation == token, active?.id == session.id, !isPaused, !isResting else { camera?.stop(); return }
         thermalPaused = cameraEnabled && tooHot
@@ -221,7 +221,7 @@ import SwiftData
         screenRequest = nil
         guard active?.id == session.id, !isInBackground, !isPaused, !isResting else { screen.stop(); return }
         screenWatching = started
-        supportNotice = started ? nil : "画面の確認はオフです。FoLogを離れると記録を止めて通知します。"
+        supportNotice = started ? nil : String(localized: "Screen check is off. Leaving FoLog pauses your session and sends reminders.")
     }
     func stopScreenSharing() {
         shareAgainOnResume = false
@@ -236,14 +236,14 @@ import SwiftData
     private func screenSharingEnded() {
         guard screenWatching else { return }
         screenWatching = false
-        supportNotice = "画面の確認が止まりました。FoLogを離れると記録を止めます。"
+        supportNotice = String(localized: "Screen check stopped. Leaving FoLog pauses your session.")
         if isInBackground && !isResting { leaveUnwatched() }
     }
     private func setCameraReady(_ ready: Bool) {
         cameraReady = ready
         if ready, active?.clipState == "unavailable" { active?.clipState = "recording" }
         if recordWithCamera && !ready && !thermalPaused && active?.clipState != "failed" { active?.clipState = "unavailable" }
-        aiStatus = !ready ? "時間だけ記録" : (modelIsReady() ? "AIの判定待ち" : "")
+        aiStatus = !ready ? String(localized: "Timer only") : (modelIsReady() ? String(localized: "Waiting for AI") : "")
     }
     func tick() {
         guard let active else { return }
@@ -273,7 +273,7 @@ import SwiftData
         }
         if isResting, let end = restEnds {
             restRemaining = max(0, Int(ceil(end.timeIntervalSince(wallClock()))))
-            if restRemaining == 0 { isResting = false; isPaused = true; restEnds = nil; aiStatus = "休憩が終わりました"; liveActivity.update(activityState) }
+            if restRemaining == 0 { isResting = false; isPaused = true; restEnds = nil; aiStatus = String(localized: "Break is over"); liveActivity.update(activityState) }
         }
         let saveBucket = Int(elapsed) / 10
         if saveBucket > lastSavedBucket { lastSavedBucket = saveBucket; save() }
@@ -380,10 +380,10 @@ import SwiftData
     private func sample(generation token: UUID) async {
         isAnalyzing = true
         defer { isAnalyzing = false }
-        if latestResult == nil { aiStatus = "AIで判定中" }
+        if latestResult == nil { aiStatus = String(localized: "Checking with AI") }
         guard var rgb = await camera?.frame() else {
             guard generation == token else { return }
-            resetEvidence(); aiStatus = "AIの判定待ち"; return
+            resetEvidence(); aiStatus = String(localized: "Waiting for AI"); return
         }
         defer { rgb.resetBytes(in: 0..<rgb.count) }
         guard generation == token, !isPaused, !isResting else { return }
@@ -422,11 +422,11 @@ import SwiftData
             session.activeSeconds = clock.elapsed(at: uptime())
             session.observations.append(observation); latestResult = result; lastResultAt = capturedAt; resultIsFresh = true
             lastInferenceSeconds = seconds
-            aiStatus = "AIの推定：\(decision.state.label)"
+            aiStatus = String(localized: "AI: \(decision.state.label)")
             save()
         } catch {
             guard generation == token else { return }
-            resetEvidence(); aiStatus = "AIで判定できませんでした"
+            resetEvidence(); aiStatus = String(localized: "AI couldn't check")
         }
     }
 
@@ -598,6 +598,6 @@ import SwiftData
     @discardableResult func save() -> Bool {
         guard let context else { return false }
         do { try context.save(); return true }
-        catch { errorMessage = "記録を保存できませんでした。空き容量を確認してください。"; return false }
+        catch { errorMessage = String(localized: "Couldn't save your log. Check available storage."); return false }
     }
 }
