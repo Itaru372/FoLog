@@ -101,6 +101,7 @@ struct OnboardingView: View {
         .environment(\.colorScheme, .dark)
         .statusBarHidden()
         .onAppear {
+            guard !arrived else { return }
             saved = .load(userID: social.userID)
             draft = saved
             goal = dailyGoal

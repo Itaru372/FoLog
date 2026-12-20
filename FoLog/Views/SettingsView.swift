@@ -336,6 +336,7 @@ struct ProfileEditorView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var original = LocalProfile()
     @State private var draft = LocalProfile()
+    @State private var hasLoadedProfile = false
     @State private var loadingPhoto = false
     @State private var saving = false
     var body: some View {
@@ -385,8 +386,10 @@ struct ProfileEditorView: View {
             .toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
         }
         .onAppear {
+            guard !hasLoadedProfile else { return }
             original = .load(userID: social.userID)
             draft = original
+            hasLoadedProfile = true
         }
         .socialAlert("Couldn't save")
     }
