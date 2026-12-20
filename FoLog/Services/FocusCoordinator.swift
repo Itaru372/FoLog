@@ -26,6 +26,8 @@ import SwiftData
     private var drift = DriftTracker()
     private var previousScreenAt: Double?
     @ObservationIgnored private let screen: (any ScreenSource)?
+    @ObservationIgnored private var screenRequest: UUID?
+    private var shareAgainOnResume = false
     @ObservationIgnored private let screenJudge: (@Sendable (Data) async throws -> ScreenVerdict)?
     private let canJudgeScreen: () -> Bool
     private static let maximumScreenSpan: TimeInterval = 30
@@ -137,10 +139,12 @@ import SwiftData
         await reminders.clearStale()
         await liveActivity.clearStale()
     }
-    func updateReminderPreference(_ mode: FocusReminderMode) async {
-        reminderMode = mode
+    func updateSupportPreference(_ level: FocusSupportLevel) async {
+        supportLevel = level
+        reminderMode = level.reminderMode
+        if level == .off { stopScreenSharing(); supportNotice = nil }
         reminders.cancel()
-        if !AIModelInstaller.allowsTestSession { await reminders.prepare(mode: mode) }
+        if !AIModelInstaller.allowsTestSession { await reminders.prepare(mode: reminderMode) }
     }
     func start(minutes: Int, rest: Int = 5, subject: Subject = .unknown, cameraEnabled: Bool = true,
                reminderMode: FocusReminderMode = .off, support: FocusSupportLevel = .off,
@@ -150,6 +154,7 @@ import SwiftData
         guard active == nil, !isInBackground else { return }
         self.reminderMode = reminderMode
         supportLevel = support
+        shareAgainOnResume = false
         supportNotice = nil
         drift.reset(); previousScreenAt = nil
         awaySince = nil; reminders.cancel()
@@ -206,12 +211,27 @@ import SwiftData
         await beginScreenWatch(for: session)
     }
     private func beginScreenWatch(for session: FocusSession) async {
-        guard supportLevel != .off, let screen, screen.isAvailable, modelIsReady(), canJudgeScreen() else { return }
+        guard !isInBackground, !isPaused, !isResting, supportLevel != .off,
+              let screen, screen.isAvailable, modelIsReady(), canJudgeScreen() else { return }
+        let request = UUID()
+        screenRequest = request
         screen.onStopped = { [weak self] in self?.screenSharingEnded() }
         let started = await screen.start()
-        guard active?.id == session.id else { screen.stop(); return }
+        guard screenRequest == request else { return }
+        screenRequest = nil
+        guard active?.id == session.id, !isInBackground, !isPaused, !isResting else { screen.stop(); return }
         screenWatching = started
-        if !started { supportNotice = "画面の確認はオフです。FoLogを離れると記録を止めて通知します。" }
+        supportNotice = started ? nil : "画面の確認はオフです。FoLogを離れると記録を止めて通知します。"
+    }
+    func stopScreenSharing() {
+        shareAgainOnResume = false
+        stopScreenWatch()
+    }
+    private func stopScreenWatch() {
+        guard screenWatching || screenRequest != nil else { return }
+        screenRequest = nil
+        screenWatching = false
+        screen?.stop()
     }
     private func screenSharingEnded() {
         guard screenWatching else { return }
@@ -411,6 +431,8 @@ import SwiftData
     }
 
     func pause() {
+        shareAgainOnResume = shareAgainOnResume || screenWatching || screenRequest != nil
+        stopScreenWatch()
         reminders.cancel(); awaySince = nil
         resetEvidence(); latestResult = nil; lastResultAt = nil; resultIsFresh = false
         clock.pause(at: uptime()); elapsed = clock.accumulated
@@ -420,7 +442,7 @@ import SwiftData
         liveActivity.update(activityState)
     }
     func resume() async {
-        guard active != nil, !isInBackground, !resuming, isPaused || isResting else { return }
+        guard let session = active, !isInBackground, !resuming, isPaused || isResting else { return }
         resuming = true
         defer { resuming = false }
         let token = generation
@@ -438,6 +460,10 @@ import SwiftData
         clock.start(at: uptime())
         UIApplication.shared.isIdleTimerDisabled = true
         liveActivity.update(activityState)
+        if shareAgainOnResume {
+            shareAgainOnResume = false
+            await beginScreenWatch(for: session)
+        }
     }
     func takeBreak() {
         pause(); isResting = true; isPaused = false
@@ -448,7 +474,7 @@ import SwiftData
     func finish() {
         guard let session = active else { return }
         pause(); session.endedAt = .now; session.state = "finished"
-        screen?.stop(); screenWatching = false; supportNotice = nil
+        stopScreenSharing(); supportNotice = nil
         let lfm = self.lfm
         Task { await lfm?.setBackground(false) }
         var finalState = activityState; finalState.phase = .finished; finalState.countdownEnd = nil
@@ -487,6 +513,7 @@ import SwiftData
         // Keep the writer alive long enough to close the current segment.
         let taskID = UIApplication.shared.beginBackgroundTask(withName: "FocusReturn")
         if screenWatching && !isResting && !isPaused {
+            screen?.setFrameDeliveryEnabled(true)
             // Using another app is part of studying. The clock runs on and the screen is judged instead of the desk.
             cancelSampling(); camera?.stop(); cameraReady = false
             resetEvidence(); latestResult = nil; lastResultAt = nil; resultIsFresh = false
@@ -526,12 +553,17 @@ import SwiftData
     }
     // A locked iPhone shows nothing to judge, so it is treated as leaving.
     func deviceLocked() {
-        guard screenWatching, isInBackground, active != nil, !isPaused, !isResting else { return }
-        leaveUnwatched()
+        guard screenWatching || screenRequest != nil else { return }
+        if isInBackground { leaveUnwatched() }
+        else {
+            shareAgainOnResume = true
+            stopScreenWatch()
+        }
     }
     func foregrounded() {
         let wasWatching = isInBackground && screenWatching && active != nil && !isPaused && !isResting
         isInBackground = false
+        screen?.setFrameDeliveryEnabled(false)
         reminders.cancel()
         if wasWatching {
             // Back at the desk: the camera takes over from the screen.
