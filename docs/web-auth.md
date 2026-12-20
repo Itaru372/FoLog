@@ -4,7 +4,7 @@
 
 ## 現在の状態
 
-- iOS「友だち」（`FriendsView.swift:33-36`）の入口を「パスキーでログイン」に変更。Apple entitlementは現在のビルドから除去し（`FoLog/FoLog.entitlements` は空）、Personal Teamで不要な権限を要求しない。**注記（2026-11-18同期）**: 招待リンク受諾画面 `InviteAcceptView`（`InviteViews.swift:147-149`）のみ `SignInWithAppleButton` が未置換のまま残っており、`P0-4`（`CODEX_HANDOFF.md`）としてパスキーログインへの統一修正を予定している。
+- iOS「友だち」（`FriendsView.swift:33-36`）の入口を「パスキーでログイン」に変更。Apple entitlementは現在のビルドから除去し（entitlementsファイルなし）、Personal Teamで不要な権限を要求しない。**注記（2026-11-18同期）**: 招待リンク受諾画面 `InviteAcceptView`（`InviteViews.swift:147-149`）のみ `SignInWithAppleButton` が未置換のまま残っており、`P0-4`（`CODEX_HANDOFF.md`）としてパスキーログインへの統一修正を予定している。
 - `ASWebAuthenticationSession`でWeb画面を開く。パスキーはSupabase Authがチャレンジ・署名・オリジンを検証。Face IDなどの本人確認を必須とする。
 - 初回はメール確認リンクから登録し、パスキーを作成。紛失時は同じメールで復旧できる。メール認証だけでその回を続けることも可能。
 - メールを開いてSafariに移った場合も、保留中のログイン操作に一致する暗号化コールバックだけを受理。アプリを終了・ログイン画面をキャンセルした場合はやり直す。

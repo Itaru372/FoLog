@@ -1184,7 +1184,10 @@ final class FoLogTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: oldMusic) }
         next.dayCaption = "翌日のメモ"
         next.dayClipLiked = false
-        next.dayAppleMusicData = Data([2])
+        next.dayMusicFile = "music-\(UUID().uuidString).m4a"
+        let nextMusic = try XCTUnwrap(ClipFiles.url(next.dayMusicFile))
+        try Data([2]).write(to: nextMusic)
+        defer { try? FileManager.default.removeItem(at: nextMusic) }
         try context.save()
 
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
@@ -1192,8 +1195,8 @@ final class FoLogTests: XCTestCase {
         try FocusSession.delete(first, in: context, calendar: calendar)
         XCTAssertEqual(next.dayCaption, "翌日のメモ")
         XCTAssertEqual(next.dayClipLiked, false)
-        XCTAssertEqual(next.dayAppleMusicData, Data([2]))
-        XCTAssertNil(next.dayMusicFile)
+        XCTAssertEqual(next.dayMusicFile, nextMusic.lastPathComponent)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: nextMusic.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: oldMusic.path))
     }
 

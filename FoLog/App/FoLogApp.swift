@@ -9,12 +9,7 @@ import SwiftData
     private let scheduleService = ScheduleService()
 
     init() {
-        self.init(clearStaleShield: ScreenTimeShield.clearStaleBlock, openStore: { FoLogStore.container })
-    }
-
-    init(clearStaleShield: () -> Void, openStore: () -> Result<ModelContainer, Error>) {
-        clearStaleShield()
-        container = openStore()
+        container = FoLogStore.container
         FocusSupportLevel.migrate()
     }
     var body: some Scene {
@@ -212,11 +207,6 @@ struct RootView: View {
         }
         if args.contains("--design-focus") {
             await focus.start(minutes: 25, subject: .english, cameraEnabled: false)
-            // The stopped and allowed states, without Screen Time or a shared screen.
-            if args.contains("--design-blocked") { focus.previewBlock(.blocked) }
-            if args.contains("--design-granted") {
-                focus.previewBlock(.granted(until: .now.addingTimeInterval(12 * 60)))
-            }
         }
     }
     #endif

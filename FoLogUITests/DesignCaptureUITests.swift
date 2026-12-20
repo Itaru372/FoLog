@@ -88,17 +88,6 @@ final class DesignCaptureUITests: XCTestCase {
         XCTAssertTrue(app.buttons["ダウンロードを中断"].waitForExistence(timeout: 5))
         sleep(1); shot("settings-downloading")
         app.terminate()
-
-        app = launch(base + ["--design-focus", "--design-blocked"])
-        XCTAssertTrue(app.buttons["openAppeal"].waitForExistence(timeout: 15))
-        app.buttons["openAppeal"].tap()
-        let field = app.textFields["appealField"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap(); field.typeText("英単語を調べたい")
-        sleep(1); shot("appeal")
-        app.buttons["appealSend"].tap()
-        XCTAssertTrue(app.buttons["grantUse"].waitForExistence(timeout: 5))
-        sleep(1); shot("appeal-time")
     }
 
     func testLargestText() {
@@ -123,7 +112,7 @@ final class DesignCaptureUITests: XCTestCase {
     }
 
     func testClip() {
-        let app = launch(["--ui-test", "--design-preview", "--reset-controls", "--music-catalog-fixture"])
+        let app = launch(["--ui-test", "--design-preview", "--reset-controls"])
         XCTAssertTrue(app.buttons["dailyClip"].waitForExistence(timeout: 15))
         app.buttons["dailyClip"].tap()
         XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
@@ -133,14 +122,7 @@ final class DesignCaptureUITests: XCTestCase {
         XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
         app.buttons["clipLike"].tap()
         sleep(1); shot("clip-3-single-liked")
-        app.buttons["chooseClipMusic"].tap()
-        XCTAssertTrue(app.buttons["musicTrack-fixture-a"].waitForExistence(timeout: 5))
-        app.buttons["musicTrack-fixture-a"].tap()
-        XCTAssertTrue(app.sliders["musicEnd"].waitForExistence(timeout: 5)); sleep(1)
-        app.buttons["saveMusic"].tap()
-        XCTAssertTrue(app.staticTexts["savedMusicRange"].waitForExistence(timeout: 5))
-        sleep(1); shot("clip-4-music")
-        app.swipeUp(); sleep(1); shot("clip-5-music-lower")
+        app.swipeUp(); sleep(1); shot("clip-4-single-lower")
     }
 
     // MARK: Friends, dialogs, settings, welcome
@@ -252,7 +234,6 @@ final class DesignCaptureUITests: XCTestCase {
         app.buttons["みどり"].tap(); sleep(1); shot("welcome-6-name-colour")
         app.buttons["onboardingNext"].tap(); sleep(2); shot("welcome-7-ai")
         app.buttons["onboardingSkip"].tap(); sleep(1); shot("welcome-7b-support")
-        app.buttons["supportLevel-strict"].tap(); sleep(1); shot("welcome-7c-support-strict")
         app.buttons["supportLevel-gentle"].tap(); sleep(1)
         app.buttons["onboardingNext"].tap(); sleep(1); shot("welcome-8-goal")
         app.descendants(matching: .any)["onboardingGoal"].swipeLeft(); sleep(1); shot("welcome-9-goal-turned")
@@ -319,28 +300,19 @@ final class DesignCaptureUITests: XCTestCase {
 
     // MARK: Focus support
 
-    // The levels in settings, then a stopped app talked back into use. Screen Time and the screen check are stood in for.
+    // The levels in settings and the first-launch support step.
     func testSupport() {
         var app = launch(["--ui-test", "--design-preview", "--reset-controls"])
         XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 15))
         app.buttons["設定"].tap(); app.swipeUp()
         app.buttons["focusSupportSettings"].tap(); sleep(1); shot("support-1-settings")
-        app.buttons["supportLevel-strict"].tap(); sleep(1); shot("support-2-settings-strict")
+        app.buttons["supportLevel-gentle"].tap(); sleep(1); shot("support-2-settings-gentle")
         app.buttons["supportLevel-firm"].tap()
         app.terminate()
-        app = launch(["--ui-test", "--design-preview", "--design-focus", "--design-blocked"])
-        XCTAssertTrue(app.buttons["openAppeal"].waitForExistence(timeout: 15))
-        sleep(1); shot("support-3-blocked")
-        app.buttons["openAppeal"].tap(); sleep(1); shot("support-4-appeal")
-        let field = app.textFields["appealField"]
-        field.tap(); field.typeText("ゲームがしたい"); app.buttons["appealSend"].tap(); sleep(2); shot("support-5-appeal-declined")
-        field.tap(); field.typeText("英単語を調べたい"); app.buttons["appealSend"].tap(); sleep(2); shot("support-6-appeal-offer")
-        app.buttons["grantUse"].tap(); sleep(2); shot("support-7-granted")
-        app.terminate()
         app = launch(["--ui-test", "--onboarding-step", "support"])
-        XCTAssertTrue(app.buttons["supportLevel-strict"].waitForExistence(timeout: 15))
-        sleep(2); shot("support-8-welcome")
-        app.buttons["supportLevel-strict"].tap(); sleep(1); shot("support-9-welcome-strict")
+        XCTAssertTrue(app.buttons["supportLevel-firm"].waitForExistence(timeout: 15))
+        sleep(2); shot("support-3-welcome")
+        app.buttons["supportLevel-gentle"].tap(); sleep(1); shot("support-4-welcome-gentle")
         app.buttons["supportLevel-firm"].tap()
     }
 

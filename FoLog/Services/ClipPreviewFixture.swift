@@ -17,8 +17,7 @@ import UIKit
             do {
                 let writer = try TimelapseWriter(id: session.id)
                 writer.resume(at: 0)
-                // Longer only for the explicit music UI fixture, so pause/seek can be exercised.
-                let frameCount = MusicPreviewFixture.enabled ? 300 : 60
+                let frameCount = 60
                 for index in 0..<frameCount {
                     writer.append(buffer, at: Double(index * 5))
                     try? await Task.sleep(for: .milliseconds(6))

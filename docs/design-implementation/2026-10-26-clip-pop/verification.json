@@ -582,7 +582,6 @@
     "Generated still-image clips in screenshots are DEBUG preview fixtures, not camera or AI evidence.",
     "No physical-device install or long recording.",
     "No in-app hosted video feed.",
-    "No Apple Music or Spotify streaming integration.",
     "Real-account likes require backend restore and migration."
   ],
   "git": {

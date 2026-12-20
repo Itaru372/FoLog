@@ -216,7 +216,7 @@ enum ClipError: LocalizedError {
 }
 
 enum ClipExporter {
-    // Compose only local media. No Apple Music / Spotify stream is captured or exported.
+    // Compose only local media.
     static func compose(videos: [URL], music: URL? = nil) async throws -> AVMutableComposition {
         guard !videos.isEmpty else { throw ClipError.missing }
         let composition = AVMutableComposition()

@@ -381,8 +381,6 @@ struct FocusRoomView: View {
         .preferredColorScheme(.dark)
         .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: paused)
         .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: focus.awaySince != nil)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: focus.block)
-        .sheet(isPresented: $focus.showAppeal) { FocusAppealView() }
         .confirmationDialog("記録を終える？", isPresented: $confirmFinish, titleVisibility: .visible) {
             Button("記録して終える") { focus.finish() }
         }
@@ -428,13 +426,6 @@ struct FocusRoomView: View {
 
     @ViewBuilder private var notices: some View {
         if focus.awaySince != nil { FocusReturnCard() }
-        if !focus.isResting {
-            switch focus.block {
-            case .blocked: FocusBlockCard { focus.showAppeal = true }
-            case .granted(let until): FocusGrantNotice(until: until)
-            case .clear: EmptyView()
-            }
-        }
         if focus.thermalPaused && !paused {
             RoomNotice(text: "iPhoneが熱いため撮影とAIを休んでいます。時間は記録しています。") { EmptyView() }
         } else if focus.active?.clipState == "unavailable" && !paused {

@@ -93,7 +93,6 @@ struct ClipPlayerSurface<Rail: View>: View {
     let source: ClipPreviewSource
     var liked = false
     var title = ""
-    var appleMusic: ClipMusicSelection?
     var pauseToken: UUID?
     var onLike: () -> Bool = { true }
     // Actions that float on the video's trailing edge.
@@ -109,12 +108,10 @@ struct ClipPlayerSurface<Rail: View>: View {
     @State private var transportFeedback = 0
     @State private var seekFeedback = 0
     @State private var playbackError: String?
-    @State private var soundtrack = ClipMusicPlayer()
     @State private var playbackTask: Task<Void, Never>?
     @State private var playbackRequest = UUID()
     @State private var scrubbing = false
     @State private var resumeAfterScrub = false
-    @State private var skipSoundtrack = false
     @State private var startingPlayback = false
     @State private var audioOwner: UUID?
     var body: some View {
@@ -126,20 +123,18 @@ struct ClipPlayerSurface<Rail: View>: View {
             .overlay(alignment: .bottomTrailing) { rail.padding(.trailing, Space.sm).padding(.bottom, 76) }
             .frame(maxWidth: .infinity).aspectRatio(0.7, contentMode: .fit).frame(maxHeight: 620)
             if let playbackError { Text(playbackError).font(.footnote).foregroundStyle(Palette.secondary) }
-            if let error = soundtrack.error { Text(error).font(.footnote).foregroundStyle(Palette.secondary) }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: likeFeedback)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: transportFeedback)
         .sensoryFeedback(.selection, trigger: seekFeedback)
         .task(id: source.id) {
-            pausePlayback(); progress = 0; playbackError = nil; skipSoundtrack = false
+            pausePlayback(); progress = 0; playbackError = nil
             let asset = source.asset
             do {
                 duration = try await asset.load(.duration).seconds
                 guard !Task.isCancelled else { return }
                 let item = AVPlayerItem(asset: asset)
                 player = AVPlayer(playerItem: item)
-                player?.isMuted = appleMusic != nil
                 while !Task.isCancelled {
                     if let player {
                         let value = player.currentTime().seconds
@@ -156,14 +151,12 @@ struct ClipPlayerSurface<Rail: View>: View {
         .onDisappear { pausePlayback() }
         .onChange(of: phase) { _, new in if new != .active { pausePlayback() } }
         .onChange(of: pauseToken) { _, _ in pausePlayback() }
-        .onChange(of: appleMusic) { _, _ in pausePlayback(); player?.isMuted = appleMusic != nil; skipSoundtrack = false }
     }
 
     private var screen: some View {
         ZStack {
             PlayerLayerView(player: player)
-            if soundtrack.preparing { ProgressView().tint(.white).scaleEffect(1.4).allowsHitTesting(false) }
-            else if !playing {
+            if !playing {
                 Image(systemName: "play.fill").font(.system(size: 30, weight: .bold))
                     .foregroundStyle(Palette.onYellow).frame(width: 84, height: 84).background(Palette.yellow, in: Circle())
                     .transition(reduceMotion ? .identity : .scale(scale: 0.85).combined(with: .opacity))
@@ -203,27 +196,19 @@ struct ClipPlayerSurface<Rail: View>: View {
 
     // Playback controls float on the video as one glass bar.
     private var transport: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            if appleMusic != nil {
-                Button { soundtrack.stop(); skipSoundtrack = true } label: {
-                    Label("曲をスキップ", systemImage: "forward.end.fill").font(.caption.bold())
-                        .padding(.horizontal, 14).frame(minHeight: 44).glass(interactive: true)
-                }.buttonStyle(.plain).accessibilityIdentifier("skipClipMusic")
-            }
-            HStack(spacing: 10) {
-                Button { toggle() } label: {
-                    Image(systemName: playing ? "pause.fill" : "play.fill").font(.body.bold())
-                        .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
-                        .frame(width: 44, height: 44).contentShape(.circle)
-                }.buttonStyle(.plain).accessibilityLabel(playing ? "一時停止" : "再生")
-                Slider(value: $progress, in: 0...max(duration, 0.01)) { editing in
-                    if editing { scrubbing = true; resumeAfterScrub = playing; pausePlayback() }
-                    else { finishScrubbing() }
-                }.tint(Palette.yellow).accessibilityLabel("再生位置")
-                Text(timeLabel(duration)).font(.caption.monospacedDigit().weight(.semibold))
-            }
-            .padding(.leading, 4).padding(.trailing, Space.md).frame(minHeight: 52).glass()
+        HStack(spacing: 10) {
+            Button { toggle() } label: {
+                Image(systemName: playing ? "pause.fill" : "play.fill").font(.body.bold())
+                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                    .frame(width: 44, height: 44).contentShape(.circle)
+            }.buttonStyle(.plain).accessibilityLabel(playing ? "一時停止" : "再生")
+            Slider(value: $progress, in: 0...max(duration, 0.01)) { editing in
+                if editing { scrubbing = true; resumeAfterScrub = playing; pausePlayback() }
+                else { finishScrubbing() }
+            }.tint(Palette.yellow).accessibilityLabel("再生位置")
+            Text(timeLabel(duration)).font(.caption.monospacedDigit().weight(.semibold))
         }
+        .padding(.leading, 4).padding(.trailing, Space.md).frame(minHeight: 52).glass()
         .foregroundStyle(.white)
         .padding(Space.sm)
         .environment(\.colorScheme, .dark)
@@ -241,13 +226,9 @@ struct ClipPlayerSurface<Rail: View>: View {
         playing = true; startingPlayback = true
         playbackTask = Task {
             defer { if playbackRequest == token { startingPlayback = false } }
-            if progress >= duration - 0.05 { await player.seek(to: .zero); progress = 0; skipSoundtrack = false }
+            if progress >= duration - 0.05 { await player.seek(to: .zero); progress = 0 }
             guard playing, playbackRequest == token, phase == .active, !Task.isCancelled else { return }
             await ClipAudioSession.shared.activate(owner: token)
-            guard playing, playbackRequest == token, self.player === player, phase == .active, !Task.isCancelled else {
-                await ClipAudioSession.shared.deactivate(owner: token); return
-            }
-            if let appleMusic, !skipSoundtrack { await soundtrack.play(appleMusic, videoTime: progress) }
             guard playing, playbackRequest == token, self.player === player, phase == .active, !Task.isCancelled else {
                 await ClipAudioSession.shared.deactivate(owner: token); return
             }
@@ -268,7 +249,7 @@ struct ClipPlayerSurface<Rail: View>: View {
     }
     private func pausePlayback() {
         playbackRequest = UUID(); playbackTask?.cancel()
-        player?.pause(); playing = false; startingPlayback = false; soundtrack.stop()
+        player?.pause(); playing = false; startingPlayback = false
         if let owner = audioOwner { Task { await ClipAudioSession.shared.deactivate(owner: owner) } }
         audioOwner = nil
     }
