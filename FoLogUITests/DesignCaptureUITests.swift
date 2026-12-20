@@ -157,6 +157,33 @@ final class DesignCaptureUITests: XCTestCase {
         XCTAssertTrue(group.waitForExistence(timeout: 5)); group.tap(); sleep(1); shot("friends-4-group")
     }
 
+    func testPromoScreens() {
+        var app = launch(["--ui-test", "--design-preview", "--reset-controls"])
+        XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 15))
+        sleep(1); shot("promo-home")
+        app.buttons["dailyClip"].tap()
+        XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
+        app.buttons["英語、25分"].tap()
+        XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
+        sleep(1); shot("promo-clip-english")
+        app.terminate()
+
+        app = launch(["--ui-test", "--design-preview", "--reset-controls", "--design-reflection", "--design-reflection-english"])
+        let rating = app.buttons["集中の実感 4、5段階中"]
+        XCTAssertTrue(rating.waitForExistence(timeout: 15))
+        rating.tap(); sleep(1)
+        app.buttons["showFocusScore"].tap(); sleep(2); shot("promo-score-english")
+        app.buttons["editReflectionClip"].tap()
+        XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
+        sleep(1); shot("promo-clip-english-clean")
+        app.terminate()
+
+        app = launch(["--ui-test", "--design-preview", "--reset-controls", "--design-friends", "--design-cards"])
+        XCTAssertTrue(app.buttons["createGroup"].waitForExistence(timeout: 15))
+        sleep(1); shot("promo-friends-cards")
+        app.swipeUp(); sleep(1); shot("promo-friends-cards-lower")
+        app.terminate()
+    }
 
     func testDialogs() {
         let app = launch(["--ui-test", "--design-preview", "--reset-controls", "--design-friends"])
