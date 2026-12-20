@@ -23,10 +23,10 @@ struct FriendsView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     if signedIn {
                         if social.refreshFailed {
-                            Label("友だちの情報を更新できませんでした", systemImage: "arrow.clockwise")
+                            Label("Couldn't refresh friends", systemImage: "arrow.clockwise")
                                 .font(.footnote).foregroundStyle(Palette.secondary)
                         } else if social.profileSyncFailed {
-                            Label("プロフィールを同期できませんでした", systemImage: "person.crop.circle.badge.exclamationmark")
+                            Label("Couldn't sync profile", systemImage: "person.crop.circle.badge.exclamationmark")
                                 .font(.footnote).foregroundStyle(Palette.secondary)
                         }
                         if social.hasLoadedFeed || previewing {
@@ -36,21 +36,21 @@ struct FriendsView: View {
                                 sharedLogs.frame(maxWidth: .infinity, alignment: .topLeading)
                             }
                         } else if !social.refreshFailed {
-                            ProgressView().accessibilityLabel("読み込み中")
+                            ProgressView().accessibilityLabel("Loading")
                         }
                     } else if !social.available {
-                        EmptyCard(title: "友だち機能を利用できません", symbol: "person.2.slash")
+                        EmptyCard(title: "Friends isn't available", symbol: "person.2.slash")
                     } else {
                         SocialSignIn()
                     }
                 }.padding(.horizontal, Space.lg).padding(.top, Space.xs).padding(.bottom, Space.xl)
                     .readableContent(maxWidth: signedIn ? 1080 : 640)
             }
-        }.background(Palette.background).navigationTitle("友だち").refreshable { if !previewing { await social.refresh() } }
+        }.background(Palette.background).navigationTitle("Friends").refreshable { if !previewing { await social.refresh() } }
         .toolbar {
             if signedIn {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("友だちを追加", systemImage: "person.badge.plus") { setSocialDialog($showInvite, true) }
+                    Button("Add Friend", systemImage: "person.badge.plus") { setSocialDialog($showInvite, true) }
                         .accessibilityIdentifier("addFriend")
                 }
             }
@@ -59,7 +59,7 @@ struct FriendsView: View {
         .task(id: social.userID) { guard social.userID != nil, !previewing else { return }; while !Task.isCancelled { await social.refresh(); try? await Task.sleep(for: .seconds(20)) } }
         .fullScreenCover(isPresented: $showInvite) { FriendInviteView() }
         .fullScreenCover(isPresented: $showCreateGroup) { CreateGroupView() }
-        .alert("いまの活動", isPresented: Binding(get: { selectedActivity != nil }, set: { if !$0 { selectedActivity = nil } })) { Button("OK") { selectedActivity = nil } } message: { Text("\(selectedActivity?.emoji ?? "") \(selectedActivity?.label ?? "")\nAIの推定は目安です。") }
+        .alert("Current Activity", isPresented: Binding(get: { selectedActivity != nil }, set: { if !$0 { selectedActivity = nil } })) { Button("OK") { selectedActivity = nil } } message: { Text(String(localized: "\(selectedActivity?.emoji ?? "") \(selectedActivity?.label ?? "")\nAI estimates are approximate.")) }
         .socialAlert(when: !showInvite && !showCreateGroup)
     }
 
@@ -68,15 +68,15 @@ struct FriendsView: View {
         let active = social.friends.filter { $0.currentActivity != nil }
         return StageCard(padding: Space.lg) {
             HStack(alignment: .firstTextBaseline) {
-                Text("いま").font(.system(.title2, design: .rounded, weight: .black))
+                Text("Now").font(.system(.title2, design: .rounded, weight: .black))
                 if !active.isEmpty {
-                    Text("\(active.count)人").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.7))
+                    Text("\(active.count) active").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.7))
                 }
                 Spacer(minLength: Space.xs)
                 if !social.friends.isEmpty {
                     NavigationLink { FriendListView() } label: {
                         HStack(spacing: 4) {
-                            Text("友だち \(social.friends.count)人").lineLimit(1).fixedSize()
+                            Text("\(social.friends.count) friends").lineLimit(1).fixedSize()
                             Image(systemName: "chevron.right").font(.caption2.bold())
                         }.font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.8)).tapTarget()
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -84,8 +84,8 @@ struct FriendsView: View {
                 }
             }
             if social.friends.isEmpty {
-                Text("友だちはまだいません").font(.headline).padding(.top, Space.xs)
-                Button { setSocialDialog($showInvite, true) } label: { Label("友だちを追加", systemImage: "person.badge.plus") }
+                Text("No friends yet").font(.headline).padding(.top, Space.xs)
+                Button { setSocialDialog($showInvite, true) } label: { Label("Add Friend", systemImage: "person.badge.plus") }
                     .buttonStyle(SolidButton(tint: .white, ink: Palette.cobalt)).padding(.top, Space.xs)
             } else if active.isEmpty {
                 HStack(spacing: -10) {
@@ -94,7 +94,7 @@ struct FriendsView: View {
                             .overlay(Circle().strokeBorder(Palette.cobalt, lineWidth: 2)).opacity(0.75)
                     }
                 }.accessibilityHidden(true).padding(.top, Space.xs)
-                Text("いま集中してる人はいません").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.75))
+                Text("No one is focusing right now").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.75))
             } else {
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: Space.md) {
@@ -104,7 +104,7 @@ struct FriendsView: View {
                                     ProfileAvatar(name: friend.display_name, style: friend.avatar, activity: friend.currentActivity, size: 68)
                                         .environment(\.colorScheme, .light)
                                         .padding(4).overlay(Circle().strokeBorder(Palette.yellow, lineWidth: 3))
-                                }.buttonStyle(TactileSelection()).accessibilityHint("絵文字の意味を見る")
+                                }.buttonStyle(TactileSelection()).accessibilityHint("See what this emoji means")
                                 Text(friend.display_name).font(.subheadline.bold()).lineLimit(1)
                                 Text(friend.currentActivity?.label ?? "").font(.caption.weight(.semibold))
                                     .foregroundStyle(.white.opacity(0.75)).lineLimit(1)
@@ -119,9 +119,9 @@ struct FriendsView: View {
     private var groups: some View {
         VStack(alignment: .leading, spacing: Space.sm) {
             HStack {
-                Text("グループ").font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.5).accessibilityAddTraits(.isHeader); Spacer()
+                Text("Groups").font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.5).accessibilityAddTraits(.isHeader); Spacer()
                 Button { setSocialDialog($showCreateGroup, true) } label: {
-                    Label("つくる", systemImage: "plus").fixedSize()
+                    Label("Create", systemImage: "plus").fixedSize()
                 }.buttonStyle(PrimaryButton(compact: true)).accessibilityIdentifier("createGroup")
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
@@ -129,7 +129,7 @@ struct FriendsView: View {
                 groupInvitation(invitation)
             }
             if social.groups.isEmpty && social.groupInvitations.isEmpty {
-                Text("グループはまだありません").font(.subheadline).foregroundStyle(Palette.secondary)
+                Text("No groups yet").font(.subheadline).foregroundStyle(Palette.secondary)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Space.sm, alignment: .top)], spacing: Space.sm) {
                     ForEach(social.groups) { group in
@@ -139,7 +139,7 @@ struct FriendsView: View {
                                     .background(Palette.butter, in: .rect(cornerRadius: Radius.md))
                                 Text(group.name).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
                                     .fixedSize(horizontal: false, vertical: true)
-                                Text("\(group.member_count)人").font(.subheadline).foregroundStyle(Palette.secondary)
+                                Text("\(group.member_count) members").font(.subheadline).foregroundStyle(Palette.secondary)
                             }.padding(14).frame(maxWidth: .infinity, minHeight: 148, alignment: .topLeading)
                                 .background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
                         }.buttonStyle(TactileSelection())
@@ -157,17 +157,17 @@ struct FriendsView: View {
                     .background(Palette.butter, in: .rect(cornerRadius: Radius.md)).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(invitation.name).font(.headline).lineLimit(2)
-                    Text("\(invitation.inviter_name)さんから招待").font(.subheadline).foregroundStyle(Palette.secondary).lineLimit(2)
+                    Text("Invited by \(invitation.inviter_name)").font(.subheadline).foregroundStyle(Palette.secondary).lineLimit(2)
                 }
                 Spacer(minLength: 0)
             }.accessibilityElement(children: .combine)
             HStack(spacing: Space.sm) {
                 Button { respond(invitation, accept: true) } label: {
-                    Text("参加する").lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+                    Text("Join").lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
                 }
                     .buttonStyle(PrimaryButton(compact: true)).accessibilityIdentifier("acceptGroupInvitation")
                 Button { respond(invitation, accept: false) } label: {
-                    Text("参加しない").lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+                    Text("Decline").lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
                 }
                     .buttonStyle(SecondaryButton(compact: true)).accessibilityIdentifier("declineGroupInvitation")
             }.disabled(responding || previewing).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -182,8 +182,8 @@ struct FriendsView: View {
 
     private var sharedLogs: some View {
         VStack(alignment: .leading, spacing: Space.sm) {
-            Text("みんなのログ").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-            if social.cards.isEmpty { Text("ログはまだありません").font(.subheadline).foregroundStyle(Palette.secondary) }
+            Text("Friends' Logs").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+            if social.cards.isEmpty { Text("No logs yet").font(.subheadline).foregroundStyle(Palette.secondary) }
             LazyVStack(spacing: Space.sm) {
                 ForEach(social.cards) { card in
                     SharedLogCard(card: card, previewing: previewing)
@@ -207,21 +207,21 @@ struct SocialSignIn: View {
                             .overlay(Circle().strokeBorder(Palette.yellow, lineWidth: 3))
                     }
                 }.accessibilityHidden(true).padding(.bottom, Space.xs)
-                if !compact { Text("友だちとつながる").font(.title.bold()) }
+                if !compact { Text("Connect with friends").font(.title.bold()) }
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    point("clock", "友だちに見えるのは時間と教科")
-                    point("dot.radiowaves.left.and.right", "「いま集中してる」はオンにしたときだけ見える")
-                    point("video.slash", "動画は自分で送るまで見えません")
+                    point("clock", "Friends only see your time and subject")
+                    point("dot.radiowaves.left.and.right", "\"Focusing now\" shows only when turned on")
+                    point("video.slash", "Videos stay private unless you share them")
                 }
             }
             Button { Task { await social.signInWithPasskey() } } label: {
-                Label(social.busy ? "ログイン中…" : "パスキーでログイン", systemImage: "person.badge.key.fill")
+                Label(social.busy ? String(localized: "Signing in…") : String(localized: "Sign in with passkey"), systemImage: "person.badge.key.fill")
             }.buttonStyle(PrimaryButton()).disabled(social.busy).accessibilityIdentifier("passkeySignIn")
-            Text("はじめての人はメールの確認から始めます。").font(.footnote).foregroundStyle(Palette.secondary)
+            Text("New here? Start by verifying your email.").font(.footnote).foregroundStyle(Palette.secondary)
                 .frame(maxWidth: .infinity, alignment: .center).multilineTextAlignment(.center)
         }
     }
-    private func point(_ symbol: String, _ text: String) -> some View {
+    private func point(_ symbol: String, _ text: LocalizedStringKey) -> some View {
         Label { Text(text).fixedSize(horizontal: false, vertical: true) } icon: {
             Image(systemName: symbol).foregroundStyle(Palette.yellow)
         }.font(.subheadline.weight(.semibold))
@@ -254,22 +254,22 @@ struct FriendListView: View {
                         }
                         Spacer()
                         Menu {
-                            Button("ブロック", systemImage: "hand.raised", role: .destructive) { blocking = friend }
-                            Button("問題を報告", systemImage: "exclamationmark.bubble") { reporting = friend }
+                            Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = friend }
+                            Button("Report", systemImage: "exclamationmark.bubble") { reporting = friend }
                         } label: { Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Palette.secondary).frame(width: 44, height: 44).contentShape(.rect) }
-                            .accessibilityLabel("\(friend.display_name)のメニュー").disabled(previewing)
+                            .accessibilityLabel("\(friend.display_name) menu").disabled(previewing)
                     }.padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 10)
                     if friend.id != social.friends.last?.id { Divider().padding(.leading, 70) }
                 }
             }.background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
                 .padding(.horizontal, Space.lg).padding(.vertical, Space.xs).readableContent()
         }
-        .background(Palette.background).navigationTitle("友だち \(social.friends.count)人").navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("\(blocking?.display_name ?? "")さんをブロックする？", isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), titleVisibility: .visible, presenting: blocking) { friend in
-            Button("ブロック", role: .destructive) { Task { await social.block(friend) } }
-        } message: { _ in Text("おたがいのログと活動が見えなくなります。") }
-        .confirmationDialog("\(reporting?.display_name ?? "")さんについて報告する？", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible, presenting: reporting) { friend in
-            Button("問題を報告") { Task { await social.report(friend) } }
+        .background(Palette.background).navigationTitle("\(social.friends.count) friends").navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("Block \(blocking?.display_name ?? "")?", isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), titleVisibility: .visible, presenting: blocking) { friend in
+            Button("Block", role: .destructive) { Task { await social.block(friend) } }
+        } message: { _ in Text("You won't see each other's logs or activity.") }
+        .confirmationDialog("Report \(reporting?.display_name ?? "")?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible, presenting: reporting) { friend in
+            Button("Report") { Task { await social.report(friend) } }
         }
         .socialAlert()
     }
@@ -295,14 +295,14 @@ struct SharedLogCard: View {
             HStack(spacing: Space.sm) {
                 SubjectTile(subject: subject, width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("\(card.duration_seconds / 60)分").font(.display(36)).monospacedDigit()
+                    Text(DurationCopy.minutes(card.duration_seconds / 60)).font(.display(36)).monospacedDigit()
                     if subject != .unknown { Text(subject.label).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.secondary) }
                 }
             }
-            Text("リアクション \(card.reactions)件").font(.caption.weight(.semibold)).foregroundStyle(Palette.secondary)
+            Text("\(card.reactions) reactions").font(.caption.weight(.semibold)).foregroundStyle(Palette.secondary)
             if !isOwnCard { reactionPicker }
             if reactionFailed {
-                Text("リアクションを更新できませんでした").font(.footnote).foregroundStyle(Palette.secondary)
+                Text("Couldn't update reaction").font(.footnote).foregroundStyle(Palette.secondary)
             }
         }
         .padding(Space.md).frame(maxWidth: .infinity, alignment: .leading)
@@ -327,12 +327,12 @@ struct SharedLogCard: View {
                     .contentShape(Capsule())
                 }.buttonStyle(TactileSelection())
                     .accessibilityLabel(reaction.label)
-                    .accessibilityHint(selected ? "取り消す" : "このリアクションにする")
+                    .accessibilityHint(selected ? String(localized: "Remove") : String(localized: "Send reaction"))
                     .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
         .padding(4).background(Palette.background, in: Capsule())
-        .accessibilityElement(children: .contain).accessibilityLabel("リアクションを1つ選ぶ")
+        .accessibilityElement(children: .contain).accessibilityLabel("Choose a reaction")
         .disabled(previewing || social.reactingCardIDs.contains(card.id))
     }
 
@@ -366,7 +366,7 @@ struct FriendInviteView: View {
         return previewing ? SocialInvite(kind: .friend, code: "A123456789BC") : nil
     }
     private var title: String {
-        switch page { case .home: "友だちを追加"; case .invite: "自分のQR"; case .code: "コードを入力" }
+        switch page { case .home: String(localized: "Add Friend"); case .invite: String(localized: "My QR"); case .code: String(localized: "Enter Code") }
     }
     var body: some View {
         SocialDialogFrame(title: title, back: page == .home ? nil : { enteringCode = false; page = .home }) {
@@ -375,12 +375,12 @@ struct FriendInviteView: View {
                 // Side by side in the same room: one shows, the other reads.
                 HStack(spacing: 10) {
                     Button { page = .invite; if social.inviteCode == nil && !previewing { makeInvite() } } label: {
-                        SocialDialogTile(title: "QRを見せる", symbol: "qrcode")
+                        SocialDialogTile(title: "Show QR", symbol: "qrcode")
                     }.accessibilityIdentifier("showFriendQR")
-                    Button { showScanner = true } label: { SocialDialogTile(title: "QRを読む", symbol: "qrcode.viewfinder") }
+                    Button { showScanner = true } label: { SocialDialogTile(title: "Scan QR", symbol: "qrcode.viewfinder") }
                         .accessibilityIdentifier("scanFriendQR")
                 }
-                Button { page = .code } label: { SocialDialogRow(title: "コードを入力", symbol: "keyboard") }
+                Button { page = .code } label: { SocialDialogRow(title: "Enter Code", symbol: "keyboard") }
                     .accessibilityIdentifier("enterInviteCode")
             case .invite:
                 if let invite = displayedInvite {
@@ -401,16 +401,16 @@ struct FriendInviteView: View {
                 }
                 if verticalSizeClass != .compact || displayedInvite == nil { refreshInviteButton }
             case .code:
-                TextField("コードかリンク", text: $code)
+                TextField("Code or link", text: $code)
                     .font(.system(.title3, design: .monospaced, weight: .bold))
                     .textInputAutocapitalization(.characters).autocorrectionDisabled().submitLabel(.done)
                     .focused($enteringCode).onSubmit { enteringCode = false }
                     .padding(18).background(Palette.surface, in: .rect(cornerRadius: Radius.md))
                     .accessibilityIdentifier("inviteCodeField")
                 if SocialInvite.parse(code)?.kind == .group {
-                    Label("グループへの招待", systemImage: "person.3.fill").font(.subheadline).foregroundStyle(Palette.secondary)
+                    Label("Group invite", systemImage: "person.3.fill").font(.subheadline).foregroundStyle(Palette.secondary)
                 }
-                Button(working ? "確認中…" : SocialInvite.parse(code)?.kind == .group ? "グループに入る" : "友だちになる") { accept() }
+                Button(working ? String(localized: "Checking…") : SocialInvite.parse(code)?.kind == .group ? String(localized: "Join Group") : String(localized: "Add Friend")) { accept() }
                     .buttonStyle(SocialDialogAction()).disabled(SocialInvite.parse(code) == nil || working || previewing)
                     .accessibilityIdentifier("acceptInviteCode")
             }
@@ -418,19 +418,19 @@ struct FriendInviteView: View {
         .fullScreenCover(isPresented: $showScanner) {
             QRScannerSheet { code = $0.url.absoluteString; page = .code }
         }
-        .socialAlert("コードを確認してください")
+        .socialAlert("Check this code")
     }
     private func inviteActions(_ invite: SocialInvite) -> some View {
         VStack(spacing: 10) {
             Text(invite.code).font(.system(.title3, design: .monospaced, weight: .bold))
                 .lineLimit(1).minimumScaleFactor(0.65).textSelection(.enabled).frame(maxWidth: .infinity)
-            Text("24時間・1人まで").font(.caption).foregroundStyle(Palette.secondary).frame(maxWidth: .infinity)
-            ShareLink(item: invite.url) { Label("リンクを送る", systemImage: "square.and.arrow.up") }
+            Text("24 hours · 1 use").font(.caption).foregroundStyle(Palette.secondary).frame(maxWidth: .infinity)
+            ShareLink(item: invite.url) { Label("Send Link", systemImage: "square.and.arrow.up") }
                 .buttonStyle(SocialDialogAction()).disabled(working || previewing)
         }
     }
     private var refreshInviteButton: some View {
-        Button("新しいコード") { makeInvite() }.frame(maxWidth: .infinity, minHeight: 44).disabled(working || previewing)
+        Button("New Code") { makeInvite() }.frame(maxWidth: .infinity, minHeight: 44).disabled(working || previewing)
     }
     private func accept() {
         guard let invite = SocialInvite.parse(code) else { return }

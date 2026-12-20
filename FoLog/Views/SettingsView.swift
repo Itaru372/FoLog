@@ -18,7 +18,7 @@ struct SettingsView: View {
     @State private var showingWelcome = false
     @State private var profile = LocalProfile()
     private var aiStatus: String {
-        installer.downloading ? "\(installer.progressPercent)%" : installer.installed ? "準備OK" : "未ダウンロード"
+        installer.downloading ? "\(installer.progressPercent)%" : installer.installed ? String(localized: "Ready") : String(localized: "Not downloaded")
     }
     private var previewing: Bool {
         #if DEBUG
@@ -34,68 +34,69 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.xl) {
                     HStack {
-                        Text("設定").font(.largeTitle.bold()).tracking(-1)
+                        Text("Settings").font(.largeTitle.bold()).tracking(-1)
                             .accessibilityAddTraits(.isHeader)
                         Spacer()
                         SheetCloseButton(floating: true)
                     }
                     profileCard
-                    settingsSection("目標") {
+                    settingsSection("Goals") {
                         SettingsGoalEditor(dailyGoal: $dailyGoal, weeklyGoal: $weeklyGoal)
                     }
-                    settingsSection("記録") {
+                    settingsSection("Recording Section") {
                         settingsGroup {
                             NavigationLink { RecordingPreferencesView() } label: {
-                                settingsRow("撮影", symbol: "video.fill", value: "\(minutes)分 · " + (cameraEnabled ? "動画あり" : "時間だけ"))
-                            }.accessibilityLabel("撮影").accessibilityIdentifier("recordingSettings")
+                                let mode = cameraEnabled ? String(localized: "With video") : String(localized: "Timer only")
+                                settingsRow("Recording Row", symbol: "video.fill", value: "\(DurationCopy.minutes(minutes)) · \(mode)")
+                            }.accessibilityLabel("Recording Row").accessibilityIdentifier("recordingSettings")
                             rowDivider
                             NavigationLink { FocusSupportView() } label: {
-                                settingsRow("集中サポート", symbol: supportLevel.symbol, value: supportLevel.label)
-                            }.accessibilityLabel("集中サポート").accessibilityValue(supportLevel.label).accessibilityIdentifier("focusSupportSettings")
+                                settingsRow("Focus Support", symbol: supportLevel.symbol, value: supportLevel.label)
+                            }.accessibilityLabel("Focus Support").accessibilityValue(supportLevel.label).accessibilityIdentifier("focusSupportSettings")
                             rowDivider
                             NavigationLink { AIModelView() } label: {
-                                settingsRow("AI自動分類", symbol: "sparkles", value: aiStatus)
-                            }.accessibilityLabel("AI自動分類").accessibilityValue(aiStatus)
+                                settingsRow("AI Auto-Tag", symbol: "sparkles", value: aiStatus)
+                            }.accessibilityLabel("AI Auto-Tag").accessibilityValue(aiStatus)
                         }
                     }
-                    settingsSection("友だち") {
+                    settingsSection("Friends") {
                         settingsGroup {
                             Toggle(isOn: $social.sharePresence) {
-                                HStack(spacing: Space.sm) { rowIcon("dot.radiowaves.left.and.right"); Text("活動を共有").font(.body.weight(.medium)) }
+                                HStack(spacing: Space.sm) { rowIcon("dot.radiowaves.left.and.right"); Text("Share activity").font(.body.weight(.medium)) }
                             }
                                 .padding(.horizontal, Space.md).padding(.vertical, 12)
                                 .accessibilityIdentifier("sharePresenceSetting")
                         }
-                        Text("オンのときは集中しているあいだ「勉強してる」などが友だちに見えます。").font(.footnote).foregroundStyle(Palette.secondary)
+                        Text("When on, friends can see statuses like \"Studying\" while you focus.").font(.footnote).foregroundStyle(Palette.secondary)
                             .padding(.horizontal, 4).fixedSize(horizontal: false, vertical: true)
                         if social.userID != nil || previewing {
                             settingsGroup {
                                 NavigationLink { SharedLogsView(account: social.userID, previewing: previewing) } label: {
-                                    settingsRow("共有したログ", symbol: "person.2.fill")
+                                    settingsRow("Shared Logs", symbol: "person.2.fill")
                                 }.accessibilityIdentifier("sharedLogs")
                                 rowDivider
-                                NavigationLink { BlockedUsersView() } label: { settingsRow("ブロックした人", symbol: "hand.raised.fill") }
+                                NavigationLink { BlockedUsersView() } label: { settingsRow("Blocked Users", symbol: "hand.raised.fill") }
                                     .accessibilityIdentifier("blockedUsers")
                             }
                         }
                     }
-                    settingsSection("FoLogについて") {
+                    settingsSection("About FoLog") {
                         settingsGroup {
-                            Button { showingWelcome = true } label: { settingsRow("使い方を見る", symbol: "play.circle.fill") }
+                            Button { showingWelcome = true } label: { settingsRow("View Guide", symbol: "play.circle.fill") }
                             rowDivider
-                            NavigationLink { PrivacyDetailsView() } label: { settingsRow("プライバシー", symbol: "hand.raised.fill") }
+                            NavigationLink { PrivacyDetailsView() } label: { settingsRow("Privacy", symbol: "hand.raised.fill") }
                             rowDivider
-                            NavigationLink { LicenseView() } label: { settingsRow("ライセンス", symbol: "doc.text.fill") }
+                            NavigationLink { LicenseView() } label: { settingsRow("Licenses", symbol: "doc.text.fill") }
                         }
                         Text("FoLog \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")").font(.footnote).foregroundStyle(Palette.secondary)
                             .padding(.horizontal, 4)
                     }
                     if social.userID != nil {
                         settingsGroup {
-                            Button { signingOut = true } label: { settingsRow("ログアウト", symbol: "rectangle.portrait.and.arrow.right", chevron: false) }
+                            Button { signingOut = true } label: { settingsRow("Sign Out", symbol: "rectangle.portrait.and.arrow.right", chevron: false) }
                             rowDivider
                             Button(role: .destructive) { deleting = true } label: {
-                                settingsRow("アカウントを削除", symbol: "trash.fill", chevron: false, destructive: true)
+                                settingsRow("Delete Account", symbol: "trash.fill", chevron: false, destructive: true)
                             }
                         }
                     }
@@ -107,9 +108,9 @@ struct SettingsView: View {
         .onAppear { profile = .load(userID: social.userID) }
         .sheet(isPresented: $editingProfile, onDismiss: { profile = .load(userID: social.userID) }) { ProfileEditorView().fologSheet() }
         .fullScreenCover(isPresented: $showingWelcome) { OnboardingView { showingWelcome = false } }
-        .confirmationDialog("ログアウトする？", isPresented: $signingOut, titleVisibility: .visible) {
-            Button("ログアウト") { Task { await social.signOut(context: context) } }
-        } message: { Text("このiPhoneのログは残ります。") }
+        .confirmationDialog("Sign out?", isPresented: $signingOut, titleVisibility: .visible) {
+            Button("Sign Out") { Task { await social.signOut(context: context) } }
+        } message: { Text("Your logs on this iPhone will stay saved.") }
         .sheet(isPresented: $deleting) { AccountDeletionView().fologSheet() }
         .socialAlert(when: !editingProfile && !deleting)
     }
@@ -121,35 +122,35 @@ struct SettingsView: View {
         return StageCard(padding: Space.lg) {
             Button { editingProfile = true } label: {
                 HStack(spacing: Space.md) {
-                    ProfileAvatar(name: profile.name.isEmpty ? "自分" : profile.name, style: profile.avatar, size: 64)
+                    ProfileAvatar(name: profile.name.isEmpty ? String(localized: "You") : profile.name, style: profile.avatar, size: 64)
                         .environment(\.colorScheme, .light)
                         .overlay(Circle().strokeBorder(.white, lineWidth: 3))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(profile.name.isEmpty ? "名前をつける" : profile.name).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.7)
-                        Text("プロフィールを編集").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.75))
+                        Text(profile.name.isEmpty ? String(localized: "Add a name") : profile.name).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.7)
+                        Text("Edit profile").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.75))
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     }
                     Spacer(minLength: 4)
                     Image(systemName: "pencil").font(.body.bold()).frame(width: 40, height: 40).background(.white.opacity(0.18), in: Circle())
                         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }.contentShape(.rect)
-            }.buttonStyle(TactileSelection()).accessibilityLabel("プロフィールを編集").accessibilityValue(profile.name)
+            }.buttonStyle(TactileSelection()).accessibilityLabel("Edit profile").accessibilityValue(profile.name)
             Rectangle().fill(.white.opacity(0.22)).frame(height: 1).padding(.vertical, 4)
             HStack(alignment: .top, spacing: Space.sm) {
-                stat(clipDuration(total), "これまで")
-                stat("\(finished.count)回", "記録")
-                stat("\(finished.filter { $0.videoURL != nil }.count)本", "動画")
+                stat(clipDuration(total), "Total")
+                stat(String(localized: "\(finished.count) sessions"), "Logs")
+                stat(String(localized: "\(finished.filter { $0.videoURL != nil }.count) clips"), "Clips")
             }
         }
     }
-    private func stat(_ value: String, _ label: String) -> some View {
+    private func stat(_ value: String, _ label: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value).font(.system(.title3, design: .rounded, weight: .black)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
             Text(label).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.6)
         }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
 
-    private func settingsSection<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    private func settingsSection<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             Text(title).font(.headline)
                 .padding(.horizontal, 4).accessibilityAddTraits(.isHeader)
@@ -167,7 +168,7 @@ struct SettingsView: View {
             .frame(width: 32, height: 32).background(Palette.background, in: .rect(cornerRadius: 10))
             .accessibilityHidden(true)
     }
-    private func settingsRow(_ title: String, symbol: String, value: String? = nil, chevron: Bool = true, destructive: Bool = false) -> some View {
+    private func settingsRow(_ title: LocalizedStringKey, symbol: String, value: String? = nil, chevron: Bool = true, destructive: Bool = false) -> some View {
         HStack(spacing: Space.sm) {
             rowIcon(symbol, destructive: destructive)
             Text(title).font(.body.weight(.medium)).foregroundStyle(destructive ? Color.red : Palette.ink)
@@ -214,9 +215,9 @@ private struct SettingsGoalEditor: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Picker("目標の期間", selection: $period) {
-                Text("1日").tag(GoalPeriod.daily)
-                Text("1週間").tag(GoalPeriod.weekly)
+            Picker("Goal period", selection: $period) {
+                Text("Daily").tag(GoalPeriod.daily)
+                Text("Weekly").tag(GoalPeriod.weekly)
             }.pickerStyle(.segmented).accessibilityIdentifier("goalPeriod")
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { goalSummary }
@@ -225,10 +226,10 @@ private struct SettingsGoalEditor: View {
                 .frame(maxWidth: .infinity)
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
-                    Picker("目標の時間", selection: hours) {
+                    Picker("Goal hours", selection: hours) {
                         ForEach(0...period.maximumHours, id: \.self) { Text("\($0)").font(.system(.title2, design: .rounded, weight: .bold)).tag($0) }
                     }.accessibilityIdentifier("goalHours")
-                    Picker("目標の分", selection: minutes) {
+                    Picker("Goal minutes", selection: minutes) {
                         ForEach(minuteChoices, id: \.self) { Text(String(format: "%02d", $0)).font(.system(.title2, design: .rounded, weight: .bold)).tag($0) }
                     }.accessibilityIdentifier("goalMinutes")
                 }
@@ -240,15 +241,15 @@ private struct SettingsGoalEditor: View {
                 }
                 .id(period)
                 HStack {
-                    Text("時間").frame(maxWidth: .infinity)
-                    Text("分").frame(maxWidth: .infinity)
+                    Text("Hours").frame(maxWidth: .infinity)
+                    Text("Min").frame(maxWidth: .infinity)
                 }.font(.footnote).foregroundStyle(Palette.secondary).accessibilityHidden(true)
             }
             // A wheel stays usable at large text sizes; surrounding labels still scale fully.
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             HStack {
                 Spacer()
-                Button("保存") {
+                Button("Save") {
                     // Commit both drafts so switching periods never silently drops an edit.
                     dailyGoal = dailyDraft
                     weeklyGoal = weeklyDraft
@@ -261,11 +262,11 @@ private struct SettingsGoalEditor: View {
 
     @ViewBuilder private var goalSummary: some View {
         HStack(spacing: 4) {
-            Text("1日")
+            Text("Daily")
             Text(duration(dailyGoal)).accessibilityIdentifier("dailyGoalValue")
         }.accessibilityElement(children: .combine)
         HStack(spacing: 4) {
-            Text("1週間")
+            Text("Weekly")
             Text(duration(weeklyGoal)).accessibilityIdentifier("weeklyGoalValue")
         }.accessibilityElement(children: .combine)
     }
@@ -274,8 +275,7 @@ private struct SettingsGoalEditor: View {
         if period == .daily { dailyDraft = bounded } else { weeklyDraft = bounded }
     }
     private func duration(_ value: Int) -> String {
-        if value < 60 { return "\(value)分" }
-        return value % 60 == 0 ? "\(value / 60)時間" : "\(value / 60)時間\(value % 60)分"
+        DurationCopy.hoursAndMinutes(value)
     }
 }
 
@@ -296,62 +296,29 @@ struct PrivacyDetailsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                privacySection("動画とカメラ", text:
-                    "「動画を残す」をオンにすると、手元の動画と表紙をこのiPhoneに保存します。"
-                    + "撮影中の画像は、iPhone内で教科や活動を推定するためにも使います。"
-                    + "判定用の画像は保存しません。動画は共有を選ぶまで送信しません。")
-                privacySection("動画とログの削除", text:
-                    "動画だけを消すには、動画のメニューで「動画を削除」を選びます。"
-                    + "記録も消すには、一覧でログを長押しして「ログを削除」を選びます。"
-                    + "動画と記録が消え、友だちへの共有も取り消されます。")
-                privacySection("端末に保存する情報", text: "集中の開始・終了日時、取り組んだ時間、予定、活動や教科の判定、集中・停滞の推定、自己評価、手動で修正した内容をアプリ内に保存します。目標時間やアプリの設定も端末に保存します。個人の記録をアプリから自動で外部に送信することはありません。ただし、iOSのバックアップ設定によってはアプリのデータがバックアップに含まれる場合があります。")
-                privacySection("AIによる推定", text: "カメラの確認は10秒ごとを目標に行いますが、処理速度や端末の発熱などによって間隔が長くなる場合があります。動きが少ない状態が30秒以上続くと停滞と推定するため、考え中や読書中の時間も停滞と判定されることがあります。判定できなかった時間は未判定として扱います。判定は集中力や理解度を測定するものではなく、記録から修正できます。")
-                privacySection("アカウントとプロフィール", text: "友だち機能を利用する場合、アカウントの識別子、本人確認用メールアドレス、パスキーの公開鍵、プロフィール名、プロフィールの色、友だち関係、グループの情報をSupabaseで扱います。メールアドレスは友だちには表示しません。ログインに必要な認証情報は端末のKeychainに保存します。FoLogが顔や指紋の情報、パスキーの秘密鍵を取得することはありません。")
-                privacySection("共有", text: "記録をFoLogの友だちに共有すると、時間・教科・終了日時が相手に表示されます。動画画面の「共有」では、iPhoneの共有画面で選んだ相手やアプリに動画とメモを渡します。動画を保存しただけで公開することはありません。自己評価やAIの詳しい判定は共有しません。")
-                privacySection("交流に関する情報", text:
-                    "招待、リアクション、ブロック、報告の情報をSupabaseで扱います。"
-                    + "プロフィール名とグループ名は、ほかの人に表示する前に確認します。"
-                    + "報告した相手やグループの識別子は、報告への対応に使います。"
-                    + "プロフィールの一般公開や匿名での閲覧は行いません。"
-                    + "ブロックすると、お互いの共有表示を停止します。"
-                    + "ブロックは設定の「ブロックした人」から解除できます。"
-                    + "友だちに戻るには、もう一度招待が必要です。")
-                privacySection("外部サービスとの通信", text: "ログイン画面の提供にはVercel、認証と友だち機能にはSupabase、AIモデルのダウンロードにはHugging Faceを利用します。通信時には、接続先にIPアドレスなど通常の通信情報が渡ります。AIモデルの取得時にカメラ画像や個人のログを送信することはなく、取得後の画像の判定は端末内で実行します。FoLogには広告やトラッキングのためのSDKを組み込んでいません。")
-                privacySection("ログアウトと削除", text: "ログアウトすると、この端末の認証情報と未送信の共有データを削除します。端末内の個人のログは残ります。設定の「アカウントを削除」から本人確認を行うと、クラウド上のアカウントと関連するプロフィール、友だち関係、共有データを削除します。この操作は取り消せません。アカウントを削除した場合も、この端末内の個人のログは残ります。")
-                privacySection("集中サポート", text:
-                    "「オフ」のときは画面を確認せず、勉強に戻る通知も送りません。"
-                    + "「やさしい」「しっかり」では、対応機種で集中開始時に画面共有の許可を求めます。"
-                    + "共有中はiPhoneに収録中の表示が出ます。"
-                    + "ほかのアプリの使用中に、iPhone内のAIが画面を確認します。"
-                    + "画面の画像は保存も送信もしません。"
-                    + "残るのは判定結果と時刻だけです。"
-                    + "一時停止、休憩、終了で共有が止まります。"
-                    + "集中画面の「共有を停止」でも止められます。")
-                privacySection("勉強に戻る通知", text:
-                    "勉強以外の利用が続くと、選んだ段階に応じて通知します。"
-                    + "休憩中や自分で一時停止したときは通知しません。"
-                    + "iPhoneの通知設定や集中モードによって、通知の時刻や表示は変わります。")
-                privacySection("画面を確認できないとき", text:
-                    "画面を共有しない場合は、FoLogを離れると記録とカメラを一時停止します。"
-                    + "画面をロックしたときも同じです。"
-                    + "「やさしい」は30・90・180秒後に通知します。"
-                    + "「しっかり」は10・30・60・120・180・300秒後に通知します。"
-                    + "FoLogに戻ると、予約した通知を取り消します。")
-                privacySection("ロック画面とDynamic Island", text:
-                    "集中中は残り時間と記録の状態をロック画面に表示します。"
-                    + "対応機種ではDynamic Islandにも表示します。"
-                    + "教科、カメラ画像、AIの判定、自己評価は表示しません。"
-                    + "通知やライブアクティビティを開くだけでは、記録やカメラは再開しません。")
-                privacySection("端末の権限とSiri", text: "カメラと通知の許可は、iPhoneの設定から変更できます。通知をタップしただけでカメラが起動することはありません。Siriやショートカットから集中の設定や記録を開く場合も、集中の開始はアプリ内で確認します。記録の読み上げには端末のロック解除が必要です。Siriの利用には、端末と言語の設定が必要です。")
+                privacySection("Video & Camera", text: "privacy.videoCamera")
+                privacySection("Deleting Videos & Logs", text: "privacy.deleting")
+                privacySection("Data Stored on Device", text: "privacy.localData")
+                privacySection("AI Estimates", text: "privacy.aiEstimates")
+                privacySection("Account & Profile", text: "privacy.account")
+                privacySection("Sharing", text: "privacy.sharing")
+                privacySection("Social Data", text: "privacy.socialData")
+                privacySection("External Services", text: "privacy.externalServices")
+                privacySection("Sign Out & Deletion", text: "privacy.signOut")
+                privacySection("Focus Support", text: "privacy.focusSupport")
+                privacySection("Return Reminders", text: "privacy.returnReminders")
+                privacySection("When Screen Check Isn't Active", text: "privacy.noScreenCheck")
+                privacySection("Lock Screen & Dynamic Island", text: "privacy.lockScreen")
+                privacySection("Permissions & Siri", text: "privacy.permissions")
             }
             .font(.body).foregroundStyle(Palette.ink).lineSpacing(6)
             .textSelection(.enabled).padding(24).readableContent()
         }
         .background(Palette.background)
-        .navigationTitle("プライバシー").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Privacy").navigationBarTitleDisplayMode(.inline)
     }
 
-    private func privacySection(_ title: String, text: String) -> some View {
+    private func privacySection(_ title: LocalizedStringKey, text: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title).font(.headline).accessibilityAddTraits(.isHeader)
             Text(text)
@@ -373,20 +340,20 @@ struct ProfileEditorView: View {
                     // The avatar on the stage is what friends will see.
                     StageCard(padding: Space.lg) {
                         VStack(spacing: Space.sm) {
-                            ProfileAvatar(name: trimmed.isEmpty ? "自分" : trimmed, style: avatar, size: 112)
+                            ProfileAvatar(name: trimmed.isEmpty ? String(localized: "You") : trimmed, style: avatar, size: 112)
                                 .environment(\.colorScheme, .light)
                                 .overlay(Circle().strokeBorder(.white, lineWidth: 4))
                                 .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: avatar)
-                            Text(trimmed.isEmpty ? "名前" : trimmed).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.6)
+                            Text(trimmed.isEmpty ? String(localized: "Name") : trimmed).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.6)
                                 .foregroundStyle(.white.opacity(trimmed.isEmpty ? 0.5 : 1))
                         }.frame(maxWidth: .infinity).accessibilityHidden(true)
                     }
-                    TextField("名前", text: $name).font(.title3.weight(.semibold)).textContentType(.nickname).autocorrectionDisabled()
+                    TextField("Name", text: $name).font(.title3.weight(.semibold)).textContentType(.nickname).autocorrectionDisabled()
                         .submitLabel(.done)
                         .padding(Space.md).background(Palette.surface, in: .rect(cornerRadius: Radius.md))
                         .disabled(saving)
                     AvatarSwatches(avatar: $avatar).frame(maxWidth: .infinity).disabled(saving)
-                    Button(saving ? "保存しています…" : "保存") {
+                    Button(saving ? String(localized: "Saving…") : String(localized: "Save")) {
                         let submitted = LocalProfile(name: trimmed, avatar: avatar)
                         saving = true
                         Task {
@@ -398,10 +365,10 @@ struct ProfileEditorView: View {
                 }.padding(.horizontal, Space.lg).padding(.bottom, Space.lg).readableContent()
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("プロフィール").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Profile").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
         }.onAppear { let profile = LocalProfile.load(userID: social.userID); name = profile.name; avatar = profile.avatar }
-        .socialAlert("保存できませんでした")
+        .socialAlert("Couldn't save")
     }
 }
 struct AccountDeletionView: View {
@@ -413,14 +380,14 @@ struct AccountDeletionView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.lg) {
-                    Text("アカウントを削除").font(.largeTitle.bold())
+                    Text("Delete Account").font(.largeTitle.bold())
                     Card {
-                        deletionPoint("person.2.slash", "友だちとグループのつながりが消えます")
-                        deletionPoint("tray", "共有したログが消えます")
-                        deletionPoint("iphone", "このiPhoneの自分のログは残ります")
+                        deletionPoint("person.2.slash", "Your friends and group connections will be removed")
+                        deletionPoint("tray", "Your shared logs will be deleted")
+                        deletionPoint("iphone", "Your personal logs on this iPhone will stay saved")
                     }
-                    Text("取り消せません。").font(.headline)
-                    Button(deleting ? "本人確認中…" : "本人確認して削除") {
+                    Text("This can't be undone.").font(.headline)
+                    Button(deleting ? String(localized: "Verifying…") : String(localized: "Verify & Delete")) {
                         deleting = true
                         Task {
                             let deleted = await social.deleteAccount(context: context)
@@ -431,9 +398,9 @@ struct AccountDeletionView: View {
                 }.padding(Space.xl).readableContent()
             }.toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
         }.interactiveDismissDisabled(deleting)
-        .socialAlert("削除できませんでした")
+        .socialAlert("Couldn't delete")
     }
-    private func deletionPoint(_ symbol: String, _ text: String) -> some View {
+    private func deletionPoint(_ symbol: String, _ text: LocalizedStringKey) -> some View {
         Label { Text(text).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: symbol).foregroundStyle(Palette.secondary) }
             .font(.subheadline.weight(.medium))
     }
@@ -457,12 +424,12 @@ struct BlockedUsersView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.md) {
                 if failed {
-                    Text("読み込めませんでした").font(.subheadline).foregroundStyle(Palette.secondary)
-                    Button("もう一度") { Task { await load() } }.buttonStyle(SecondaryButton())
+                    Text("Couldn't load").font(.subheadline).foregroundStyle(Palette.secondary)
+                    Button("Try Again") { Task { await load() } }.buttonStyle(SecondaryButton())
                 } else if !loaded {
-                    ProgressView().frame(maxWidth: .infinity).padding().accessibilityLabel("読み込み中")
+                    ProgressView().frame(maxWidth: .infinity).padding().accessibilityLabel("Loading")
                 } else if users.isEmpty {
-                    EmptyCard(title: "ブロックした人はいません", symbol: "hand.raised")
+                    EmptyCard(title: "No blocked users", symbol: "hand.raised")
                 } else {
                     VStack(spacing: 0) {
                         ForEach(users) { user in
@@ -470,8 +437,8 @@ struct BlockedUsersView: View {
                                 ProfileAvatar(name: user.display_name, style: user.avatar, size: 44).accessibilityHidden(true)
                                 Text(user.display_name).font(.headline).lineLimit(2)
                                 Spacer(minLength: Space.xs)
-                                Button("解除") { unblocking = user }.font(.subheadline.bold()).tapTarget().disabled(working || previewing)
-                                    .accessibilityLabel("\(user.display_name)さんのブロックを解除")
+                                Button("Unblock") { unblocking = user }.font(.subheadline.bold()).tapTarget().disabled(working || previewing)
+                                    .accessibilityLabel("Unblock \(user.display_name)")
                             }.padding(.leading, 14).padding(.trailing, Space.xs).padding(.vertical, 10)
                             if user.id != users.last?.id { Divider().padding(.leading, 70) }
                         }
@@ -479,21 +446,21 @@ struct BlockedUsersView: View {
                 }
             }.padding(Space.lg).readableContent()
         }
-        .background(Palette.background).navigationTitle("ブロックした人").navigationBarTitleDisplayMode(.inline)
+        .background(Palette.background).navigationTitle("Blocked Users").navigationBarTitleDisplayMode(.inline)
         .task { await load() }
-        .confirmationDialog("\(unblocking?.display_name ?? "")さんのブロックを解除する？", isPresented: Binding(get: { unblocking != nil }, set: { if !$0 { unblocking = nil } }), titleVisibility: .visible, presenting: unblocking) { user in
-            Button("ブロックを解除") {
+        .confirmationDialog("Unblock \(unblocking?.display_name ?? "")?", isPresented: Binding(get: { unblocking != nil }, set: { if !$0 { unblocking = nil } }), titleVisibility: .visible, presenting: unblocking) { user in
+            Button("Unblock") {
                 working = true
                 Task {
                     if await social.unblock(user) { users.removeAll { $0.id == user.id } }
                     working = false
                 }
             }
-        } message: { _ in Text("友だちに戻るには、もう一度招待が必要です。") }
+        } message: { _ in Text("You'll need a new invite to become friends again.") }
         .socialAlert()
     }
     private func load() async {
-        if previewing { users = [FriendProfile(id: UUID(), display_name: "ゆう", avatar: 1)]; loaded = true; return }
+        if previewing { users = [FriendProfile(id: UUID(), display_name: String(localized: "Yu"), avatar: 1)]; loaded = true; return }
         do { users = try await social.blockedUsers(); loaded = true; failed = false }
         catch { if !Task.isCancelled { failed = true } }
     }
@@ -520,34 +487,34 @@ private struct SharedLogsView: View {
                             HStack(spacing: Space.sm) {
                                 VStack(alignment: .leading, spacing: 4) {
                                     let subject = Subject(rawValue: card.subject) ?? .unknown
-                                    Text(subject == .unknown ? "集中の記録" : subject.label).font(.headline)
+                                    Text(subject == .unknown ? String(localized: "Focus Log") : subject.label).font(.headline)
                                     Text(card.completed_at, format: .dateTime.month().day().hour().minute())
                                         .font(.subheadline).foregroundStyle(Palette.secondary)
                                 }
                                 Spacer(minLength: Space.xs)
-                                Button("共有をやめる") { removing = card }.tapTarget().disabled(working || loading)
+                                Button("Stop Sharing") { removing = card }.tapTarget().disabled(working || loading)
                             }.padding(.horizontal, Space.md).padding(.vertical, 10)
                             if card.id != cards.last?.id { Divider().padding(.leading, Space.md) }
                         }
                     }.background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
                 }
                 if loading {
-                    ProgressView().frame(maxWidth: .infinity).padding().accessibilityLabel("読み込み中")
+                    ProgressView().frame(maxWidth: .infinity).padding().accessibilityLabel("Loading")
                 } else if failed {
-                    Text("読み込めませんでした").font(.subheadline).foregroundStyle(Palette.secondary)
-                    Button("もう一度") { Task { await load() } }.buttonStyle(SecondaryButton())
+                    Text("Couldn't load").font(.subheadline).foregroundStyle(Palette.secondary)
+                    Button("Try Again") { Task { await load() } }.buttonStyle(SecondaryButton())
                 } else if cards.isEmpty {
-                    EmptyCard(title: "共有したログはありません", symbol: "person.2")
+                    EmptyCard(title: "No shared logs", symbol: "person.2")
                 } else if hasMore {
-                    Button("もっと見る") { Task { await load() } }.buttonStyle(SecondaryButton()).disabled(working)
+                    Button("Load More") { Task { await load() } }.buttonStyle(SecondaryButton()).disabled(working)
                 }
             }.padding(Space.lg).readableContent()
         }
-        .background(Palette.background).navigationTitle("共有したログ").navigationBarTitleDisplayMode(.inline)
+        .background(Palette.background).navigationTitle("Shared Logs").navigationBarTitleDisplayMode(.inline)
         .task { await load() }
-        .confirmationDialog("このログの共有をやめる？", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+        .confirmationDialog("Stop sharing this log?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                             titleVisibility: .visible, presenting: removing) { card in
-            Button("共有を取り消す", role: .destructive) {
+            Button("Confirm Stop Sharing", role: .destructive) {
                 working = true
                 social.errorMessage = nil
                 Task {
@@ -582,6 +549,6 @@ private struct SharedLogsView: View {
     }
 }
 struct LicenseView: View {
-    var body: some View { ScrollView { VStack(alignment: .leading, spacing: 24) { Text("LFM3-VL-2B").font(.headline); Text(text("LFM-LICENSE")); Text("llama.cpp (MIT)").font(.headline); Text(text("LLAMA-LICENSE")); Text("MLX Swift / MLX Swift LM (MIT)").font(.headline); Text(text("ThirdParty-LICENSES")) }.font(.caption).textSelection(.enabled).padding(Space.xl).readableContent() }.background(Palette.background).navigationTitle("ライセンス").navigationBarTitleDisplayMode(.inline) }
-    private func text(_ name: String) -> String { Bundle.main.url(forResource: name, withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "ライセンスの本文を表示できませんでした。" }
+    var body: some View { ScrollView { VStack(alignment: .leading, spacing: 24) { Text("LFM3-VL-2B").font(.headline); Text(text("LFM-LICENSE")); Text("llama.cpp (MIT)").font(.headline); Text(text("LLAMA-LICENSE")); Text("MLX Swift / MLX Swift LM (MIT)").font(.headline); Text(text("ThirdParty-LICENSES")) }.font(.caption).textSelection(.enabled).padding(Space.xl).readableContent() }.background(Palette.background).navigationTitle("Licenses").navigationBarTitleDisplayMode(.inline) }
+    private func text(_ name: String) -> String { Bundle.main.url(forResource: name, withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? String(localized: "Couldn't display the license text.") }
 }

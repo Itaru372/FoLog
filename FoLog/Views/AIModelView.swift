@@ -6,23 +6,23 @@ struct AIModelView: View {
     var body: some View {
         ScrollView {
             StageCard {
-                Label(installer.installed ? "ダウンロード済み" : installer.downloading ? "ダウンロード中" : "未ダウンロード",
+                Label(installer.installed ? String(localized: "Downloaded") : installer.downloading ? String(localized: "Downloading") : String(localized: "Not downloaded"),
                       systemImage: "viewfinder")
                     .font(.subheadline.bold()).foregroundStyle(.white.opacity(0.86))
-                Text("集中スコアと教科を自動で記録")
+                Text("Auto-track focus score and subject")
                     .font(.system(.title2, design: .rounded, weight: .black))
                 ModelDownloadControl().padding(.top, Space.md)
             }.padding(Space.lg).readableContent()
         }.background(Palette.background)
-            .navigationTitle("AI自動分類").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("AI Auto-Tag").navigationBarTitleDisplayMode(.inline)
     }
 }
 
 // One piece of glass: the download button splits into progress and stop, then settles as a check.
 struct ModelDownloadControl: View {
     var identifier = "installAI"
-    var idleNote = "Wi-Fiがおすすめです"
-    var readyNote = "オフラインでも使えます"
+    var idleNote: LocalizedStringResource = "Wi-Fi recommended"
+    var readyNote: LocalizedStringResource = "Works offline too"
     @Environment(AIModelInstaller.self) private var installer
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var glass
@@ -32,9 +32,9 @@ struct ModelDownloadControl: View {
     private var percent: Int { installer.progressPercent }
     private var note: String {
         switch phase {
-        case .ready: readyNote
-        case .loading: installer.progress >= 0.999 ? "仕上げ中…" : "アプリを開いたままにしてください"
-        case .idle: installer.errorMessage ?? (installer.progress > 0 ? "中断したところから再開できます" : idleNote)
+        case .ready: String(localized: readyNote)
+        case .loading: installer.progress >= 0.999 ? String(localized: "Finishing up…") : String(localized: "Keep the app open")
+        case .idle: installer.errorMessage ?? (installer.progress > 0 ? String(localized: "Resume where you left off") : String(localized: idleNote))
         }
     }
 
@@ -45,7 +45,7 @@ struct ModelDownloadControl: View {
                     switch phase {
                     case .idle:
                         Button { installer.install() } label: {
-                            let title = Label(installer.errorMessage != nil ? "もう一度" : installer.progress > 0 ? "つづきから" : "ダウンロード", systemImage: "arrow.down")
+                            let title = Label(installer.errorMessage != nil ? String(localized: "Try Again") : installer.progress > 0 ? String(localized: "Resume") : String(localized: "Download"), systemImage: "arrow.down")
                             let size = Text(installer.formattedSize)
                                 .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.deepCobalt)
                             // One row; at large text sizes the size drops under the label instead of wrapping.
@@ -71,16 +71,16 @@ struct ModelDownloadControl: View {
                         .padding(.horizontal, Space.lg).frame(maxWidth: .infinity, minHeight: 56)
                         .glass().glassEffectID("model", in: glass)
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("AIをダウンロード中").accessibilityValue("\(percent)パーセント")
+                        .accessibilityLabel("Downloading AI").accessibilityValue("\(percent) percent")
                         Button { installer.cancel() } label: {
                             Image(systemName: "xmark").font(.body.bold())
                                 .frame(width: 56, height: 56).contentShape(.circle)
                                 .glass(interactive: true, in: Circle()).glassEffectID("stop", in: glass)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("ダウンロードを中断")
+                        .accessibilityLabel("Cancel download")
                     case .ready:
-                        Label("準備OK", systemImage: "checkmark").font(.headline).foregroundStyle(Palette.onYellow)
+                        Label("Ready", systemImage: "checkmark").font(.headline).foregroundStyle(Palette.onYellow)
                             .padding(.horizontal, Space.lg).frame(minHeight: 56)
                             .glass(tint: Palette.yellow).glassEffectID("model", in: glass)
                     }

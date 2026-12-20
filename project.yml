@@ -1,6 +1,6 @@
 name: FoLog
 options:
-  developmentLanguage: ja
+  developmentLanguage: en
   bundleIdPrefix: jp.folog
   deploymentTarget:
     iOS: '26.0'
@@ -10,6 +10,7 @@ settings:
     ARCHS: arm64
     CLANG_CXX_LANGUAGE_STANDARD: c++17
     ENABLE_USER_SCRIPT_SANDBOXING: NO
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     MARKETING_VERSION: '0.1.0'
     CURRENT_PROJECT_VERSION: '1'
 packages:
@@ -35,9 +36,9 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: jp.folog.app
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: FoLog
-        INFOPLIST_KEY_NSCameraUsageDescription: 勉強の動画の撮影と教科の判定、招待QRの読み取りに使います。動画は自分で共有するまで公開されません。
-        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: 動画を写真に保存するために使います。
-        INFOPLIST_KEY_NSScreenCaptureUsageDescription: 集中中にほかのアプリを使っているあいだ、画面をこのiPhoneの中で確認します。画像は保存も送信もしません。
+        INFOPLIST_KEY_NSCameraUsageDescription: Used to record study timelapses, detect subjects on device, and scan invite QR codes. Videos stay private unless you share them.
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: Used to save your study timelapses to Photos.
+        INFOPLIST_KEY_NSScreenCaptureUsageDescription: Checks your screen on device while you use other apps during focus sessions. Images are never saved or uploaded.
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: ZXPF859N6C
         TARGETED_DEVICE_FAMILY: '1'
@@ -67,6 +68,7 @@ targets:
     info:
       path: FoLog/Info.plist
       properties:
+        CFBundleLocalizations: [en, ja]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSSupportsLiveActivities: true
@@ -87,6 +89,8 @@ targets:
       - path: FoLogWidgets
       - path: FoLog/LiveActivity/FocusActivityAttributes.swift
       - path: FoLog/Models/FocusGuardModels.swift
+      - path: FoLog/Models/Localization.swift
+      - path: FoLog/Resources/Localizable.xcstrings
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: jp.folog.app.widgets
@@ -100,6 +104,7 @@ targets:
       path: FoLogWidgets/Info.plist
       properties:
         CFBundleDisplayName: FoLog
+        CFBundleLocalizations: [en, ja]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:

@@ -48,9 +48,9 @@ struct OnboardingView: View {
     }
     private var dockTitle: String {
         switch step {
-        case .intro: includesSetup ? "次へ" : "閉じる"
-        case .ready: "はじめる"
-        default: skipping ? "あとで" : "次へ"
+        case .intro: includesSetup ? String(localized: "Next") : String(localized: "Close")
+        case .ready: String(localized: "Get Started")
+        default: skipping ? String(localized: "Later") : String(localized: "Next")
         }
     }
     private var dockIdentifier: String {
@@ -111,7 +111,7 @@ struct OnboardingView: View {
         .onChange(of: step, initial: true) { _, step in
             if step == .ready { prepareHome() }
         }
-        .socialAlert("保存できませんでした", when: step == .name)
+        .socialAlert("Couldn't save", when: step == .name)
     }
 
     // MARK: Bars
@@ -136,7 +136,7 @@ struct OnboardingView: View {
                             .glass(interactive: true, in: Circle()).glassEffectID("corner", in: corner)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(paused ? "アニメーションを再生" : "アニメーションを停止")
+                    .accessibilityLabel(paused ? String(localized: "Play animation") : String(localized: "Pause animation"))
                     .accessibilityIdentifier("welcomeMotion")
                 } else {
                     Button { go(OnboardingStep(rawValue: step.rawValue - 1) ?? .intro) } label: {
@@ -145,7 +145,7 @@ struct OnboardingView: View {
                             .glass(interactive: true, in: Circle()).glassEffectID("corner", in: corner)
                     }
                     .buttonStyle(.plain).disabled(saving || launching)
-                    .accessibilityLabel("戻る").accessibilityIdentifier("onboardingBack")
+                    .accessibilityLabel("Back").accessibilityIdentifier("onboardingBack")
                     StepBars(count: 4, index: min(step.rawValue, 4) - 1, fill: Palette.yellow, track: .white.opacity(0.26))
                         .transition(.opacity)
                     if installer.downloading && (step == .name || step == .support || step == .goal) {
@@ -350,7 +350,7 @@ private struct ModelProgressChip: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .animation(.snappy(duration: 0.3), value: percent)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("AIをダウンロード中").accessibilityValue("\(percent)パーセント")
+        .accessibilityLabel("Downloading AI").accessibilityValue("\(percent) percent")
     }
 }
 

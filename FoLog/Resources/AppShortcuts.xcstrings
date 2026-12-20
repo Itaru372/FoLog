@@ -1,9 +1,15 @@
 {
-  "sourceLanguage": "ja",
+  "sourceLanguage": "en",
   "strings": {
-    "${applicationName}で集中する準備": {
+    "Prepare to focus in ${applicationName}": {
       "extractionState": "manual",
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prepare to focus in ${applicationName}"
+          }
+        },
         "ja": {
           "stringUnit": {
             "state": "translated",
@@ -12,9 +18,15 @@
         }
       }
     },
-    "${applicationName}で集中を準備して": {
+    "Get ready to focus with ${applicationName}": {
       "extractionState": "manual",
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get ready to focus with ${applicationName}"
+          }
+        },
         "ja": {
           "stringUnit": {
             "state": "translated",
@@ -23,9 +35,15 @@
         }
       }
     },
-    "${applicationName}の今日の集中時間": {
+    "Today's focus time in ${applicationName}": {
       "extractionState": "manual",
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today's focus time in ${applicationName}"
+          }
+        },
         "ja": {
           "stringUnit": {
             "state": "translated",
@@ -34,9 +52,15 @@
         }
       }
     },
-    "${applicationName}で今日はどれくらい集中した": {
+    "How long have I focused today in ${applicationName}": {
       "extractionState": "manual",
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How long have I focused today in ${applicationName}"
+          }
+        },
         "ja": {
           "stringUnit": {
             "state": "translated",
@@ -45,9 +69,15 @@
         }
       }
     },
-    "${applicationName}のログを開いて": {
+    "Open logs in ${applicationName}": {
       "extractionState": "manual",
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open logs in ${applicationName}"
+          }
+        },
         "ja": {
           "stringUnit": {
             "state": "translated",
@@ -56,9 +86,15 @@
         }
       }
     },
-    "${applicationName}で集中の記録を見る": {
+    "Show my focus logs in ${applicationName}": {
       "extractionState": "manual",
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show my focus logs in ${applicationName}"
+          }
+        },
         "ja": {
           "stringUnit": {
             "state": "translated",
