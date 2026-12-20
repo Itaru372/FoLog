@@ -80,6 +80,7 @@ struct RecordsView: View {
             }
             .background(Palette.background)
             .navigationTitle("Logs")
+            .toolbarVisibility(.visible, for: .tabBar)
             .navigationDestination(for: RecordRoute.self) { route in destination(route, in: summary.finished) }
             .messageAlert("Couldn't delete", message: $deleteError)
             .socialAlert(when: deleteError == nil)
@@ -253,6 +254,7 @@ struct SessionDetailView: View {
                 }
             }.padding(Space.lg).readableContent()
         }.background(Palette.background).navigationTitle(session.title).navigationBarTitleDisplayMode(.inline)
+        .toolbarVisibility(.visible, for: .tabBar)
         .onChange(of: installer.installed) { _, installed in downloadedHere = installed }
         .onChange(of: session.selfRating) { _, _ in do { try context.save() } catch { errorMessage = String(localized: "Couldn't save.") } }
         .sheet(item: $selected) { observation in CorrectionView(observation: observation) }

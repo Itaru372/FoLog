@@ -323,4 +323,75 @@ final class ClipTests: XCTestCase {
         let exportedDuration = try await AVURLAsset(url: exported).load(.duration).seconds
         XCTAssertEqual(exportedDuration, a.duration + b.duration, accuracy: 0.07)
     }
+
+    private func solidPixel(red: CGFloat, green: CGFloat, blue: CGFloat) throws -> CVPixelBuffer {
+        var buffer: CVPixelBuffer?
+        let result = CVPixelBufferCreate(nil, 720, 1280, kCVPixelFormatType_32BGRA,
+            [kCVPixelBufferIOSurfacePropertiesKey as String: [:]] as CFDictionary, &buffer)
+        XCTAssertEqual(result, kCVReturnSuccess)
+        let pixel = try XCTUnwrap(buffer)
+        CIContext().render(CIImage(color: .init(red: red, green: green, blue: blue))
+            .cropped(to: .init(x: 0, y: 0, width: 720, height: 1280)), to: pixel)
+        return pixel
+    }
+
+    func testTimelapseReplacesDarkInitialThumbnailWithBrighterFrame() async throws {
+        let id = UUID(); defer { remove(id) }
+        let writer = try TimelapseWriter(id: id)
+        let dark = try solidPixel(red: 0, green: 0, blue: 0)
+        let bright = try solidPixel(red: 0.2, green: 0.3, blue: 0.9)
+        writer.resume(at: 100)
+        writer.append(dark, at: 100)
+        let initialURL = try XCTUnwrap(ClipFiles.existing(ClipFiles.thumbnail(id).lastPathComponent))
+        let initialLuma = try XCTUnwrap(TimelapseWriter.averageLuma(ofImageAt: initialURL))
+        XCTAssertLessThan(initialLuma, TimelapseWriter.darkThumbnailThreshold)
+        try await Task.sleep(for: .milliseconds(30))
+        writer.append(bright, at: 105)
+        let result: RecordedClip? = try await withCheckedThrowingContinuation { continuation in
+            writer.finish(at: 110) { continuation.resume(with: $0) }
+        }
+        let output = try XCTUnwrap(result)
+        let finalURL = try XCTUnwrap(ClipFiles.existing(output.thumbnail))
+        let finalLuma = try XCTUnwrap(TimelapseWriter.averageLuma(ofImageAt: finalURL))
+        XCTAssertGreaterThanOrEqual(finalLuma, TimelapseWriter.darkThumbnailThreshold)
+    }
+
+    func testTimelapseKeepsDarkThumbnailWhenAllFramesAreDark() async throws {
+        let id = UUID(); defer { remove(id) }
+        let writer = try TimelapseWriter(id: id)
+        let dark = try solidPixel(red: 0, green: 0, blue: 0)
+        writer.resume(at: 100)
+        writer.append(dark, at: 100)
+        try await Task.sleep(for: .milliseconds(30))
+        writer.append(dark, at: 105)
+        let result: RecordedClip? = try await withCheckedThrowingContinuation { continuation in
+            writer.finish(at: 110) { continuation.resume(with: $0) }
+        }
+        let output = try XCTUnwrap(result)
+        XCTAssertNotNil(ClipFiles.existing(output.thumbnail))
+    }
+
+    func testSegmentJoinPrefersNonDarkThumbnail() async throws {
+        let darkID = UUID(), brightID = UUID()
+        var joinedURL: URL?
+        defer {
+            remove(darkID); remove(brightID)
+            if let joinedURL { try? FileManager.default.removeItem(at: joinedURL) }
+        }
+        let darkWriter = try TimelapseWriter(id: darkID)
+        darkWriter.resume(at: 100)
+        darkWriter.append(try solidPixel(red: 0, green: 0, blue: 0), at: 100)
+        let rawDark: RecordedClip? = try await withCheckedThrowingContinuation { continuation in
+            darkWriter.finish(at: 105) { continuation.resume(with: $0) }
+        }
+        let darkClip = try XCTUnwrap(rawDark)
+        let brightClip = try await clip(brightID)
+        let rawJoined = try await ClipSegmentJoiner.join([darkClip, brightClip])
+        let joined = try XCTUnwrap(rawJoined)
+        joinedURL = ClipFiles.existing(joined.video)
+        XCTAssertEqual(joined.thumbnail, brightClip.thumbnail)
+        let discarded = Set(joined.discardAfterSave)
+        XCTAssertTrue(discarded.contains(try XCTUnwrap(darkClip.thumbnail)))
+        XCTAssertFalse(discarded.contains(try XCTUnwrap(brightClip.thumbnail)))
+    }
 }
