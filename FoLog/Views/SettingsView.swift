@@ -33,12 +33,6 @@ struct SettingsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.xl) {
-                    HStack {
-                        Text("Settings").font(.largeTitle.bold()).tracking(-1)
-                            .accessibilityAddTraits(.isHeader)
-                        Spacer()
-                        SheetCloseButton(floating: true)
-                    }
                     profileCard
                     settingsSection("Goals") {
                         SettingsGoalEditor(dailyGoal: $dailyGoal, weeklyGoal: $weeklyGoal)
@@ -103,7 +97,11 @@ struct SettingsView: View {
                 }.padding(.horizontal, Space.lg).padding(.top, Space.xs).padding(.bottom, 28).readableContent()
             }
             .background(Palette.background)
-            .toolbar(.hidden, for: .navigationBar)
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() }
+            }
         }.tint(Palette.interactive)
         .onAppear { profile = .load(userID: social.userID) }
         .onChange(of: social.userID) { _, account in
