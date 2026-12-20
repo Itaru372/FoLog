@@ -33,6 +33,7 @@ struct RootView: View {
     let scheduleService: ScheduleService
     @State private var systemRouter = FoLogSystemRouter.shared
     @State private var tab = 0
+    @State private var homePath: [HomeRoute] = []
     @State private var incomingSchedule: FocusSchedule?
     @State private var homeProgressSessionID: UUID?
     @State private var homeProgressReady = false
@@ -47,14 +48,7 @@ struct RootView: View {
             if onboarded || homePrepared {
                 TabView(selection: $tab) {
                     Tab("Home", systemImage: "house.fill", value: 0) {
-                        NavigationStack {
-                            TodayView(scheduleService: scheduleService,
-                                      pendingSessionID: focus.completed?.id ?? homeProgressSessionID,
-                                      revealProgress: tab == 0 && homeProgressReady,
-                                      shutter: shutter, shutterFrame: $shutterFrame) { id in
-                                if homeProgressSessionID == id { homeProgressSessionID = nil }
-                            }
-                        }
+                        homeTab
                     }
                     Tab("Logs", systemImage: "film.stack", value: 1) {
                         RecordsView()
@@ -168,6 +162,17 @@ struct RootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
             focus.deviceLocked()
+        }
+    }
+    private var homeTab: some View {
+        NavigationStack(path: $homePath) {
+            TodayView(scheduleService: scheduleService,
+                      pendingSessionID: focus.completed?.id ?? homeProgressSessionID,
+                      revealProgress: tab == 0 && homeProgressReady,
+                      shutter: shutter, shutterFrame: $shutterFrame,
+                      path: $homePath) { id in
+                if homeProgressSessionID == id { homeProgressSessionID = nil }
+            }
         }
     }
     #if DEBUG

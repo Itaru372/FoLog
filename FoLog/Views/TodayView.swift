@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-private enum HomeRoute: Hashable { case todayClips(Date) }
+enum HomeRoute: Hashable { case todayClips(Date) }
 
 struct TodayView: View {
     @Environment(FocusCoordinator.self) private var focus
@@ -25,6 +25,7 @@ struct TodayView: View {
     let shutter: Namespace.ID
     // Where the shutter sits on screen, for what folds into it.
     @Binding var shutterFrame: CGRect
+    @Binding var path: [HomeRoute]
     let onProgressRevealed: (UUID) -> Void
 
     private var verb: String { cameraEnabled ? String(localized: "Record") : String(localized: "Start") }
@@ -61,6 +62,7 @@ struct TodayView: View {
             }
             .toolbarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .tabBar)
+            .toolbarVisibility(path.isEmpty ? .visible : .hidden, for: .tabBar)
             .sheet(isPresented: $showSettings) { SettingsView().fologSheet() }
             .sheet(isPresented: $showSchedules) { SchedulesView(service: scheduleService) }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in

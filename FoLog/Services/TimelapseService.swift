@@ -70,6 +70,8 @@ struct RecordedClip {
 final class TimelapseWriter {
     static let speed: Double = 150
     static let frameInterval: Double = 5
+    static let darkThumbnailThreshold: Double = 12
+    private static let darkImprovementMargin: Double = 4
     private let writer: AVAssetWriter
     private let input: AVAssetWriterInput
     private let adaptor: AVAssetWriterInputPixelBufferAdaptor
@@ -80,6 +82,7 @@ final class TimelapseWriter {
     private var nextCapture: Double = 0
     private var lastPresentation = CMTime.invalid
     private var frames = 0
+    private var thumbnailLuma: Double?
     private var callbacks = 0
     private var notReady = 0
     private var noPool = 0
@@ -134,8 +137,15 @@ final class TimelapseWriter {
         let pts = CMTime(seconds: elapsed / Self.speed, preferredTimescale: 600)
         guard !lastPresentation.isValid || pts > lastPresentation else { return }
         if adaptor.append(pixel, withPresentationTime: pts) {
-            if frames == 0, let cg = context.createCGImage(cropped, from: CGRect(x: 0, y: 0, width: 720, height: 1280)) {
-                try? UIImage(cgImage: cg).jpegData(compressionQuality: 0.8)?.write(to: ClipFiles.thumbnail(id), options: .atomic)
+            let luma = Self.averageLuma(of: pixel)
+            if Self.shouldReplaceThumbnail(currentLuma: thumbnailLuma, candidateLuma: luma),
+               let cg = context.createCGImage(CIImage(cvPixelBuffer: pixel), from: CGRect(x: 0, y: 0, width: 720, height: 1280)),
+               let jpeg = UIImage(cgImage: cg).jpegData(compressionQuality: 0.8),
+               (try? jpeg.write(to: ClipFiles.thumbnail(id), options: .atomic)) != nil {
+                if thumbnailLuma != nil {
+                    ClipDiagnostics.record("writer thumbnail replaced frames=\(frames)")
+                }
+                thumbnailLuma = luma
             }
             frames += 1; lastPresentation = pts; nextCapture = now + Self.frameInterval
             if frames == 1 { ClipDiagnostics.record("writer first frame appended") }
@@ -168,13 +178,68 @@ final class TimelapseWriter {
         input.markAsFinished()
         let duration = end.seconds
         writer.finishWriting { [self] in
-            ClipDiagnostics.record("writer finished status=\(writer.status.rawValue) error=\(ClipDiagnostics.errorCode(writer.error))")
+            ClipDiagnostics.record("writer finished status=\(writer.status.rawValue) error=\(ClipDiagnostics.errorCode(writer.error)) thumbnailLuma=\(thumbnailLuma.map { String(Int($0.rounded())) } ?? "none")")
             if writer.status == .completed {
                 completion(.success(.init(video: ClipFiles.video(id).lastPathComponent,
                     thumbnail: ClipFiles.existing(ClipFiles.thumbnail(id).lastPathComponent)?.lastPathComponent,
                     duration: duration)))
             } else { completion(.failure(writer.error ?? ClipError.write)) }
         }
+    }
+
+    static func shouldReplaceThumbnail(currentLuma: Double?, candidateLuma: Double?) -> Bool {
+        guard let currentLuma else { return true }
+        guard currentLuma < darkThumbnailThreshold else { return false }
+        guard let candidateLuma else { return false }
+        return candidateLuma >= darkThumbnailThreshold || candidateLuma > currentLuma + darkImprovementMargin
+    }
+
+    // Fast sampled Rec.601 average luminance (0...255) for a 32BGRA pixel buffer.
+    static func averageLuma(of buffer: CVPixelBuffer) -> Double? {
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        guard CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA,
+              let base = CVPixelBufferGetBaseAddress(buffer) else { return nil }
+        let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer)
+        guard width > 0, height > 0 else { return nil }
+        let row = CVPixelBufferGetBytesPerRow(buffer)
+        let bytes = base.assumingMemoryBound(to: UInt8.self)
+        var sum = 0.0
+        var count = 0
+        for y in stride(from: 0, to: height, by: max(1, height / 16)) {
+            for x in stride(from: 0, to: width, by: max(1, width / 16)) {
+                let index = y * row + x * 4
+                let b = Double(bytes[index])
+                let g = Double(bytes[index + 1])
+                let r = Double(bytes[index + 2])
+                sum += 0.114 * b + 0.587 * g + 0.299 * r
+                count += 1
+            }
+        }
+        return count > 0 ? sum / Double(count) : nil
+    }
+
+    static func averageLuma(ofImageAt url: URL) -> Double? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 64
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        let size = 32
+        var rgba = [UInt8](repeating: 0, count: size * size * 4)
+        guard let context = CGContext(data: &rgba, width: size, height: size, bitsPerComponent: 8,
+                                      bytesPerRow: size * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: size, height: size))
+        var sum = 0.0
+        let count = size * size
+        for i in 0..<count {
+            let index = i * 4
+            sum += 0.299 * Double(rgba[index]) + 0.587 * Double(rgba[index + 1]) + 0.114 * Double(rgba[index + 2])
+        }
+        return sum / Double(count)
     }
 }
 
@@ -195,12 +260,27 @@ enum ClipSegmentJoiner {
         let expected = segments.reduce(0) { $0 + $1.duration }
         guard duration.isFinite, duration > 0, !tracks.isEmpty,
               abs(duration - expected) <= max(0.15, expected * 0.01) else { throw ClipError.write }
+        let chosenThumbnail = preferredThumbnail(in: segments)
         let intermediates = segments.flatMap { segment in
-            [segment.video, segment.thumbnail].compactMap { $0 }.filter { $0 != first.thumbnail }
+            [segment.video, segment.thumbnail].compactMap { $0 }.filter { $0 != chosenThumbnail }
         }
         ClipDiagnostics.record("segments joined count=\(segments.count)")
-        return RecordedClip(video: destination.lastPathComponent, thumbnail: first.thumbnail,
+        return RecordedClip(video: destination.lastPathComponent, thumbnail: chosenThumbnail,
                             duration: duration, discardAfterSave: intermediates)
+    }
+
+    // Prefer the first existing thumbnail that isn't nearly black; fall back to the first available.
+    static func preferredThumbnail(in segments: [RecordedClip]) -> String? {
+        var fallback: String?
+        for segment in segments {
+            guard let name = segment.thumbnail, let url = ClipFiles.existing(name) else { continue }
+            if fallback == nil { fallback = name }
+            if let luma = TimelapseWriter.averageLuma(ofImageAt: url),
+               luma >= TimelapseWriter.darkThumbnailThreshold {
+                return name
+            }
+        }
+        return fallback
     }
 }
 
