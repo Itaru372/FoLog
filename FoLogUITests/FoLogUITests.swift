@@ -17,7 +17,7 @@ final class FoLogUITests: XCTestCase {
 
     private func measureLaunch(onboarded: Bool, button: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["-onboarded", onboarded ? "YES" : "NO"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP", "-onboarded", onboarded ? "YES" : "NO"]
         let options = XCTMeasureOptions()
         options.iterationCount = 10
         measure(metrics: [XCTApplicationLaunchMetric()], options: options) {
@@ -33,6 +33,7 @@ final class FoLogUITests: XCTestCase {
         defer { device.orientation = .portrait }
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 10))
         app.buttons["50分"].tap()
@@ -71,6 +72,7 @@ final class FoLogUITests: XCTestCase {
     func testFocusRoomStaysOpenWhenSwipedDown() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 15))
         app.buttons["startFocus"].tap()
@@ -98,6 +100,7 @@ final class FoLogUITests: XCTestCase {
         defer { XCUIDevice.shared.orientation = .portrait }
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         let motion = app.buttons["welcomeMotion"]
         XCTAssertTrue(motion.waitForExistence(timeout: 10))
@@ -133,6 +136,7 @@ final class FoLogUITests: XCTestCase {
         if largeText {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         }
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         let start = app.buttons["finishOnboarding"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
@@ -157,6 +161,7 @@ final class FoLogUITests: XCTestCase {
     func testWelcomeFeaturesAndMotionControlWithoutScrolling() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         let start = app.buttons["finishOnboarding"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
@@ -200,6 +205,7 @@ final class FoLogUITests: XCTestCase {
     func testPrepareIntentWaitsForOnboardingAndKeepsParameters() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--intent-prepare"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         let welcome = app.buttons["finishOnboarding"]
         XCTAssertTrue(welcome.waitForExistence(timeout: 10))
@@ -217,6 +223,7 @@ final class FoLogUITests: XCTestCase {
     func testRecordsIntentOpensLogsAfterOnboarding() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--intent-records"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         let welcome = app.buttons["finishOnboarding"]
         XCTAssertTrue(welcome.waitForExistence(timeout: 10)); welcome.tap(); skipOptionalSetup(in: app)
@@ -228,6 +235,7 @@ final class FoLogUITests: XCTestCase {
     func testStartFinishAndPrivateReflection() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         let welcome = app.buttons["finishOnboarding"]
         XCTAssertTrue(welcome.waitForExistence(timeout: 10)); welcome.tap(); skipOptionalSetup(in: app)
@@ -259,6 +267,7 @@ final class FoLogUITests: XCTestCase {
     func testLeavingReturnsToPausedStudyAndKeepsIntentionalBreak() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "-focusReminderMode", "frequent", "-preferredCameraEnabled", "NO"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 10)); app.buttons["finishOnboarding"].tap(); skipOptionalSetup(in: app)
         app.buttons["startFocus"].tap()
@@ -297,6 +306,7 @@ final class FoLogUITests: XCTestCase {
     func testFocusSupportLevelIsChosenInSettingsAndPersists() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 10))
         app.buttons["設定"].tap()
@@ -322,7 +332,7 @@ final class FoLogUITests: XCTestCase {
     }
 
     func testRecurringScheduleSaves() {
-        let app = XCUIApplication(); app.launchArguments = ["--ui-test"]; app.launch()
+        let app = XCUIApplication(); app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP", "--ui-test"]; app.launch()
         XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 10)); app.buttons["finishOnboarding"].tap(); skipOptionalSetup(in: app)
         app.buttons["予定"].tap(); app.buttons["予定を追加"].tap()
         let field = app.textFields["予定の名前"]
@@ -338,6 +348,7 @@ final class FoLogUITests: XCTestCase {
     func testLargestTextCanStartAndSave() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-preferredFocusMinutes", "25"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         let welcome = app.buttons["finishOnboarding"]
         XCTAssertTrue(welcome.waitForExistence(timeout: 10))
@@ -361,7 +372,7 @@ final class FoLogUITests: XCTestCase {
         screenshot.name = "largest-text-log"; screenshot.lifetime = .keepAlways; add(screenshot)
     }
     func testSettingsPrivacyAndSetupDismissal() {
-        let app = XCUIApplication(); app.launchArguments = ["--ui-test"]; app.launch()
+        let app = XCUIApplication(); app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP", "--ui-test"]; app.launch()
         XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 10)); app.buttons["finishOnboarding"].tap(); skipOptionalSetup(in: app)
         app.buttons["設定"].tap()
         let settings = XCTAttachment(screenshot: app.screenshot()); settings.name = "settings"; settings.lifetime = .keepAlways; add(settings)
@@ -384,7 +395,7 @@ final class FoLogUITests: XCTestCase {
     }
 
     func testHomeLogAndFriendsNavigation() {
-        let app = XCUIApplication(); app.launchArguments = ["--ui-test", "--design-preview"]; app.launch()
+        let app = XCUIApplication(); app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP", "--ui-test", "--design-preview"]; app.launch()
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 10))
         app.buttons["25分"].tap()
         capture("home", app)
@@ -402,7 +413,7 @@ final class FoLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["15分"].isSelected)
     }
     func testLongPressDeletesALogAfterConfirming() {
-        let app = XCUIApplication(); app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]; app.launch()
+        let app = XCUIApplication(); app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP", "--ui-test", "--design-preview", "--reset-controls"]; app.launch()
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 15))
         app.tabBars.buttons["ログ"].tap()
         XCTAssertTrue(app.staticTexts["45分"].waitForExistence(timeout: 5))
@@ -426,7 +437,7 @@ final class FoLogUITests: XCTestCase {
         XCTAssertEqual(app.descendants(matching: .any)["todayFocusProgress"].value as? String, "20分、目標 60分")
     }
     func testBlockedPeopleAreReachableFromSettings() {
-        let app = XCUIApplication(); app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]; app.launch()
+        let app = XCUIApplication(); app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP", "--ui-test", "--design-preview", "--reset-controls"]; app.launch()
         XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 15))
         app.buttons["設定"].tap()
         let blocked = app.buttons["blockedUsers"]
@@ -438,6 +449,7 @@ final class FoLogUITests: XCTestCase {
     func testSharedLogsAreManageableFromSettings() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 15))
         app.buttons["設定"].tap()
@@ -454,6 +466,7 @@ final class FoLogUITests: XCTestCase {
     func testActivityMeaningAndGroupNavigation() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--design-friends"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         let avatar = app.buttons["あお、勉強してる"]
         XCTAssertTrue(avatar.waitForExistence(timeout: 10))
@@ -461,7 +474,7 @@ final class FoLogUITests: XCTestCase {
         scrollTo(avatar, in: app); avatar.tap()
         XCTAssertTrue(app.alerts["いまの活動"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.alerts.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "勉強してる")).firstMatch.exists)
-        app.alerts.buttons["OK"].tap()
+        app.alerts.buttons["閉じる"].tap()
         app.swipeDown()
         let group = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "放課後のいつメン")).firstMatch
         XCTAssertTrue(group.waitForExistence(timeout: 5)); group.tap()
@@ -473,12 +486,13 @@ final class FoLogUITests: XCTestCase {
         XCTAssertTrue(modelSettings.waitForExistence(timeout: 5))
         scrollTo(modelSettings, in: app); modelSettings.tap()
         XCTAssertTrue(app.staticTexts["未ダウンロード"].waitForExistence(timeout: 5) || app.staticTexts["ダウンロード済み"].exists)
-        XCTAssertTrue(app.buttons["installAI"].exists || app.staticTexts["準備OK"].exists)
+        XCTAssertTrue(app.buttons["installAI"].exists || app.staticTexts["準備完了"].exists)
         capture("model-install", app)
     }
     func testReflectionScoreRespondsToSelfRatingAndPersists() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--design-reflection"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["完了"].waitForExistence(timeout: 15))
         let rating = app.buttons["集中の実感 4、5段階中"]
@@ -496,6 +510,7 @@ final class FoLogUITests: XCTestCase {
     func testStartWithoutAIAndOfferDownloadAtScoreReview() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls", "--design-no-ai"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 15))
         app.buttons["startFocus"].tap()
@@ -505,6 +520,7 @@ final class FoLogUITests: XCTestCase {
         app.terminate()
 
         app.launchArguments += ["--design-reflection"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         let rating = app.buttons["集中の実感 4、5段階中"]
         XCTAssertTrue(rating.waitForExistence(timeout: 15))
@@ -526,6 +542,7 @@ final class FoLogUITests: XCTestCase {
     func testTimeControlsShareGoalStyleAndSettingsHaveNoSiriSection() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 15))
         capture("home-glass-controls", app)
@@ -564,6 +581,7 @@ final class FoLogUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]
         if large { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         let picker = app
         XCTAssertTrue(app.buttons["focusDuration25"].waitForExistence(timeout: 15))
@@ -583,6 +601,7 @@ final class FoLogUITests: XCTestCase {
         let app = XCUIApplication()
         // The preview has 45 recorded minutes and starts a camera-free session at 12:48.
         app.launchArguments = ["--ui-test", "--design-preview", "--design-focus", "-dailyGoal", "50"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         let pause = app.buttons["一時停止"]
         XCTAssertTrue(pause.waitForExistence(timeout: 15))
@@ -608,6 +627,7 @@ final class FoLogUITests: XCTestCase {
     func testDurationDragSnapsOnlyOnRelease() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         let middle = app.buttons["focusDuration25"]
         XCTAssertTrue(middle.waitForExistence(timeout: 15))
@@ -633,6 +653,7 @@ final class FoLogUITests: XCTestCase {
     func testHomeHighlightsCustomDurationAndStartsThatGoal() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls", "-preferredFocusMinutes", "40"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         let custom = app.buttons["focusDuration40"]
         XCTAssertTrue(custom.waitForExistence(timeout: 15))
@@ -649,6 +670,7 @@ final class FoLogUITests: XCTestCase {
     func testFocusRoomShowsGoalReachedAndKeepsRecordingTime() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls", "--design-focus", "--design-focus-target"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         let timer = app.staticTexts["focusTimer"]
         XCTAssertTrue(timer.waitForExistence(timeout: 10))
@@ -664,6 +686,7 @@ final class FoLogUITests: XCTestCase {
     func testSchedulesSortByMinuteWithinTheSameHour() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls", "--design-schedules"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         let schedules = app.buttons["予定"]
         XCTAssertTrue(schedules.waitForExistence(timeout: 15))
@@ -679,6 +702,7 @@ final class FoLogUITests: XCTestCase {
     func testDurationSelectionAndGoalWheelsPersistIndependentDrafts() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["15分"].waitForExistence(timeout: 15))
         app.buttons["15分"].tap()
@@ -722,6 +746,7 @@ final class FoLogUITests: XCTestCase {
     func testGroupEmojiPresetsAndCustomEmoji() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--design-friends"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["createGroup"].waitForExistence(timeout: 15))
         app.buttons["createGroup"].tap()
@@ -760,6 +785,7 @@ final class FoLogUITests: XCTestCase {
     func testGroupCreationOffersOnlySupportedEmojiOnLegacyBackend() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--design-friends", "--design-legacy-group-emoji"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["createGroup"].waitForExistence(timeout: 15))
         app.buttons["createGroup"].tap()
@@ -777,6 +803,7 @@ final class FoLogUITests: XCTestCase {
     func testFriendCodeUsesSeparateCenteredPage() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--design-friends"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["addFriend"].waitForExistence(timeout: 15))
         XCTAssertFalse(app.switches["活動を共有"].exists)
@@ -804,6 +831,7 @@ final class FoLogUITests: XCTestCase {
         defer { XCUIDevice.shared.orientation = .portrait }
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--design-friends"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["createGroup"].waitForExistence(timeout: 15))
         app.buttons["createGroup"].tap()
@@ -830,6 +858,7 @@ final class FoLogUITests: XCTestCase {
     func testGroupMemberPagesWithLargeText() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--design-friends", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["createGroup"].waitForExistence(timeout: 15))
         app.buttons["createGroup"].tap()
@@ -849,6 +878,7 @@ final class FoLogUITests: XCTestCase {
     func testGoalWheelInDarkAppearance() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls", "-AppleInterfaceStyle", "Dark"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 15))
         app.buttons["設定"].tap()
@@ -869,6 +899,7 @@ final class FoLogUITests: XCTestCase {
     func testLargestTextGoalControlsRemainReachable() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 15))
         app.buttons["設定"].tap()

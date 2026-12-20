@@ -57,8 +57,8 @@ enum FocusNotificationPermission { case notDetermined, allowed, denied }
             case .notDetermined: permitted = try await client.requestPermission()
             case .denied: break
             }
-            if !permitted { notice = "戻る通知はオフです。iPhoneの設定から許可できます。" }
-        } catch { notice = "通知を準備できませんでした。iPhoneの設定を確認してください。" }
+            if !permitted { notice = String(localized: "Return reminders are off. You can enable them in iPhone Settings.") }
+        } catch { notice = String(localized: "Couldn't set up notifications. Check iPhone Settings.") }
     }
 
     // Remove only this feature's requests. Recurring study schedules stay intact.
@@ -76,8 +76,8 @@ enum FocusNotificationPermission { case notDetermined, allowed, denied }
         let episode = UUID().uuidString
         let requests = mode.delays.enumerated().map { index, delay in
             let content = UNMutableNotificationContent()
-            content.title = index == 0 ? "つづきから始めよう" : "記録は止まっています"
-            content.body = "あと\(max(1, Int(ceil(Double(remainingSeconds) / 60))))分。タップで戻れます。"
+            content.title = index == 0 ? String(localized: "Pick up where you left off") : String(localized: "Your session is paused")
+            content.body = String(localized: "\(max(1, Int(ceil(Double(remainingSeconds) / 60)))) min left. Tap to return.")
             content.sound = .default
             content.threadIdentifier = "folog.return"
             content.userInfo = ["focusSessionID": sessionID.uuidString]
@@ -93,7 +93,7 @@ enum FocusNotificationPermission { case notDetermined, allowed, denied }
                 do { try await client.add(request) }
                 catch {
                     guard revision == token else { return }
-                    notice = "戻る通知を予約できませんでした。"
+                    notice = String(localized: "Couldn't schedule return reminders.")
                     client.remove(currentIDs)
                     return
                 }

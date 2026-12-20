@@ -12,15 +12,15 @@ enum SharedActivity: String, Codable, CaseIterable {
     case .other: "🎨"; case .focusing: "⏱️"; case .resting: "☕️"
     } }
     var label: String { switch self {
-    case .study: "勉強してる"; case .work: "作業してる"; case .reading: "読書してる"
-    case .away: "席を外してる"; case .other: "取り組み中"; case .focusing: "集中してる"; case .resting: "ひと休み"
+    case .study: String(localized: "Studying"); case .work: String(localized: "Working"); case .reading: String(localized: "Reading status")
+    case .away: String(localized: "Away status"); case .other: String(localized: "Active"); case .focusing: String(localized: "Focusing status"); case .resting: String(localized: "On a break")
     } }
 }
 enum CardReaction: String, Codable, CaseIterable {
     case heart = "❤️", applause = "👏", sprout = "🌱", sparkle = "✨"
 
     var label: String {
-        switch self { case .heart: "いいね"; case .applause: "拍手"; case .sprout: "芽"; case .sparkle: "きらきら" }
+        switch self { case .heart: String(localized: "Like"); case .applause: String(localized: "Clap"); case .sprout: String(localized: "Sprout"); case .sparkle: String(localized: "Sparkle") }
     }
 }
 struct FriendGroup: Codable, Identifiable, Hashable {

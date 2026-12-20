@@ -21,9 +21,9 @@ final class FoLogTests: XCTestCase {
         // A goal set earlier in settings stays selectable instead of snapping to a half hour.
         XCTAssertEqual(Array(OnboardingGoal.stops(including: 50).prefix(3)), [30, 50, 60])
         XCTAssertTrue(OnboardingGoal.stops(including: 10).allSatisfy { GoalPeriod.daily.bounds.contains($0) })
-        XCTAssertEqual(OnboardingGoal.spoken(30), "30分")
-        XCTAssertEqual(OnboardingGoal.spoken(120), "2時間")
-        XCTAssertEqual(OnboardingGoal.spoken(390), "6時間30分")
+        XCTAssertEqual(OnboardingGoal.spoken(30), DurationCopy.minutes(30))
+        XCTAssertEqual(OnboardingGoal.spoken(120), DurationCopy.hoursAndMinutes(120))
+        XCTAssertEqual(OnboardingGoal.spoken(390), DurationCopy.hoursAndMinutes(390))
     }
     func testIntroductionPlayheadHoldsAndShowsABeatFinishedWhenNothingMoves() {
         var playhead = Playhead()
@@ -820,7 +820,7 @@ final class FoLogTests: XCTestCase {
         XCTAssertEqual(bodies.count, 1)
         XCTAssertEqual(bodies.first?["reporter_id"], account.uuidString)
         XCTAssertEqual(bodies.first?["target_id"], target.uuidString)
-        XCTAssertEqual(social.errorMessage, "報告を送信しました。")
+        XCTAssertEqual(social.errorMessage, String(localized: "Report sent."))
     }
 
     @MainActor func testRejectedShareDoesNotHoldBackTheOthers() async throws {

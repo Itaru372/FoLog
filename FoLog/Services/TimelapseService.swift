@@ -208,10 +208,13 @@ enum ClipError: LocalizedError {
     case write, missing, noAudio
     var errorDescription: String? {
         switch self {
-        case .write: "動画を保存できませんでした。"
-        case .missing: "動画が見つかりません。"
-        case .noAudio: "この音源は使えません。別のファイルを選んでください。"
+        case .write: String(localized: "Couldn't save the video.")
+        case .missing: String(localized: "Video not found.")
+        case .noAudio: String(localized: "This audio file can't be used. Choose another file.")
         }
+    }
+    static func userMessage(for error: Error, fallback: String) -> String {
+        (error as? ClipError)?.localizedDescription ?? fallback
     }
 }
 

@@ -291,9 +291,9 @@ final class ClipTests: XCTestCase {
         let session = FocusSession(targetMinutes: 25)
         session.observations = [DeskObservation(offset: 0, result: .init(activity: .study, subject: .math))]
         context.insert(session)
-        XCTAssertEqual(session.displayCaption, "数学タイム ✏️")
+        XCTAssertEqual(session.displayCaption, ClipCaption.session(subject: .math))
         session.plannedSubject = Subject.english.rawValue
-        XCTAssertEqual(session.displayCaption, "英語タイム 📖")
+        XCTAssertEqual(session.displayCaption, ClipCaption.session(subject: .english))
         session.clipCaption = "英語の続き 📖"; session.clipLiked = true
         session.dayCaption = "今日の2本 📚"; session.dayMusicFile = "music-fixture.wav"
         try context.save()
@@ -304,9 +304,10 @@ final class ClipTests: XCTestCase {
         XCTAssertEqual(fetched.dayMusicFile, "music-fixture.wav")
         XCTAssertFalse(fetched.shared)
         XCTAssertNil(fetched.videoFile)
-        XCTAssertEqual(ClipCaption.day(subjects: [.math, .math, .unknown, .english]), "今日は数学と英語 📚")
+        XCTAssertEqual(ClipCaption.day(subjects: [.math, .math, .unknown, .english]),
+                       String(localized: "Today: \(Subject.math.label) & \(Subject.english.label) 📚"))
         XCTAssertNil(ClipFiles.url("../private.mp4"))
-        XCTAssertEqual(clipDuration(4500), "1時間15分")
+        XCTAssertEqual(clipDuration(4500), DurationCopy.hoursAndMinutes(75))
     }
 
     func testClipCompositionBuildsInMemoryAndPassthroughExportsJoinedVideos() async throws {

@@ -39,7 +39,7 @@ struct FoLogFocusWidget: Widget {
                     VStack(spacing: 10) {
                         HStack(spacing: 10) {
                             FocusTicks(state: state, expired: expired)
-                            Text(state.phase == .resting ? "休憩" : "\(context.attributes.targetMinutes)分")
+                            Text(state.phase == .resting ? String(localized: "Break") : DurationCopy.compactMinutes(context.attributes.targetMinutes))
                                 .font(.caption.bold()).foregroundStyle(.white.opacity(0.7)).fixedSize()
                         }
                         if state.phase == .away || expired { ReturnLink(url: url) }
@@ -80,9 +80,9 @@ struct FoLogFocusWidget: Widget {
 }
 
 private func activityLabel(_ state: FoLogFocusAttributes.ContentState, expired: Bool) -> String {
-    if !expired, state.phase == .focusing, state.remainingSeconds == 0 { return "目標に到達" }
-    if expired, state.countdownEnd != nil { return state.phase == .resting ? "休憩おわり" : "時間です" }
-    if expired { return "FoLogで確認" }
+    if !expired, state.phase == .focusing, state.remainingSeconds == 0 { return String(localized: "Goal Hit") }
+    if expired, state.countdownEnd != nil { return state.phase == .resting ? String(localized: "Break Over") : String(localized: "Time's Up") }
+    if expired { return String(localized: "Open FoLog") }
     return state.label
 }
 
@@ -173,7 +173,7 @@ private struct ReturnLink: View {
     let url: URL
     var body: some View {
         Link(destination: url) {
-            HStack { Text("記録に戻る"); Spacer(); Image(systemName: "arrow.up.right") }
+            HStack { Text("Back to Session"); Spacer(); Image(systemName: "arrow.up.right") }
                 .font(.subheadline.weight(.heavy)).padding(.horizontal, 18).frame(minHeight: 44)
                 .foregroundStyle(.black).background(islandAccent, in: Capsule())
         }
@@ -206,25 +206,25 @@ private struct FocusLockScreenView: View {
     }
 }
 
-#Preview("集中中", as: .dynamicIsland(.compact), using: FoLogFocusAttributes(sessionID: UUID(), targetMinutes: 25)) {
+#Preview("Focusing", as: .dynamicIsland(.compact), using: FoLogFocusAttributes(sessionID: UUID(), targetMinutes: 25)) {
     FoLogFocusWidget()
 } contentStates: {
     FoLogFocusAttributes.ContentState(phase: .focusing, remainingSeconds: 1450, targetSeconds: 1500, countdownEnd: .now.addingTimeInterval(1450))
 }
 
-#Preview("記録に戻る", as: .dynamicIsland(.expanded), using: FoLogFocusAttributes(sessionID: UUID(), targetMinutes: 25)) {
+#Preview("Back to Session", as: .dynamicIsland(.expanded), using: FoLogFocusAttributes(sessionID: UUID(), targetMinutes: 25)) {
     FoLogFocusWidget()
 } contentStates: {
     FoLogFocusAttributes.ContentState(phase: .away, remainingSeconds: 745, targetSeconds: 1500, awaySince: .now)
 }
 
-#Preview("小さい表示", as: .dynamicIsland(.minimal), using: FoLogFocusAttributes(sessionID: UUID(), targetMinutes: 25)) {
+#Preview("Minimal", as: .dynamicIsland(.minimal), using: FoLogFocusAttributes(sessionID: UUID(), targetMinutes: 25)) {
     FoLogFocusWidget()
 } contentStates: {
     FoLogFocusAttributes.ContentState(phase: .away, remainingSeconds: 745, targetSeconds: 1500, awaySince: .now)
 }
 
-#Preview("ロック画面", as: .content, using: FoLogFocusAttributes(sessionID: UUID(), targetMinutes: 25)) {
+#Preview("Lock Screen", as: .content, using: FoLogFocusAttributes(sessionID: UUID(), targetMinutes: 25)) {
     FoLogFocusWidget()
 } contentStates: {
     FoLogFocusAttributes.ContentState(phase: .away, remainingSeconds: 745, targetSeconds: 1500, awaySince: .now)

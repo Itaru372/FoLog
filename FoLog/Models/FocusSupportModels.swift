@@ -7,7 +7,7 @@ enum FocusSupportLevel: String, CaseIterable, Identifiable {
     static let key = "focusSupportLevel"
     var id: String { rawValue }
     var label: String {
-        switch self { case .off: "オフ"; case .gentle: "やさしい"; case .firm: "しっかり" }
+        switch self { case .off: String(localized: "Off"); case .gentle: String(localized: "Gentle"); case .firm: String(localized: "Firm") }
     }
     var symbol: String {
         switch self {
@@ -16,9 +16,9 @@ enum FocusSupportLevel: String, CaseIterable, Identifiable {
     }
     var summary: String {
         switch self {
-        case .off: "画面の確認も通知もしない"
-        case .gentle: "30秒後から控えめに通知"
-        case .firm: "早めに、こまめに通知"
+        case .off: String(localized: "No screen checks or reminders")
+        case .gentle: String(localized: "Gentle reminders after 30 sec")
+        case .firm: String(localized: "Sooner, more frequent reminders")
         }
     }
     // Used while the screen cannot be checked: the reminders that follow leaving FoLog.
@@ -106,12 +106,12 @@ enum FocusNudge {
     case drift
     var title: String {
         switch self {
-        case .drift: "脱線してない？"
+        case .drift: String(localized: "Drifting off?")
         }
     }
     var body: String {
         switch self {
-        case .drift: "タップでFoLogに戻れます。"
+        case .drift: String(localized: "Tap to return to FoLog.")
         }
     }
 }

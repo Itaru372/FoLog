@@ -1,18 +1,29 @@
 import { readAttempt, encryptedCallback, credentialOptions, credentialJSON } from './protocol.js';
+import { resolveLanguage, translations } from './i18n.js';
 const BASE = 'https://ddqlwppzooxegasphucm.supabase.co';
 const PUBLIC_KEY = 'sb_publishable_p9Z1hZcYmiJM0i21nRZNmg_fdBp0mPS';
 const element = id => document.getElementById(id);
 const stage = document.querySelector('main'), notice = element('error');
+const lang = resolveLanguage(new URL(location.href), navigator.languages ?? [navigator.language]);
+const copy = translations[lang] ?? translations.en;
+function applyLanguage() {
+  document.documentElement.lang = lang;
+  document.title = copy.pageTitle;
+  document.querySelectorAll('[data-i18n]').forEach(node => {
+    const key = node.dataset.i18n;
+    if (key in copy) node.textContent = copy[key];
+  });
+  document.querySelectorAll('[data-i18n-aria]').forEach(node => {
+    const key = node.dataset.i18nAria;
+    if (key in copy) node.setAttribute('aria-label', copy[key]);
+  });
+  document.querySelectorAll('[data-i18n-busy]').forEach(node => {
+    const key = node.dataset.i18nBusy;
+    if (key in copy) node.dataset.busy = copy[key];
+  });
+}
+applyLanguage();
 let attempt, session, busy = false;
-const messages = {
-  passkey_disabled: 'ログインの準備中です。少し待ってからもう一度試してください。',
-  email_address_not_authorized: '現在、このメールアドレスへの送信を準備中です。',
-  over_email_send_rate_limit: '少し時間をあけてからもう一度送ってください。',
-  over_request_rate_limit: '少し待ってからもう一度試してください。',
-  webauthn_credential_not_found: 'パスキーが見つかりませんでした。メールでアカウントを確認できます。',
-  webauthn_challenge_expired: '確認の時間が切れました。もう一度試してください。',
-  webauthn_credential_exists: 'このパスキーは登録済みです。メールで続けるか別の保存先を選んでください。'
-};
 function show(view, focus) {
   notice.hidden = true;
   document.querySelectorAll('.view').forEach(section => section.hidden = section.id !== view);
@@ -22,8 +33,8 @@ function show(view, focus) {
 }
 function showError(error) {
   notice.textContent = error.name === 'NotAllowedError' || error.message === 'cancelled'
-    ? '認証をキャンセルしました。もう一度試せます。'
-    : messages[error.name === 'InvalidStateError' ? 'webauthn_credential_exists' : error.code] ?? '認証できませんでした。接続を確認してもう一度試してください。';
+    ? copy.cancelledError
+    : copy.errors[error.name === 'InvalidStateError' ? 'webauthn_credential_exists' : error.code] ?? copy.defaultError;
   notice.hidden = false;
 }
 async function action(button, work) {
@@ -52,7 +63,7 @@ async function api(path, body, accessToken) {
 async function complete() {
   const callback = await encryptedCallback(attempt, session);
   element('return').href = callback;
-  if (attempt.mode === 'reauth') { element('success').textContent = '本人確認できました'; element('success-note').hidden = false; }
+  if (attempt.mode === 'reauth') { element('success').textContent = copy.reauthCompleteTitle; element('success-note').hidden = false; }
   show('complete');
   session = null;
 }
@@ -73,14 +84,14 @@ try {
   history.replaceState(null, '', `${url.pathname}${url.search}`);
   if (!window.isSecureContext || !window.PublicKeyCredential) throw new Error('unsupported');
   if (attempt.mode === 'reauth') {
-    element('title').textContent = 'アカウントの本人確認';
-    element('description').textContent = '削除するアカウントでログインしてください。';
-    element('passkey').textContent = 'パスキーで本人確認';
-    element('passkey').dataset.busy = '確認中…';
-    element('to-mail').textContent = 'メールで本人確認する';
+    element('title').textContent = copy.reauthTitle;
+    element('description').textContent = copy.reauthDescription;
+    element('passkey').textContent = copy.reauthPasskeyButton;
+    element('passkey').dataset.busy = copy.reauthPasskeyBusy;
+    element('to-mail').textContent = copy.reauthToMailButton;
     element('mail-hint').hidden = true;
-    element('mail-title').textContent = 'メールで本人確認';
-    element('mail-description').textContent = '登録したメールアドレスに確認リンクを送ります。';
+    element('mail-title').textContent = copy.reauthMailTitle;
+    element('mail-description').textContent = copy.reauthMailDescription;
   }
   if (fragment.has('access_token')) {
     const access = fragment.get('access_token'), refresh = fragment.get('refresh_token');
@@ -88,7 +99,7 @@ try {
     element('signin').hidden = true;
     stage.dataset.view = 'verifying';
     stage.dataset.busy = '';
-    element('status').textContent = 'メールを確認中…';
+    element('status').textContent = copy.verifyingStatus;
     const response = await fetch(`${BASE}/auth/v1/user`, { headers: { apikey: PUBLIC_KEY, Authorization: `Bearer ${access}` }, cache: 'no-store', credentials: 'omit' });
     if (!response.ok) throw new Error('invalid_session');
     session = { access_token: access, refresh_token: refresh, expires_in: Number(fragment.get('expires_in')) || 3600, expires_at: Number(fragment.get('expires_at')) || Math.floor(Date.now()/1000)+3600, user: await response.json() };

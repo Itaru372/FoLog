@@ -55,9 +55,9 @@ struct ClipDetailView: View {
     private var liked: Bool { isDay ? likeAnchor?.dayClipLiked == true : sessions.first?.clipLiked == true }
     private var creationState: String? { sessions.first?.clipState }
     private var title: String {
-        guard let date = sessions.first?.startedAt else { return "動画" }
-        if Calendar.current.isDateInToday(date) { return isDay ? "今日の動画" : "今日" }
-        return date.formatted(.dateTime.month().day().weekday().locale(Locale(identifier: "ja_JP")))
+        guard let date = sessions.first?.startedAt else { return String(localized: "Video") }
+        if Calendar.current.isDateInToday(date) { return isDay ? String(localized: "Today's Clips") : String(localized: "Today") }
+        return date.formatted(.dateTime.month().day().weekday())
     }
     private var storedCaption: String {
         isDay ? likeAnchor?.dayCaption ?? ClipCaption.day(subjects: sessions.map(\.clipSubject)) : sessions.first?.displayCaption ?? ""
@@ -87,10 +87,10 @@ struct ClipDetailView: View {
                         if working || creationState == "creating" {
                             VStack(spacing: Space.sm) {
                                 ProgressView().tint(.white)
-                                Text("動画をつくっています").font(.subheadline.bold()).foregroundStyle(.white)
+                                Text("Creating video").font(.subheadline.bold()).foregroundStyle(.white)
                             }.padding(Space.lg).glass(in: RoundedRectangle(cornerRadius: Radius.lg)).environment(\.colorScheme, .dark)
                         } else {
-                            Text(!clips.isEmpty ? "動画を開けませんでした" : creationState == "failed" ? "動画を保存できませんでした" : "動画なし")
+                            Text(!clips.isEmpty ? String(localized: "Couldn't open the video") : creationState == "failed" ? String(localized: "Couldn't save the video") : String(localized: "No video"))
                                 .font(.subheadline.bold()).padding(.horizontal, Space.md).frame(minHeight: 44).glass()
                         }
                     }.frame(height: 320).clipShape(.rect(cornerRadius: Radius.xl))
@@ -102,13 +102,13 @@ struct ClipDetailView: View {
                     actionLayout {
                         if music != nil { soundtrackRow }
                         Button { prepareShare() } label: {
-                            Label(working ? "準備中…" : "共有", systemImage: "square.and.arrow.up")
+                            Label(working ? String(localized: "Preparing…") : String(localized: "Share"), systemImage: "square.and.arrow.up")
                         }.buttonStyle(PrimaryButton()).disabled(working || previewSource == nil).accessibilityIdentifier("shareClip")
                     }
                 }
                 if let error {
                     Text(error).font(.footnote).foregroundStyle(Palette.secondary)
-                    if !clips.isEmpty { Button("もう一度") { preparePreview() }.font(.subheadline.bold()).tapTarget() }
+                    if !clips.isEmpty { Button("Try Again") { preparePreview() }.font(.subheadline.bold()).tapTarget() }
                 }
                 if !isDay, let session = sessions.first { recordStrip(session) }
             }.padding(.horizontal, Space.lg).padding(.bottom, Space.xl).readableContent()
@@ -120,8 +120,8 @@ struct ClipDetailView: View {
         .toolbar {
             if !isDay, sessions.first?.clipState != nil {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu { Button("動画を削除", role: .destructive) { confirmDelete = true } } label: { Image(systemName: "ellipsis") }
-                        .accessibilityLabel("動画のメニュー")
+                    Menu { Button("Delete Video", role: .destructive) { confirmDelete = true } } label: { Image(systemName: "ellipsis") }
+                        .accessibilityLabel("Video menu")
                 }
             }
         }
@@ -160,17 +160,17 @@ struct ClipDetailView: View {
                         guard !Task.isCancelled else { try? FileManager.default.removeItem(at: ClipFiles.directory.appending(path: file)); return }
                         changeSoundtrack(file: file)
                     } catch {
-                        self.error = (error as? ClipError)?.errorDescription ?? "音源を読み込めませんでした。"
+                        self.error = ClipError.userMessage(for: error, fallback: String(localized: "Couldn't load the audio file."))
                         working = false
                     }
                 }
-            case .failure: self.error = "音源を読み込めませんでした。"
+            case .failure: self.error = String(localized: "Couldn't load the audio file.")
             }
         }
         .sheet(item: $share) { item in ClipShareSheet(url: item.url, caption: caption) }
-        .confirmationDialog("動画を削除？", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("動画を削除", role: .destructive) { deleteClip() }
-        } message: { Text("時間と教科の記録は残ります。") }
+        .confirmationDialog("Delete video?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete Video", role: .destructive) { deleteClip() }
+        } message: { Text("Your time and subject log will stay saved.") }
         .onDisappear {
             if captionSave != nil { persist(); captionSave = nil }
             preparation?.cancel()
@@ -180,7 +180,7 @@ struct ClipDetailView: View {
         }
     }
 
-    private var stackHeader: Bool { typeSize >= .xxLarge || clipDuration(seconds).count > 5 }
+    private var stackHeader: Bool { typeSize >= .xxLarge || clipDuration(seconds).count > 6 }
     private func layout(stacked: Bool) -> AnyLayout {
         stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.sm))
@@ -191,13 +191,13 @@ struct ClipDetailView: View {
         ScrollView(.horizontal) {
             HStack(spacing: 10) {
                 ForEach(clips) { session in
-                    let subject = session.clipSubject == .unknown ? "記録" : session.clipSubject.label
+                    let subject = session.clipSubject == .unknown ? String(localized: "Log") : session.clipSubject.label
                     NavigationLink { ClipDetailView(sessions: [session]) } label: {
                         Text("\(subject) \(session.durationLabel)")
                             .font(.subheadline.bold()).padding(.horizontal, Space.md).frame(minHeight: 44)
                             .background(Palette.subject(session.clipSubject), in: Capsule()).foregroundStyle(Palette.onTint)
                     }.buttonStyle(TactileSelection())
-                        .accessibilityLabel("\(subject)、\(session.durationLabel)")
+                        .accessibilityLabel(String(localized: "\(subject), \(session.durationLabel)"))
                 }
             }
         }.scrollIndicators(.hidden)
@@ -212,12 +212,12 @@ struct ClipDetailView: View {
                 } label: {
                     railIcon(liked ? "heart.fill" : "heart", active: liked)
                 }.buttonStyle(.plain).sensoryFeedback(.impact(weight: .light), trigger: heartFeedback)
-                    .accessibilityLabel(liked ? "いいねを取り消す" : "いいね").accessibilityIdentifier("clipLike")
-                    .accessibilityValue(liked ? "オン" : "オフ")
+                    .accessibilityLabel(liked ? String(localized: "Remove like") : String(localized: "Like")).accessibilityIdentifier("clipLike")
+                    .accessibilityValue(liked ? String(localized: "On") : String(localized: "Off"))
                 Button { pauseToken = UUID(); choosingMusic = true } label: {
                     railIcon("music.note", active: music != nil)
                 }.buttonStyle(.plain)
-                    .accessibilityLabel(music == nil ? "ファイルからBGMを選ぶ" : "ファイルからBGMを変更")
+                    .accessibilityLabel(music == nil ? String(localized: "Choose BGM from files") : String(localized: "Change BGM from files"))
                     .accessibilityIdentifier("chooseClipMusic")
             }
         }.environment(\.colorScheme, .dark)
@@ -232,20 +232,23 @@ struct ClipDetailView: View {
                     caption = sessions.first?.suggestedCaption ?? ""
                     persist()
                 } label: {
-                    if sessions.first?.plannedSubject == subject.rawValue { Label(subject == .unknown ? "未指定" : subject.label, systemImage: "checkmark") }
-                    else { Text(subject == .unknown ? "未指定" : subject.label) }
+                    if sessions.first?.plannedSubject == subject.rawValue { Label(subject == .unknown ? String(localized: "Unspecified") : subject.label, systemImage: "checkmark") }
+                    else { Text(subject == .unknown ? String(localized: "Unspecified") : subject.label) }
                 }
             }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: current.symbol).font(.footnote.bold())
-                Text(current == .unknown ? "教科" : current.label).font(.subheadline.bold())
+                Text(current == .unknown ? String(localized: "Subject") : current.label).font(.subheadline.bold())
                 Image(systemName: "chevron.down").font(.caption2.bold()).foregroundStyle(Palette.onTint.opacity(0.6))
             }
             .foregroundStyle(Palette.onTint).padding(.horizontal, 14).frame(minHeight: 44)
             .background(Palette.subject(current), in: Capsule())
         }
-        .accessibilityLabel("教科、" + (current == .unknown ? "未指定" : current.label)).accessibilityHint("教科を変更")
+        .accessibilityLabel({
+            let name = current == .unknown ? String(localized: "Unspecified") : current.label
+            return String(localized: "Subject, \(name)")
+        }()).accessibilityHint("Change subject")
         .accessibilityIdentifier("editClipSubject")
     }
 
@@ -266,7 +269,7 @@ struct ClipDetailView: View {
                     .foregroundStyle(isDay ? Palette.secondary : Palette.onYellow)
                     .frame(width: 32, height: 32).background(isDay ? Palette.background : Palette.yellow, in: .rect(cornerRadius: 10))
                     .accessibilityHidden(true)
-                TextField(isDay ? "メモ" : "ステッカーの文字", text: $caption, axis: .vertical).font(.body.weight(.medium))
+                TextField(isDay ? String(localized: "Note") : String(localized: "Sticker text"), text: $caption, axis: .vertical).font(.body.weight(.medium))
                     .padding(.vertical, 5)
                     .accessibilityIdentifier("clipCaption")
             }.padding(Space.sm).background(Palette.surface, in: .rect(cornerRadius: Radius.md))
@@ -278,7 +281,7 @@ struct ClipDetailView: View {
 
     private var soundtrackRow: some View {
         Button { changeSoundtrack(file: nil) } label: {
-            Label("BGMを外す", systemImage: "music.note").frame(minHeight: 56)
+            Label("Remove BGM", systemImage: "music.note").frame(minHeight: 56)
         }
         .buttonStyle(SecondaryButton())
         .disabled(working)
@@ -290,7 +293,7 @@ struct ClipDetailView: View {
         let summary = session.focusSummary
         let availability = summary.scoreAvailability(rating: session.selfRating, modelInstalled: installer.installed)
         let score: Int? = if case .available(let value) = availability { value } else { nil }
-        let prompt = "AIをダウンロードして次回からスコアを表示"
+        let prompt = String(localized: "Download AI to see your score next time")
         return NavigationLink { SessionDetailView(session: session, showsClip: false) } label: {
             HStack(spacing: Space.md) {
                 if availability == .needsModel {
@@ -301,12 +304,12 @@ struct ClipDetailView: View {
                     VStack(spacing: 0) {
                         Text(score.map(String.init) ?? "--").font(.display(34)).monospacedDigit()
                             .foregroundStyle(score == nil ? Palette.secondary : Palette.ink)
-                        Text("スコア").font(.caption2.weight(.semibold)).foregroundStyle(Palette.supportingText)
+                        Text("Score").font(.caption2.weight(.semibold)).foregroundStyle(Palette.supportingText)
                     }.frame(minWidth: 56)
                     VStack(alignment: .leading, spacing: Space.xs) {
                         FocusTimeline(session: session).frame(height: 14)
-                        Text([summary.focusPercent.map { "集中 \($0)%（推定）" }, RatingScale.label(session.selfRating).map { "実感 " + $0 }]
-                            .compactMap { $0 }.joined(separator: " · ").ifEmpty("記録を見る"))
+                        Text([summary.focusPercent.map { String(localized: "Focused \($0)% (est.)") }, RatingScale.label(session.selfRating).map { String(localized: "Feeling: \($0)") }]
+                            .compactMap { $0 }.joined(separator: " · ").ifEmpty(String(localized: "View log")))
                             .font(.caption.weight(.semibold)).foregroundStyle(Palette.supportingText)
                     }
                 }
@@ -314,11 +317,11 @@ struct ClipDetailView: View {
             }.padding(Space.md).background(Palette.surface, in: .rect(cornerRadius: Radius.md))
                 .foregroundStyle(Palette.ink)
         }.buttonStyle(TactileSelection())
-            .accessibilityElement(children: .ignore).accessibilityLabel("記録の詳細")
-            .accessibilityValue(availability == .needsModel ? prompt : score.map { "スコア \($0)" } ?? "スコアなし")
+            .accessibilityElement(children: .ignore).accessibilityLabel("Log details")
+            .accessibilityValue(availability == .needsModel ? prompt : score.map { String(localized: "Score \($0)") } ?? String(localized: "No score"))
     }
 
-    private func persist() { do { try context.save() } catch { self.error = "保存できませんでした。" } }
+    private func persist() { do { try context.save() } catch { self.error = String(localized: "Couldn't save.") } }
     @discardableResult private func setLiked(_ value: Bool) -> Bool {
         guard let session = isDay ? likeAnchor : sessions.first else { return false }
         let old = isDay ? session.dayClipLiked : session.clipLiked
@@ -326,7 +329,7 @@ struct ClipDetailView: View {
         do { try context.save(); return true }
         catch {
             if isDay { session.dayClipLiked = old } else { session.clipLiked = old }
-            self.error = "いいねを保存できませんでした。"
+            self.error = String(localized: "Couldn't save like.")
             return false
         }
     }
@@ -342,7 +345,7 @@ struct ClipDetailView: View {
                 if isDay { session.dayMusicFile = old }
                 else { session.musicFile = old }
                 if file != old, let url = ClipFiles.existing(file) { try? FileManager.default.removeItem(at: url) }
-                self.error = "保存できませんでした。"; return false
+                self.error = String(localized: "Couldn't save."); return false
             }
         }
         music = file; pauseToken = UUID()
@@ -375,7 +378,7 @@ struct ClipDetailView: View {
                 previewSource = .composition(composition, id: request)
             } catch {
                 if !Task.isCancelled {
-                    self.error = (error as? ClipError)?.errorDescription ?? "動画を準備できませんでした。"
+                    self.error = ClipError.userMessage(for: error, fallback: String(localized: "Couldn't prepare the video."))
                 }
             }
         }
@@ -403,7 +406,7 @@ struct ClipDetailView: View {
                 share = .init(url: url)
             } catch {
                 if !Task.isCancelled {
-                    self.error = (error as? ClipError)?.errorDescription ?? "動画を準備できませんでした。"
+                    self.error = ClipError.userMessage(for: error, fallback: String(localized: "Couldn't prepare the video."))
                 }
             }
         }
@@ -422,7 +425,7 @@ struct ClipDetailView: View {
         } catch {
             session.videoFile = old.0; session.thumbnailFile = old.1; session.videoSeconds = old.2
             session.musicFile = old.3; session.clipState = old.4
-            self.error = "削除できませんでした。"
+            self.error = String(localized: "Couldn't delete.")
         }
     }
 }

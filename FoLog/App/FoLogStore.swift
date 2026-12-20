@@ -57,7 +57,7 @@ import SwiftData
             }
             if LaunchFlags.has("--design-schedules") {
                 for minute in [30, 0] {
-                    container.mainContext.insert(FocusSchedule(title: "放課後", hour: 19, minute: minute,
+                    container.mainContext.insert(FocusSchedule(title: String(localized: "After school"), hour: 19, minute: minute,
                                                                weekdays: [2, 4], durationMinutes: 25, subject: .unknown))
                 }
             }

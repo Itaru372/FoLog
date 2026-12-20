@@ -13,7 +13,7 @@ import AVFoundation
 
 // One message from the social service, shown only by the screen that is in front.
 private struct SocialAlert: ViewModifier {
-    let title: String
+    let title: LocalizedStringKey
     let active: Bool
     let duringInvite: Bool
     @Environment(SocialService.self) private var social
@@ -27,7 +27,7 @@ private struct SocialAlert: ViewModifier {
     }
 }
 extension View {
-    func socialAlert(_ title: String = "お知らせ", when active: Bool = true, duringInvite: Bool = false) -> some View {
+    func socialAlert(_ title: LocalizedStringKey = "Notice", when active: Bool = true, duringInvite: Bool = false) -> some View {
         modifier(SocialAlert(title: title, active: active, duringInvite: duringInvite))
     }
 }
@@ -47,7 +47,7 @@ struct SocialDialogFrame<Content: View>: View {
                 HStack(spacing: 8) {
                     if let back {
                         Button(action: back) { Image(systemName: "chevron.left").font(.body.bold()).frame(width: 44, height: 44).contentShape(.rect) }
-                            .accessibilityLabel("戻る")
+                            .accessibilityLabel("Back")
                     }
                     Text(title).font(.title2.bold()).frame(maxWidth: .infinity, alignment: .leading)
                     Button {
@@ -55,7 +55,7 @@ struct SocialDialogFrame<Content: View>: View {
                         transaction.disablesAnimations = true
                         withTransaction(transaction) { dismiss() }
                     } label: { Image(systemName: "xmark").font(.body.bold()).frame(width: 44, height: 44).contentShape(.rect) }
-                        .accessibilityLabel("閉じる")
+                        .accessibilityLabel("Close")
                 }
                 content
             }
@@ -75,7 +75,7 @@ struct SocialDialogFrame<Content: View>: View {
 }
 
 struct SocialDialogRow: View {
-    let title: String
+    let title: LocalizedStringKey
     let symbol: String
     var value: String? = nil
     var body: some View {
@@ -92,7 +92,7 @@ struct SocialDialogRow: View {
 
 // A large choice: the symbol says what happens, the label confirms it.
 struct SocialDialogTile: View {
-    let title: String
+    let title: LocalizedStringKey
     let symbol: String
     var body: some View {
         VStack(spacing: Space.sm) {
@@ -116,12 +116,12 @@ struct SocialPageControls: View {
         if count > 1 {
             HStack {
                 Button { page = max(0, page - 1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
-                    .buttonStyle(TactileSelection()).disabled(page == 0).accessibilityLabel("前のページ")
+                    .buttonStyle(TactileSelection()).disabled(page == 0).accessibilityLabel("Previous page")
                 Spacer()
                 Text("\(min(page + 1, count)) / \(count)").font(.caption.monospacedDigit()).foregroundStyle(Palette.secondary)
                 Spacer()
                 Button { page = min(count - 1, page + 1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
-                    .buttonStyle(TactileSelection()).disabled(page >= count - 1).accessibilityLabel("次のページ")
+                    .buttonStyle(TactileSelection()).disabled(page >= count - 1).accessibilityLabel("Next page")
             }
         }
     }
@@ -140,7 +140,7 @@ struct InviteQRCode: View {
         if let image = Self.makeImage(invite) {
             Image(uiImage: image).interpolation(.none).resizable().scaledToFit()
                 .padding(20).frame(maxWidth: 250).background(.white, in: RoundedRectangle(cornerRadius: 24))
-                .accessibilityLabel(invite.kind == .friend ? "友だち追加のQRコード" : "グループ参加のQRコード")
+                .accessibilityLabel(invite.kind == .friend ? String(localized: "Friend invite QR code") : String(localized: "Group invite QR code"))
         }
     }
 }
@@ -159,29 +159,29 @@ struct InviteAcceptView: View {
                         Image(systemName: friend ? "person.2.fill" : "person.3.fill").font(.title.bold())
                             .foregroundStyle(Palette.onYellow).frame(width: 72, height: 72).background(Palette.yellow, in: Circle())
                             .accessibilityHidden(true)
-                        Text(friend ? "友だちになる？" : "グループに入る？").font(.title.bold()).padding(.top, Space.xs)
-                        Text(friend ? "おたがいが共有したログと活動が見えるようになります。"
-                                    : "グループのみんなと共有したログや活動を見せあえます。友だちには自動で追加されません。")
+                        Text(friend ? String(localized: "Become friends?") : String(localized: "Join group?")).font(.title.bold()).padding(.top, Space.xs)
+                        Text(friend ? String(localized: "You'll see each other's shared logs and activity.")
+                                    : String(localized: "Share logs and activity with everyone in the group. Members aren't added as friends automatically."))
                             .font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.8))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if social.userID == nil {
-                        Text("ログインして続ける").font(.headline)
+                        Text("Sign in to continue").font(.headline)
                         Button { Task { await social.signInWithPasskey() } } label: {
-                            Label(social.busy ? "ログイン中…" : "パスキーでログイン", systemImage: "person.badge.key.fill")
+                            Label(social.busy ? String(localized: "Signing in…") : String(localized: "Sign in with passkey"), systemImage: "person.badge.key.fill")
                         }.buttonStyle(PrimaryButton()).disabled(social.busy)
-                        Text("はじめての人はメールの確認から始めます。").font(.footnote).foregroundStyle(Palette.secondary)
+                        Text("New here? Start by verifying your email.").font(.footnote).foregroundStyle(Palette.secondary)
                     } else {
-                        Button(working ? "確認中…" : friend ? "友だちになる" : "グループに入る") {
+                        Button(working ? String(localized: "Checking…") : friend ? String(localized: "Add Friend") : String(localized: "Join Group")) {
                             working = true
                             Task { let accepted = await social.accept(invite); working = false; if accepted { dismiss() } }
                         }.buttonStyle(PrimaryButton()).disabled(working).accessibilityIdentifier("acceptInvite")
-                        Button("やめておく") { dismiss() }.frame(maxWidth: .infinity, minHeight: 44)
+                        Button("Not Now") { dismiss() }.frame(maxWidth: .infinity, minHeight: 44)
                     }
                 }.padding(.horizontal, Space.lg).padding(.bottom, Space.lg).readableContent()
             }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
-        }.socialAlert("招待を確認してください", duringInvite: true)
+        }.socialAlert("Check this invite", duringInvite: true)
     }
 }
 struct QRScannerSheet: View {
@@ -193,18 +193,18 @@ struct QRScannerSheet: View {
         NavigationStack {
             VStack(spacing: 20) {
                 if DataScannerViewController.isSupported && permission == .notDetermined {
-                    ProgressView("カメラを準備しています…").frame(maxHeight: .infinity)
+                    ProgressView("Preparing camera…").frame(maxHeight: .infinity)
                 } else if permission == .authorized && DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
                     QRScanner { text in
                         if let invite = SocialInvite.parse(text) { dismiss(); onInvite(invite) }
-                        else { error = "FoLogの招待QRを読んでください。" }
+                        else { error = String(localized: "Scan a FoLog invite QR code.") }
                     } onError: { error = $0 }
                     .clipShape(.rect(cornerRadius: Radius.xl)).padding(.horizontal, Space.lg)
                 } else {
-                    ContentUnavailableView("カメラを使えません", systemImage: "camera", description: Text("設定でカメラへのアクセスを許可してください。"))
+                    ContentUnavailableView("Camera unavailable", systemImage: "camera", description: Text("Allow camera access in Settings."))
                 }
                 if let error { Text(error).font(.subheadline).foregroundStyle(Palette.secondary).padding() }
-            }.padding(.vertical, 24).background(Palette.background).navigationTitle("QRを読む")
+            }.padding(.vertical, 24).background(Palette.background).navigationTitle("Scan QR")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
         }.task {
@@ -221,7 +221,7 @@ private struct QRScanner: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> DataScannerViewController {
         let controller = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.qr])], qualityLevel: .balanced, recognizesMultipleItems: false, isHighFrameRateTrackingEnabled: false, isGuidanceEnabled: true, isHighlightingEnabled: true)
         controller.delegate = context.coordinator
-        do { try controller.startScanning() } catch { Task { @MainActor in onError("カメラを開始できませんでした。招待リンクでも追加できます。") } }
+        do { try controller.startScanning() } catch { Task { @MainActor in onError(String(localized: "Couldn't start the camera. You can add with an invite link too.")) } }
         return controller
     }
     func updateUIViewController(_ uiViewController: DataScannerViewController, context: Context) {}
@@ -239,6 +239,6 @@ private struct QRScanner: UIViewControllerRepresentable {
                 }
             }
         }
-        func dataScanner(_ dataScanner: DataScannerViewController, becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) { onError("カメラを使えません。コードでも追加できます。") }
+        func dataScanner(_ dataScanner: DataScannerViewController, becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) { onError(String(localized: "Camera unavailable. You can add with a code too.")) }
     }
 }

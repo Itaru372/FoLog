@@ -4,8 +4,8 @@ import SwiftData
 enum Activity: String, Codable, CaseIterable {
     case study, work, reading, away, other, unknown
     var label: String { switch self {
-    case .study: "勉強"; case .work: "仕事"; case .reading: "読書"
-    case .away: "離席"; case .other: "その他"; case .unknown: "判定なし"
+    case .study: String(localized: "Study"); case .work: String(localized: "Work"); case .reading: String(localized: "Reading")
+    case .away: String(localized: "Away"); case .other: String(localized: "Other"); case .unknown: String(localized: "None")
     } }
     var symbol: String { switch self {
     case .study: "pencil.and.outline"; case .work: "laptopcomputer"; case .reading: "book.closed"
@@ -18,11 +18,11 @@ enum Activity: String, Codable, CaseIterable {
 }
 enum Subject: String, Codable, CaseIterable {
     case math, english, japanese, science, social, programming, creative, other, unknown
-    var inferredLabel: String { self == .unknown ? "未判定" : label }
+    var inferredLabel: String { self == .unknown ? String(localized: "Unjudged") : label }
     var label: String { switch self {
-    case .math: "数学"; case .english: "英語"; case .japanese: "国語"; case .science: "理科"
-    case .social: "社会"; case .programming: "プログラミング"; case .creative: "制作"
-    case .other: "その他"; case .unknown: "おまかせ"
+    case .math: String(localized: "Math"); case .english: String(localized: "English"); case .japanese: String(localized: "Japanese"); case .science: String(localized: "Science")
+    case .social: String(localized: "Social Studies"); case .programming: String(localized: "Coding"); case .creative: String(localized: "Creative")
+    case .other: String(localized: "Other"); case .unknown: String(localized: "Auto")
     } }
 }
 struct DeskResult: Codable, Equatable {
@@ -103,7 +103,7 @@ struct TokenChoiceConstraint: Sendable {
         plannedSubject = subject.rawValue; state = "active"; shared = false; observations = []
         shareHistoryTracked = true
     }
-    var title: String { clipSubject == .unknown ? "集中の記録" : clipSubject.label }
+    var title: String { clipSubject == .unknown ? String(localized: "Focus Log") : clipSubject.label }
     var clipFiles: [String] { [videoFile, thumbnailFile, musicFile, dayMusicFile].compactMap { $0 } }
     var videoURL: URL? { ClipFiles.existing(videoFile) }
     var thumbnailURL: URL? { ClipFiles.existing(thumbnailFile) }
@@ -116,7 +116,7 @@ struct TokenChoiceConstraint: Sendable {
     }
     var suggestedCaption: String { ClipCaption.session(subject: clipSubject) }
     var displayCaption: String { clipCaption ?? suggestedCaption }
-    var durationLabel: String { activeSeconds < 60 ? "\(Int(activeSeconds))秒" : "\(Int(activeSeconds) / 60)分" }
+    var durationLabel: String { DurationCopy.short(activeSeconds) }
     var estimatedSeconds: Double {
         ObservationCoverage.total(observations.map { ($0.offset, $0.coveredUntil, Activity(rawValue: $0.activity) ?? .unknown) }, elapsed: activeSeconds)
     }
@@ -241,8 +241,8 @@ enum FocusState: String, Codable, CaseIterable {
     case focused, still, distracted, away, unknown
     var label: String {
         switch self {
-        case .focused: "集中"; case .still: "停滞"; case .distracted: "別のこと"
-        case .away: "離席"; case .unknown: "未判定"
+        case .focused: String(localized: "Focused"); case .still: String(localized: "Idle"); case .distracted: String(localized: "Off-task")
+        case .away: String(localized: "Away"); case .unknown: String(localized: "Unjudged")
         }
     }
     var symbol: String {
@@ -256,15 +256,15 @@ enum FocusReason: String, Codable {
     case engaged, lowMotion, distraction, absent, unclear, unavailable, manual, screenStudy, screenLeisure
     var label: String {
         switch self {
-        case .screenStudy: "画面で学習の利用を確認"
-        case .screenLeisure: "画面で勉強以外の利用を確認"
-        case .engaged: "学習・作業の様子を確認"
-        case .lowMotion: "手元の変化が30秒以上小さい"
-        case .distraction: "別の活動の様子を確認"
-        case .absent: "離席の様子を確認"
-        case .unclear: "手元や活動がはっきりしない"
-        case .unavailable: "集中判定のデータなし"
-        case .manual: "自分で見直した記録"
+        case .screenStudy: String(localized: "Study app detected on screen")
+        case .screenLeisure: String(localized: "Non-study app detected on screen")
+        case .engaged: String(localized: "Desk activity detected")
+        case .lowMotion: String(localized: "Little hand movement for 30+ sec")
+        case .distraction: String(localized: "Unrelated activity detected")
+        case .absent: String(localized: "Away from desk")
+        case .unclear: String(localized: "Activity unclear")
+        case .unavailable: String(localized: "No focus data")
+        case .manual: String(localized: "Edited manually")
         }
     }
 }

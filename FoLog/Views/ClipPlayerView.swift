@@ -142,11 +142,11 @@ struct ClipPlayerSurface<Rail: View>: View {
                         if duration > 0, progress >= duration - 0.03, playing, !startingPlayback, !scrubbing {
                             pausePlayback()
                         }
-                        if item.status == .failed { playbackError = "動画を再生できませんでした。"; pausePlayback() }
+                        if item.status == .failed { playbackError = String(localized: "Couldn't play the video."); pausePlayback() }
                     }
                     try? await Task.sleep(for: .milliseconds(200))
                 }
-            } catch { playbackError = "動画を開けませんでした。" }
+            } catch { playbackError = String(localized: "Couldn't open the video.") }
         }
         .onDisappear { pausePlayback() }
         .onChange(of: phase) { _, new in if new != .active { pausePlayback() } }
@@ -186,11 +186,11 @@ struct ClipPlayerSurface<Rail: View>: View {
         .contentShape(.rect(cornerRadius: Radius.xl))
         .gesture(TapGesture(count: 2).onEnded { like() }
             .exclusively(before: TapGesture().onEnded { toggle() }))
-        .accessibilityElement(children: .ignore).accessibilityLabel("動画")
+        .accessibilityElement(children: .ignore).accessibilityLabel("Video")
         .accessibilityAddTraits(.isButton)
-        .accessibilityValue(playing ? "再生中" : "一時停止")
+        .accessibilityValue(playing ? String(localized: "Playing") : String(localized: "Paused"))
         .accessibilityAction { toggle() }
-        .accessibilityAction(named: "いいね") { like() }
+        .accessibilityAction(named: "Like") { like() }
         .accessibilityIdentifier("clipPlayer")
     }
 
@@ -201,11 +201,11 @@ struct ClipPlayerSurface<Rail: View>: View {
                 Image(systemName: playing ? "pause.fill" : "play.fill").font(.body.bold())
                     .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                     .frame(width: 44, height: 44).contentShape(.circle)
-            }.buttonStyle(.plain).accessibilityLabel(playing ? "一時停止" : "再生")
+            }.buttonStyle(.plain).accessibilityLabel(playing ? String(localized: "Pause") : String(localized: "Play"))
             Slider(value: $progress, in: 0...max(duration, 0.01)) { editing in
                 if editing { scrubbing = true; resumeAfterScrub = playing; pausePlayback() }
                 else { finishScrubbing() }
-            }.tint(Palette.yellow).accessibilityLabel("再生位置")
+            }.tint(Palette.yellow).accessibilityLabel("Playback position")
             Text(timeLabel(duration)).font(.caption.monospacedDigit().weight(.semibold))
         }
         .padding(.leading, 4).padding(.trailing, Space.md).frame(minHeight: 52).glass()

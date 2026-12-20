@@ -6,10 +6,10 @@ enum WebAuthenticationError: LocalizedError {
     case invalidCallback, expired, wrongAccount, unavailable
     var errorDescription: String? {
         switch self {
-        case .invalidCallback: "ログインを確認できませんでした。もう一度試してください。"
-        case .expired: "ログインの時間が切れました。もう一度試してください。"
-        case .wrongAccount: "現在と同じアカウントで本人確認してください。"
-        case .unavailable: "ログイン画面を開けませんでした。もう一度試してください。"
+        case .invalidCallback: String(localized: "Couldn't verify sign-in. Please try again.")
+        case .expired: String(localized: "Sign-in timed out. Please try again.")
+        case .wrongAccount: String(localized: "Verify with the same account you're signed into.")
+        case .unavailable: String(localized: "Couldn't open the sign-in screen. Please try again.")
         }
     }
 }
@@ -26,14 +26,15 @@ struct WebAuthenticationChallenge {
         self.privateKey = privateKey; self.state = state; self.createdAt = createdAt
     }
 
-    func url(base: URL, reauthenticating: Bool) throws -> URL {
+    func url(base: URL, reauthenticating: Bool, language: String = AppLanguage.currentCode) throws -> URL {
         guard base.scheme == "https", base.user == nil, base.password == nil,
               base.query == nil, base.fragment == nil else { throw WebAuthenticationError.unavailable }
         var parts = URLComponents(url: base, resolvingAgainstBaseURL: false)!
         parts.queryItems = [
             URLQueryItem(name: "state", value: state),
             URLQueryItem(name: "key", value: privateKey.publicKey.x963Representation.base64URL),
-            URLQueryItem(name: "mode", value: reauthenticating ? "reauth" : "signin")
+            URLQueryItem(name: "mode", value: reauthenticating ? "reauth" : "signin"),
+            URLQueryItem(name: "lang", value: language == "ja" ? "ja" : "en")
         ]
         guard let url = parts.url else { throw WebAuthenticationError.unavailable }
         return url

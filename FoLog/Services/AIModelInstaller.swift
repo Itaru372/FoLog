@@ -2,11 +2,37 @@ import Foundation
 import CryptoKit
 import Observation
 
+enum ModelInstallError: LocalizedError {
+    case versionCheckFailed
+    case missingFiles
+    case insufficientSpace(String)
+    case verificationFailed
+    case serverUnavailable
+    case prepareFailed
+
+    var errorDescription: String? {
+        switch self {
+        case .versionCheckFailed: String(localized: "Couldn't verify the AI version.")
+        case .missingFiles: String(localized: "Some AI files are missing.")
+        case .insufficientSpace(let size): String(localized: "About \(size) of free storage is needed to prepare AI.")
+        case .verificationFailed: String(localized: "Couldn't verify the downloaded AI. Please try again.")
+        case .serverUnavailable: String(localized: "Couldn't connect to the download server.")
+        case .prepareFailed: String(localized: "Couldn't prepare AI. Please try again.")
+        }
+    }
+
+    static func userMessage(for error: Error) -> String {
+        if let known = error as? ModelInstallError { return known.localizedDescription }
+        if let known = error as? LFMError { return known.localizedDescription }
+        return ModelInstallError.prepareFailed.localizedDescription
+    }
+}
+
 @Observable @MainActor final class AIModelInstaller {
     let choice: AIModelChoice
     var installed: Bool
     var progress = 0.0
-    var status = "AIを準備します"
+    var status = String(localized: "Ready to set up AI")
     var errorMessage: String?
     var downloading = false
     private var task: Task<Void, Never>?
@@ -20,7 +46,7 @@ import Observation
     }
     var progressPercent: Int { Int((progress * 100).rounded(.down)) }
     var formattedSize: String {
-        "約" + ByteCountFormatter.string(fromByteCount: choice.bytes, countStyle: .file)
+        String(localized: "About \(ByteCountFormatter.string(fromByteCount: choice.bytes, countStyle: .file))")
     }
     init(choice: AIModelChoice = .current) {
         self.choice = choice; installed = choice.installed
@@ -45,7 +71,7 @@ import Observation
                     }
                 }
                 #if !targetEnvironment(simulator)
-                status = "AIを準備しています…"
+                status = String(localized: "Preparing AI…")
                 try Task.checkCancellation()
                 try await LFMService(choice: choice).prepare()
                 #endif
@@ -53,10 +79,10 @@ import Observation
                 #if !targetEnvironment(simulator)
                 try? AIModelChoice.removeObsoleteModels()
                 #endif
-                installed = true; progress = 1; status = "準備できました。オフラインでも使えます。"
-            } catch is CancellationError { status = "ダウンロードを中断しました。つづきから再開できます。" }
-            catch let error as URLError where error.code == .cancelled { status = "ダウンロードを中断しました。つづきから再開できます。" }
-            catch { installed = false; errorMessage = error.localizedDescription; status = "AIを準備できませんでした。もう一度試してください。" }
+                installed = true; progress = 1; status = String(localized: "Ready to use offline.")
+            } catch is CancellationError { status = String(localized: "Download paused. You can resume later.") }
+            catch let error as URLError where error.code == .cancelled { status = String(localized: "Download paused. You can resume later.") }
+            catch { installed = false; errorMessage = ModelInstallError.userMessage(for: error); status = String(localized: "Couldn't prepare AI. Please try again.") }
             downloading = false; task = nil
         }
     }
@@ -83,7 +109,7 @@ private enum ModelDownloader {
         let (data, response) = try await URLSession.shared.data(from: metadata)
         try validate(response)
         let repo = try JSONDecoder().decode(Repository.self, from: data)
-        guard repo.sha == choice.revision else { throw failure("AIのバージョンを確認できませんでした。") }
+        guard repo.sha == choice.revision else { throw ModelInstallError.versionCheckFailed }
         let files = repo.siblings.filter {
             switch choice.runtime {
             case .gguf: [choice.modelFile, choice.projectorFile].contains($0.rfilename)
@@ -92,9 +118,9 @@ private enum ModelDownloader {
         }
         switch choice.runtime {
         case .gguf:
-            guard files.count == 2, files.allSatisfy({ $0.lfs != nil }) else { throw failure("AIのファイルが不足しています。") }
+            guard files.count == 2, files.allSatisfy({ $0.lfs != nil }) else { throw ModelInstallError.missingFiles }
         case .mlx:
-            guard files.contains(where: { $0.rfilename.hasSuffix(".safetensors") }), files.contains(where: { $0.rfilename == "config.json" }), files.contains(where: { $0.rfilename == "tokenizer.json" }) else { throw failure("AIのファイルが不足しています。") }
+            guard files.contains(where: { $0.rfilename.hasSuffix(".safetensors") }), files.contains(where: { $0.rfilename == "config.json" }), files.contains(where: { $0.rfilename == "tokenizer.json" }) else { throw ModelInstallError.missingFiles }
         }
         let required = files.reduce(Int64(0)) { $0 + ($1.size ?? $1.lfs?.size ?? 0) }
         var verifiedFiles = Set<String>()
@@ -106,7 +132,9 @@ private enum ModelDownloader {
         }
         let remaining = files.filter { !verifiedFiles.contains($0.rfilename) }.reduce(Int64(0)) { $0 + ($1.size ?? $1.lfs?.size ?? 0) }
         let free = try destination.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage ?? 0
-        guard free > remaining + 300_000_000 else { throw failure("AIの準備には約\(ByteCountFormatter.string(fromByteCount: remaining + 300_000_000, countStyle: .file))の空き容量が必要です。") }
+        guard free > remaining + 300_000_000 else {
+            throw ModelInstallError.insufficientSpace(ByteCountFormatter.string(fromByteCount: remaining + 300_000_000, countStyle: .file))
+        }
         var completed: Int64 = 0
         for file in files {
             try Task.checkCancellation()
@@ -115,20 +143,20 @@ private enum ModelDownloader {
             if verifiedFiles.contains(file.rfilename) {
                 completed += expected; continue
             }
-            progress(Double(completed) / Double(max(1, required)), "AIをダウンロード中…")
+            progress(Double(completed) / Double(max(1, required)), String(localized: "Downloading AI…"))
             let url = URL(string: "https://huggingface.co/\(choice.repository)/resolve/\(choice.revision)/\(file.rfilename)")!
             var request = URLRequest(url: url); request.timeoutInterval = 600
             let base = completed
             let (temporary, response) = try await ModelFileDownload.fetch(request, resumeFile: destination.appending(path: file.rfilename + ".resume")) { fraction in
-                progress(Double(base + Int64(Double(expected) * fraction)) / Double(max(1, required)), "AIをダウンロード中…")
+                progress(Double(base + Int64(Double(expected) * fraction)) / Double(max(1, required)), String(localized: "Downloading AI…"))
             }
             defer { try? fm.removeItem(at: temporary) }
             try validate(response); try Task.checkCancellation()
-            guard try await verified(temporary, file: file) else { throw failure("ダウンロードしたAIを確認できませんでした。もう一度試してください。") }
+            guard try await verified(temporary, file: file) else { throw ModelInstallError.verificationFailed }
             if fm.fileExists(atPath: output.path) { try fm.removeItem(at: output) }
             try fm.moveItem(at: temporary, to: output)
             completed += expected
-            progress(Double(completed) / Double(max(1, required)), "AIのファイルを確認しています…")
+            progress(Double(completed) / Double(max(1, required)), String(localized: "Checking AI files…"))
         }
         try Task.checkCancellation()
         try Data(choice.revision.utf8).write(to: destination.appending(path: ".downloaded"), options: .atomic)
@@ -147,9 +175,8 @@ private enum ModelDownloader {
         return true
     }
     static func validate(_ response: URLResponse) throws {
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw failure("ダウンロード先に接続できませんでした。") }
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw ModelInstallError.serverUnavailable }
     }
-    static func failure(_ message: String) -> NSError { NSError(domain: "FoLog.Model", code: 1, userInfo: [NSLocalizedDescriptionKey: message]) }
 }
 
 // Keeps progress live during multi-GB weight downloads. URLSession's completion

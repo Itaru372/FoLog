@@ -16,9 +16,9 @@ import SwiftData
         WindowGroup {
             switch container {
             case .success(let container):
-                RootView(scheduleService: scheduleService).environment(focus).environment(social).environment(modelInstaller).modelContainer(container).environment(\.locale, Locale(identifier: "ja_JP")).fontDesign(.rounded).tint(Palette.interactive).foregroundStyle(Palette.ink)
+                RootView(scheduleService: scheduleService).environment(focus).environment(social).environment(modelInstaller).modelContainer(container).fontDesign(.rounded).tint(Palette.interactive).foregroundStyle(Palette.ink)
             case .failure:
-                ContentUnavailableView("記録を開けませんでした", systemImage: "externaldrive.badge.exclamationmark", description: Text("空き容量を確認してアプリを開き直してください。記録は削除していません。"))
+                ContentUnavailableView("Couldn't open logs", systemImage: "externaldrive.badge.exclamationmark", description: Text("Check available storage and reopen the app. Your logs were not deleted."))
             }
         }
     }
@@ -46,7 +46,7 @@ struct RootView: View {
         ZStack {
             if onboarded || homePrepared {
                 TabView(selection: $tab) {
-                    Tab("ホーム", systemImage: "house.fill", value: 0) {
+                    Tab("Home", systemImage: "house.fill", value: 0) {
                         NavigationStack {
                             TodayView(scheduleService: scheduleService,
                                       pendingSessionID: focus.completed?.id ?? homeProgressSessionID,
@@ -56,10 +56,10 @@ struct RootView: View {
                             }
                         }
                     }
-                    Tab("ログ", systemImage: "film.stack", value: 1) {
+                    Tab("Logs", systemImage: "film.stack", value: 1) {
                         RecordsView()
                     }
-                    Tab("友だち", systemImage: "person.2.fill", value: 2) {
+                    Tab("Friends", systemImage: "person.2.fill", value: 2) {
                         NavigationStack { FriendsView() }
                     }
                 }
@@ -102,7 +102,7 @@ struct RootView: View {
         }
         .sheet(item: $incomingSchedule) { schedule in SessionSetupView(scheduledMinutes: schedule.durationMinutes, scheduledSubject: Subject(rawValue: schedule.subject) ?? .unknown) }
         // While the room covers this view, the room presents the same message itself.
-        .alert("お知らせ", isPresented: Binding(get: { focus.errorMessage != nil && !roomPresented }, set: { if !$0 { focus.errorMessage = nil } })) { Button("OK") { focus.errorMessage = nil } } message: { Text(focus.errorMessage ?? "") }
+        .alert("Notice", isPresented: Binding(get: { focus.errorMessage != nil && !roomPresented }, set: { if !$0 { focus.errorMessage = nil } })) { Button("OK") { focus.errorMessage = nil } } message: { Text(focus.errorMessage ?? "") }
         .task(priority: .utility) {
             // Defer non-critical App Intents metadata sync until after the first frame appears.
             await Task.yield()
@@ -177,11 +177,11 @@ struct RootView: View {
         await ClipPreviewFixture.prepare(reviewSessions)
         try? context.save()
         social.friends = [
-            FriendProfile(id: UUID(), display_name: "あお", avatar: 0, focusing: true, activity: .study),
-            FriendProfile(id: UUID(), display_name: "はる", avatar: 3, focusing: true, activity: .reading),
-            FriendProfile(id: UUID(), display_name: "りく", avatar: 2, focusing: false)
+            FriendProfile(id: UUID(), display_name: String(localized: "Ao"), avatar: 0, focusing: true, activity: .study),
+            FriendProfile(id: UUID(), display_name: String(localized: "Haru"), avatar: 3, focusing: true, activity: .reading),
+            FriendProfile(id: UUID(), display_name: String(localized: "Riku"), avatar: 2, focusing: false)
         ]
-        social.groups = [FriendGroup(id: UUID(), name: "放課後のいつメン", emoji: "🌱", owner_id: UUID(), member_count: 3)]
+        social.groups = [FriendGroup(id: UUID(), name: String(localized: "After-School Crew"), emoji: "🌱", owner_id: UUID(), member_count: 3)]
         if args.contains("--design-reflection") {
             let descriptor = FetchDescriptor<FocusSession>(sortBy: [SortDescriptor(\.startedAt)])
             let sessions = (try? context.fetch(descriptor)) ?? []
@@ -197,12 +197,12 @@ struct RootView: View {
             social.incomingInvite = SocialInvite(kind: .friend, code: "A123456789BC")
         }
         if args.contains("--design-group-invitation") {
-            social.groupInvitations = [GroupInvitation(group_id: UUID(), name: "朝活クラブ", emoji: "☀️", invited_by: social.friends[0].id, inviter_name: "あお", inviter_avatar: 0, member_count: 2)]
+            social.groupInvitations = [GroupInvitation(group_id: UUID(), name: String(localized: "Morning Club"), emoji: "☀️", invited_by: social.friends[0].id, inviter_name: String(localized: "Ao"), inviter_avatar: 0, member_count: 2)]
         }
         if args.contains("--design-cards") {
             social.cards = [
-                FriendCard(id: UUID(), user_id: social.friends[0].id, display_name: "あお", avatar: 0, duration_seconds: 1500, subject: "english", completed_at: .now.addingTimeInterval(-900), reactions: 3),
-                FriendCard(id: UUID(), user_id: social.friends[1].id, display_name: "はる", avatar: 3, duration_seconds: 3000, subject: "math", completed_at: .now.addingTimeInterval(-7200), reactions: 0)
+                FriendCard(id: UUID(), user_id: social.friends[0].id, display_name: String(localized: "Ao"), avatar: 0, duration_seconds: 1500, subject: "english", completed_at: .now.addingTimeInterval(-900), reactions: 3),
+                FriendCard(id: UUID(), user_id: social.friends[1].id, display_name: String(localized: "Haru"), avatar: 3, duration_seconds: 3000, subject: "math", completed_at: .now.addingTimeInterval(-7200), reactions: 0)
             ]
         }
         if args.contains("--design-focus") {
@@ -230,7 +230,7 @@ struct RootView: View {
         systemRouter.pending = nil
         guard focus.active == nil, focus.completed == nil, incomingSchedule == nil, !focus.showSetup,
               social.incomingInvite == nil else {
-            focus.errorMessage = "いまの集中や開いている画面を終えてからもう一度試してください。"
+            focus.errorMessage = String(localized: "Finish your current session or close the open screen and try again.")
             return
         }
         switch request {

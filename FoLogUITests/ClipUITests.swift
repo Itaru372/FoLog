@@ -6,6 +6,7 @@ final class ClipUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "-preferredFocusMinutes", "25"]
         if large { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["dailyClip"].waitForExistence(timeout: 15))
         return app
@@ -106,6 +107,7 @@ final class SetupFlowUITests: XCTestCase {
     func testSetupKeepsNameAndGoalWithoutDownload() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--reset-controls"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 10))
         app.buttons["finishOnboarding"].tap()
@@ -172,6 +174,7 @@ final class SetupFlowUITests: XCTestCase {
     func testRecordingSettingsPersistAndHomeStartsDirectly() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 15))
         app.buttons["設定"].tap()
@@ -200,6 +203,7 @@ final class SetupFlowUITests: XCTestCase {
     func testRatingThenScoreThenVideoEditor() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--design-reflection"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         let rating = app.buttons["集中の実感 4、5段階中"]
         XCTAssertTrue(rating.waitForExistence(timeout: 15))
@@ -226,6 +230,7 @@ final class SetupFlowUITests: XCTestCase {
     func testLargestTextKeepsOptionalStepsAndSetupActionsReachable() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["finishOnboarding"].isHittable)

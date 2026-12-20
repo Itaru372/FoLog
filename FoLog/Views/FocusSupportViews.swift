@@ -86,12 +86,11 @@ struct FocusSupportView: View {
     @AppStorage(FocusSupportLevel.key) private var level = FocusSupportLevel.firm
 
     private var explanation: String {
-        if level == .off { return "FoLogを離れると記録は一時停止します。" }
+        if level == .off { return String(localized: "Leaving FoLog pauses your session.") }
         if focus.screenCheckSupported {
-            return "共有を許可すると、ほかのアプリの画面をiPhone内で確認します。"
-                + "画像は保存も送信もしません。勉強以外の利用が続くと通知します。"
+            return String(localized: "When you allow sharing, FoLog checks other apps' screens on your iPhone. Images are never saved or uploaded. You'll get reminders if non-study use continues.")
         }
-        return "画面は確認できません。FoLogを離れると記録を一時停止して通知します。"
+        return String(localized: "Screen check isn't available here. Leaving FoLog pauses your session and sends reminders.")
     }
 
     var body: some View {
@@ -108,7 +107,7 @@ struct FocusSupportView: View {
                         if let notice = focus.reminders.notice {
                             Text(notice).font(.footnote).foregroundStyle(Palette.supportingText)
                         }
-                        Button("iPhoneの通知設定を開く") {
+                        Button("Open iPhone Notification Settings") {
                             if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                         }.buttonStyle(SecondaryButton())
                     }
@@ -118,7 +117,7 @@ struct FocusSupportView: View {
             .padding(Space.xl).readableContent()
             .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: level)
         }
-        .background(Palette.background).navigationTitle("集中サポート").navigationBarTitleDisplayMode(.inline)
+        .background(Palette.background).navigationTitle("Focus Support").navigationBarTitleDisplayMode(.inline)
         .onChange(of: level) { Task { await focus.updateSupportPreference(level) } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await focus.updateSupportPreference(level) } }
@@ -132,7 +131,7 @@ struct OnboardingSupportStep: View {
     @AppStorage(FocusSupportLevel.key) private var level = FocusSupportLevel.firm
 
     var body: some View {
-        OnboardingStepLayout(title: "集中サポート", detail: "ほかのアプリを使うとき、勉強に戻る通知を受け取りますか？あとで変更できます。") {
+        OnboardingStepLayout(title: "Focus Support", detail: "Get reminders to return to studying when using other apps? You can change this later.") {
             SupportLevelList(level: $level, onStage: true)
                 .frame(maxWidth: 420)
         }

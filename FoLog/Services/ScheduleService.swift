@@ -1,6 +1,22 @@
 import UserNotifications
 import SwiftData
 
+enum ScheduleError: LocalizedError {
+    case notificationsDisabled
+    case updateFailed
+
+    var errorDescription: String? {
+        switch self {
+        case .notificationsDisabled: String(localized: "Notifications are off. You can allow them in iPhone Settings.")
+        case .updateFailed: String(localized: "Couldn't update schedule notifications.")
+        }
+    }
+
+    static func userMessage(for error: Error) -> String {
+        (error as? ScheduleError)?.localizedDescription ?? ScheduleError.updateFailed.localizedDescription
+    }
+}
+
 @MainActor final class ScheduleService: NSObject, UNUserNotificationCenterDelegate {
     var onOpen: ((UUID) -> Void)? { didSet { deliver() } }
     var onOpenFocus: ((UUID) -> Void)? { didSet { deliver() } }
@@ -16,14 +32,14 @@ import SwiftData
     func update(_ schedules: [FocusSchedule]) async throws {
         let center = UNUserNotificationCenter.current()
         let granted = try await center.requestAuthorization(options: [.alert, .badge])
-        guard granted else { throw NSError(domain: "FoLog", code: 2, userInfo: [NSLocalizedDescriptionKey: "通知がオフです。iPhoneの設定から通知を許可できます。"] ) }
+        guard granted else { throw ScheduleError.notificationsDisabled }
         let requests = await center.pendingNotificationRequests()
         center.removePendingNotificationRequests(withIdentifiers: requests.filter { $0.identifier.hasPrefix("focus.") }.map(\.identifier))
         for schedule in schedules where schedule.enabled {
             for weekday in schedule.weekdays {
                 let content = UNMutableNotificationContent()
-                content.title = "少しだけ始めてみよう"
-                content.body = "\(schedule.title) · \(schedule.durationMinutes)分。準備できたらタップしてください。"
+                content.title = String(localized: "Start with a quick session")
+                content.body = String(localized: "\(schedule.title) · \(schedule.durationMinutes) min. Tap when you're ready.")
                 content.userInfo = ["scheduleID": schedule.id.uuidString]
                 var components = DateComponents(); components.hour = schedule.hour; components.minute = schedule.minute; components.weekday = weekday
                 try await center.add(UNNotificationRequest(identifier: "focus.\(schedule.id).\(weekday)", content: content, trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: true)))

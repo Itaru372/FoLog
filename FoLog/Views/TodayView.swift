@@ -27,7 +27,7 @@ struct TodayView: View {
     @Binding var shutterFrame: CGRect
     let onProgressRevealed: (UUID) -> Void
 
-    private var verb: String { cameraEnabled ? "撮る" : "始める" }
+    private var verb: String { cameraEnabled ? String(localized: "Record") : String(localized: "Start") }
 
     var body: some View {
         TodayStage(day: day, goalMinutes: max(1, dailyGoal), pendingSessionID: pendingSessionID,
@@ -55,8 +55,8 @@ struct TodayView: View {
                         .accessibilityAddTraits(.isHeader)
                 }.sharedBackgroundVisibility(.hidden)
                 ToolbarItemGroup(placement: .primaryAction) {
-                    Button("予定", systemImage: "calendar") { showSchedules = true }
-                    Button("設定", systemImage: "person.crop.circle") { showSettings = true }
+                    Button("Schedules", systemImage: "calendar") { showSchedules = true }
+                    Button("Settings", systemImage: "person.crop.circle") { showSettings = true }
                 }
             }
             .toolbarTitleDisplayMode(.inline)
@@ -84,14 +84,14 @@ struct TodayView: View {
                     HStack(spacing: 10) {
                         if starting { ProgressView().tint(Palette.onYellow) }
                         else { Image(systemName: cameraEnabled ? "video.fill" : "timer") }
-                        Text(typeSize.isAccessibilitySize ? verb : "\(verb) · \(minutes)分")
+                        Text(typeSize.isAccessibilitySize ? verb : String(localized: "\(verb) · \(DurationCopy.minutes(minutes))"))
                             .lineLimit(1).contentTransition(.numericText())
                     }
                 }.buttonStyle(ShutterButton())
                     .matchedTransitionSource(id: "shutter", in: shutter)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { shutterFrame = $0 }
                     .disabled(starting)
-                    .accessibilityLabel("\(verb) · \(minutes)分").accessibilityIdentifier("startFocus")
+                    .accessibilityLabel(String(localized: "\(verb) · \(DurationCopy.minutes(minutes))")).accessibilityIdentifier("startFocus")
             }
         }
         .padding(.horizontal, Space.lg).padding(.top, Space.xs).padding(.bottom, Space.sm).readableContent()
@@ -163,10 +163,10 @@ private struct TodayStage: View {
                 HStack(alignment: .bottom, spacing: Space.md) {
                     if !compact {
                         VStack(alignment: .leading, spacing: 0) {
-                            Text("今日の動画").font(.headline).foregroundStyle(.white.opacity(0.75))
+                            Text("Today's Clips").font(.headline).foregroundStyle(.white.opacity(0.75))
                                 .fixedSize(horizontal: false, vertical: true)
                             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                Text("\(clips.count)本").font(.display(34))
+                                Text("\(clips.count) clips").font(.display(34))
                                 Image(systemName: "chevron.right").font(.headline.weight(.heavy)).foregroundStyle(.white.opacity(0.6))
                             }
                         }
@@ -177,15 +177,15 @@ private struct TodayStage: View {
                         .padding(.trailing, 6).padding(.bottom, 4)
                 }.contentShape(.rect)
             }.buttonStyle(TactileSelection())
-                .accessibilityLabel("今日の動画、\(clips.count)本")
+                .accessibilityLabel("Today's clips, \(clips.count) clips")
                 .accessibilityIdentifier("dailyClip")
         } else if state == "creating" {
             HStack(spacing: 10) {
                 ProgressView().tint(.white)
-                Text("動画を作成中")
+                Text("Creating video")
             }.font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
         } else if state == "failed" {
-            Label("動画を保存できませんでした", systemImage: "exclamationmark.triangle")
+            Label("Couldn't save the video", systemImage: "exclamationmark.triangle")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
         }
     }
@@ -209,7 +209,7 @@ private struct TodayCounter: View {
     private var seconds: Double { animatedSeconds ?? startingSeconds }
     private var reachedGoal: Bool { seconds >= goalSeconds }
     private var counterValue: Int { seconds >= 60 ? Int(seconds / 60) : Int(seconds) }
-    private var counterUnit: String { seconds < 60 && counterValue > 0 ? "秒" : "分" }
+    private var counterUnit: String { seconds < 60 && counterValue > 0 ? String(localized: "sec") : String(localized: "min") }
 
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 4 : Space.xs) {
@@ -232,8 +232,8 @@ private struct TodayCounter: View {
         .foregroundStyle(.white)
         .frame(maxWidth: compact ? 420 : .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("今日の集中")
-        .accessibilityValue(reachedGoal ? "\(counterValue)\(counterUnit)、目標達成" : "\(counterValue)\(counterUnit)、目標 \(goalMinutes)分")
+        .accessibilityLabel("Today's focus")
+        .accessibilityValue(reachedGoal ? String(localized: "\(counterValue) \(counterUnit), goal met") : String(localized: "\(counterValue) \(counterUnit), goal \(DurationCopy.minutes(goalMinutes))"))
         .accessibilityIdentifier("todayFocusProgress")
         .sensoryFeedback(.impact(weight: .light, intensity: 0.75), trigger: tick)
         .task(id: animationID) {
@@ -252,7 +252,7 @@ private struct TodayCounter: View {
 
     private var title: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
-            Text("今日").font(.system(.title2, design: .rounded, weight: .black))
+            Text("Today").font(.system(.title2, design: .rounded, weight: .black))
             Text(day, format: .dateTime.month().day().weekday()).font(.subheadline.weight(.semibold))
                 .foregroundStyle(.white.opacity(0.7))
         }
@@ -260,9 +260,9 @@ private struct TodayCounter: View {
 
     @ViewBuilder private var goal: some View {
         if reachedGoal {
-            Label("目標達成", systemImage: "checkmark").font(.subheadline.bold()).foregroundStyle(Palette.yellow)
+            Label("Goal met", systemImage: "checkmark").font(.subheadline.bold()).foregroundStyle(Palette.yellow)
         } else {
-            Text("目標 \(goalMinutes)分").font(.subheadline.bold()).foregroundStyle(.white.opacity(0.7))
+            Text("Goal \(DurationCopy.minutes(goalMinutes))").font(.subheadline.bold()).foregroundStyle(.white.opacity(0.7))
         }
     }
 
@@ -299,19 +299,19 @@ struct SessionSetupView: View {
         NavigationStack {
             StepContent {
                 Card {
-                    MinuteSlider(title: "集中する時間", minutes: $minutes, identifier: "focusMinutesSlider")
+                    MinuteSlider(title: "Focus duration", minutes: $minutes, identifier: "focusMinutesSlider")
                     Divider()
                     SubjectMenu(subject: $subject)
                 }
             }.padding(Space.lg).readableContent().background(Palette.background)
-            .navigationTitle("撮影の設定").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Recording Settings").navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 Button {
                     begin()
                 } label: {
                     HStack(spacing: 10) {
                         if starting { ProgressView().tint(Palette.onYellow) }
-                        Text(starting ? "準備しています…" : "開始")
+                        Text(starting ? String(localized: "Getting ready…") : String(localized: "Start Session"))
                     }
                 }.buttonStyle(ShutterButton()).disabled(starting)
                     .padding(.horizontal, Space.xl).padding(.vertical, Space.sm).readableContent()
@@ -341,7 +341,7 @@ struct FocusRoomView: View {
     @State private var confirmFinish = false
 
     private var paused: Bool { focus.isPaused || focus.isResting }
-    private var status: String { focus.isResting ? "休憩中" : focus.isPaused ? "一時停止" : "記録中" }
+    private var status: String { focus.isResting ? String(localized: "On Break") : focus.isPaused ? String(localized: "Paused") : String(localized: "Recording") }
     private var subjectLabel: String? {
         guard let subject = focus.active?.clipSubject, subject != .unknown else { return nil }
         return subject.label
@@ -381,10 +381,10 @@ struct FocusRoomView: View {
         .preferredColorScheme(.dark)
         .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: paused)
         .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: focus.awaySince != nil)
-        .confirmationDialog("記録を終える？", isPresented: $confirmFinish, titleVisibility: .visible) {
-            Button("記録して終える") { focus.finish() }
+        .confirmationDialog("End session?", isPresented: $confirmFinish, titleVisibility: .visible) {
+            Button("Save & End") { focus.finish() }
         }
-        .alert("お知らせ", isPresented: Binding(get: { focus.errorMessage != nil }, set: { if !$0 { focus.errorMessage = nil } })) {
+        .alert("Notice", isPresented: Binding(get: { focus.errorMessage != nil }, set: { if !$0 { focus.errorMessage = nil } })) {
             Button("OK") { focus.errorMessage = nil }
         } message: { Text(focus.errorMessage ?? "") }
     }
@@ -418,7 +418,7 @@ struct FocusRoomView: View {
                             .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                             .frame(width: 44, height: 44).glass(interactive: true, in: Circle())
                     }.buttonStyle(.plain)
-                        .accessibilityLabel("プレビュー").accessibilityValue(showCamera ? "表示" : "非表示")
+                        .accessibilityLabel("Preview").accessibilityValue(showCamera ? String(localized: "Shown") : String(localized: "Hidden"))
                 }
             }
         }
@@ -427,21 +427,21 @@ struct FocusRoomView: View {
     @ViewBuilder private var notices: some View {
         if focus.awaySince != nil { FocusReturnCard() }
         if focus.thermalPaused && !paused {
-            RoomNotice(text: "iPhoneが熱いため撮影とAIを休んでいます。時間は記録しています。") { EmptyView() }
+            RoomNotice(text: String(localized: "iPhone is warm, so camera and AI are paused. Your time is still recording.")) { EmptyView() }
         } else if focus.active?.clipState == "unavailable" && !paused {
-            RoomNotice(text: "カメラを使えません。時間は記録しています。") {
-                Button("設定を開く") {
+            RoomNotice(text: String(localized: "Camera unavailable. Your time is still recording.")) {
+                Button("Open Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }.font(.footnote.bold()).tapTarget()
             }
         } else if focus.active?.clipState == "failed" && !paused {
-            RoomNotice(text: "動画を保存できません。時間は記録しています。") { EmptyView() }
+            RoomNotice(text: String(localized: "Couldn't save video. Your time is still recording.")) { EmptyView() }
         } else if !focus.aiStatus.isEmpty {
             RoomNotice(text: focus.aiStatus) { EmptyView() }
         }
         if focus.screenWatching {
-            RoomNotice(text: "画面共有中") {
-                Button("共有を停止") { focus.stopScreenSharing() }.font(.footnote.bold()).tapTarget()
+            RoomNotice(text: String(localized: "Screen check active")) {
+                Button("Stop Screen Sharing") { focus.stopScreenSharing() }.font(.footnote.bold()).tapTarget()
             }
         } else if let notice = focus.supportNotice ?? focus.reminders.notice ?? focus.liveActivity.notice {
             RoomNotice(text: notice) { EmptyView() }
@@ -451,13 +451,13 @@ struct FocusRoomView: View {
     private var controls: some View {
         GlassEffectContainer {
             HStack(spacing: Space.sm) {
-                Button { focus.takeBreak() } label: { RoomAction(title: "休憩", symbol: "cup.and.saucer.fill") }
+                Button { focus.takeBreak() } label: { RoomAction(title: "Break", symbol: "cup.and.saucer.fill") }
                     .buttonStyle(.plain).disabled(focus.isResting).opacity(focus.isResting ? 0.45 : 1)
-                    .accessibilityLabel("休憩を始める")
+                    .accessibilityLabel("Take a break")
                 Button {
                     if paused { Task { await focus.resume() } } else { focus.pause() }
                 } label: {
-                    Label(paused ? "再開する" : "一時停止", systemImage: paused ? "play.fill" : "pause.fill")
+                    Label(paused ? String(localized: "Resume") : String(localized: "Pause"), systemImage: paused ? "play.fill" : "pause.fill")
                         .font(.system(.title3, design: .rounded, weight: .black))
                         .foregroundStyle(paused ? Palette.onYellow : .white)
                         .lineLimit(1).minimumScaleFactor(0.7)
@@ -465,7 +465,7 @@ struct FocusRoomView: View {
                         .glass(tint: paused ? Palette.yellow : nil, interactive: true)
                 }.buttonStyle(.plain).accessibilityIdentifier("focusPauseResume")
                     .sensoryFeedback(.impact(weight: .medium, intensity: 0.8), trigger: paused)
-                Button { confirmFinish = true } label: { RoomAction(title: "終了", symbol: "stop.fill") }
+                Button { confirmFinish = true } label: { RoomAction(title: "End", symbol: "stop.fill") }
                     .buttonStyle(.plain).accessibilityIdentifier("finishFocus")
             }
         }
@@ -473,7 +473,7 @@ struct FocusRoomView: View {
 }
 
 private struct RoomAction: View {
-    let title: String
+    let title: LocalizedStringKey
     let symbol: String
     var body: some View {
         VStack(spacing: 4) {
@@ -523,17 +523,17 @@ private struct FocusClockFace: View {
                 FocusMeter(progress: resting ? 1 - fraction : fraction)
                 Group {
                     if reached {
-                        Label("目標の\(minutes)分に到達", systemImage: "checkmark").foregroundStyle(Palette.yellow)
+                        Label("Reached \(DurationCopy.minutes(minutes)) goal", systemImage: "checkmark").foregroundStyle(Palette.yellow)
                             .accessibilityIdentifier("focusTargetReached")
                     }
-                    else { Text(resting ? "休憩 \(minutes)分" : "\(minutes)分") }
+                    else { Text(resting ? String(localized: "Break \(DurationCopy.minutes(minutes))") : DurationCopy.minutes(minutes)) }
                 }.font(.subheadline.bold()).monospacedDigit().fixedSize()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .sensoryFeedback(.success, trigger: focus.targetReached) { _, now in now }
         .onChange(of: focus.targetReached) { _, now in
-            if now { AccessibilityNotification.Announcement("目標に到達しました。記録を続けています。").post() }
+            if now { AccessibilityNotification.Announcement(String(localized: "Goal reached. Still recording.")).post() }
         }
     }
 }

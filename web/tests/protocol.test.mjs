@@ -28,7 +28,10 @@ test('WebCrypto envelope interoperates with standard ECDH/HKDF/AES-GCM', async (
   assert.throws(() => decrypt(key,box,'other-attempt'));
 });
 test('ambiguous or malformed requests are refused', () => {
-  for (const changed of [`${url}&state=x`,`${url}&key=x`,`${url}&redirect=https://evil.test`,url.href.replace('mode=signin','mode=unknown'),url.href.replace(state,'short')]) assert.throws(()=>readAttempt(new URL(changed)));
+  for (const changed of [`${url}&state=x`,`${url}&key=x`,`${url}&lang=fr`,`${url}&lang=en&lang=ja`,`${url}&redirect=https://evil.test`,url.href.replace('mode=signin','mode=unknown'),url.href.replace(state,'short')]) assert.throws(()=>readAttempt(new URL(changed)));
+  assert.equal(readAttempt(new URL(`${url}&lang=en`)).lang, 'en');
+  assert.equal(readAttempt(new URL(`${url}&lang=ja`)).lang, 'ja');
+  assert.equal(readAttempt(url).lang, null);
 });
 test('WebAuthn option conversion requires verification and discoverability', () => {
   const input = { challenge: encode(new Uint8Array([1,2,3])), user: { id: encode(new Uint8Array([4,5])) }, excludeCredentials:[{id:encode(new Uint8Array([6])),type:'public-key'}] };

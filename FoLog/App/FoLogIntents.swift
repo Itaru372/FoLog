@@ -6,11 +6,11 @@ import SwiftData
 enum FocusSubjectOption: String, AppEnum {
     case math, english, japanese, science, social, programming, creative, other, unknown
 
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "教科・作業")
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Subject or Activity")
     static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [
-        .math: "数学", .english: "英語", .japanese: "国語", .science: "理科",
-        .social: "社会", .programming: "プログラミング", .creative: "制作",
-        .other: "その他", .unknown: "おまかせ"
+        .math: "Math", .english: "English", .japanese: "Japanese", .science: "Science",
+        .social: "Social Studies", .programming: "Coding", .creative: "Creative",
+        .other: "Other", .unknown: "Auto"
     ]
     var subject: Subject { Subject(rawValue: rawValue) ?? .unknown }
 }
@@ -27,23 +27,23 @@ enum FocusSubjectOption: String, AppEnum {
 }
 
 struct PrepareFocusIntent: AppIntent {
-    static let title: LocalizedStringResource = "集中を準備する"
-    static let description = IntentDescription("時間と教科を選んでFoLogの準備画面を開きます。カメラと開始はアプリで確認します。")
+    static let title: LocalizedStringResource = "Prepare Focus"
+    static let description = IntentDescription("Choose a duration and subject to open the FoLog setup screen. Camera and start are confirmed in the app.")
     static let openAppWhenRun = true
     @available(iOS 26.0, *) static var supportedModes: IntentModes { .foreground }
 
-    @Parameter(title: "集中する時間（分）", default: 25, inclusiveRange: (5, 180))
+    @Parameter(title: "Focus duration (min)", default: 25, inclusiveRange: (5, 180))
     var minutes: Int
-    @Parameter(title: "教科・作業", default: .unknown)
+    @Parameter(title: "Subject or Activity", default: .unknown)
     var subject: FocusSubjectOption
 
     static var parameterSummary: some ParameterSummary {
-        Summary("\(\.$subject)を\(\.$minutes)分集中する準備")
+        Summary("Prepare \(\.$minutes) min of \(\.$subject)")
     }
 
     @MainActor func perform() async throws -> some IntentResult {
         guard (5...180).contains(minutes) else {
-            throw $minutes.needsValueError("集中する時間を5〜180分で指定してください。")
+            throw $minutes.needsValueError("Choose a focus duration between 5 and 180 minutes.")
         }
         FoLogSystemRouter.shared.pending = .prepare(minutes: minutes, subject: subject.subject)
         return .result()
@@ -51,8 +51,8 @@ struct PrepareFocusIntent: AppIntent {
 }
 
 struct OpenFocusRecordsIntent: AppIntent {
-    static let title: LocalizedStringResource = "集中のログを開く"
-    static let description = IntentDescription("FoLogに保存した集中の記録を開きます。")
+    static let title: LocalizedStringResource = "Open Focus Logs"
+    static let description = IntentDescription("Opens your saved focus logs in FoLog.")
     static let openAppWhenRun = true
     @available(iOS 26.0, *) static var supportedModes: IntentModes { .foreground }
 
@@ -83,8 +83,8 @@ struct TodayFocusTotal {
 }
 
 struct GetTodayFocusIntent: AppIntent {
-    static let title: LocalizedStringResource = "今日の集中時間を確認する"
-    static let description = IntentDescription("今日開始して保存した記録の回数と時間を答えます。進行中の集中や休憩と一時停止は含みません。AIによる集中率とは異なります。")
+    static let title: LocalizedStringResource = "Check Today's Focus Time"
+    static let description = IntentDescription("Reports the count and total time of logs started and saved today. Excludes active sessions, breaks, and pauses. This differs from AI focus rate.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
     @available(iOS 26.0, *) static var supportedModes: IntentModes { .background }
 
@@ -92,25 +92,29 @@ struct GetTodayFocusIntent: AppIntent {
         let container = try FoLogStore.container.get()
         let total = try TodayFocusTotal.read(in: container.mainContext)
         if total.count == 0 {
-            return .result(value: 0, dialog: "今日保存した記録はまだありません。")
+            return .result(value: 0, dialog: "No logs saved today yet.")
         }
         if total.minutes == 0 {
-            return .result(value: 0, dialog: "今日は\(total.count)回で合計1分未満を記録しました。")
+            return .result(value: 0, dialog: "You logged \(total.count) sessions under 1 minute today.")
         }
-        return .result(value: total.minutes, dialog: "今日は\(total.count)回で合計\(total.minutes)分を記録しました。")
+        let duration = DurationCopy.minutes(total.minutes)
+        if total.count == 1 {
+            return .result(value: total.minutes, dialog: "You logged 1 session for \(duration) today.")
+        }
+        return .result(value: total.minutes, dialog: "You logged \(total.count) sessions for \(duration) today.")
     }
 }
 
 struct FoLogShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: PrepareFocusIntent(), phrases: [
-            "\(.applicationName)で集中する準備", "\(.applicationName)で集中を準備して"
-        ], shortTitle: "集中を準備", systemImageName: "timer")
+            "Prepare to focus in \(.applicationName)", "Get ready to focus with \(.applicationName)"
+        ], shortTitle: "Prepare Focus", systemImageName: "timer")
         AppShortcut(intent: GetTodayFocusIntent(), phrases: [
-            "\(.applicationName)の今日の集中時間", "\(.applicationName)で今日はどれくらい集中した"
-        ], shortTitle: "今日の集中時間", systemImageName: "clock.badge.checkmark")
+            "Today's focus time in \(.applicationName)", "How long have I focused today in \(.applicationName)"
+        ], shortTitle: "Today's Focus", systemImageName: "clock.badge.checkmark")
         AppShortcut(intent: OpenFocusRecordsIntent(), phrases: [
-            "\(.applicationName)のログを開いて", "\(.applicationName)で集中の記録を見る"
-        ], shortTitle: "ログを開く", systemImageName: "square.stack")
+            "Open logs in \(.applicationName)", "Show my focus logs in \(.applicationName)"
+        ], shortTitle: "Open Logs", systemImageName: "square.stack")
     }
 }

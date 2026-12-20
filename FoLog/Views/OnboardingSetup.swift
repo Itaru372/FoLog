@@ -2,8 +2,8 @@ import SwiftUI
 
 // A setup step: one question, then one thing to touch. Side by side when the screen is short.
 struct OnboardingStepLayout<Hero: View, Note: View>: View {
-    let title: String
-    let detail: String
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
     // The last step shows its result first and speaks after it.
     var finale = false
     @ViewBuilder let hero: Hero
@@ -69,7 +69,7 @@ struct OnboardingStepLayout<Hero: View, Note: View>: View {
 }
 
 extension OnboardingStepLayout where Note == EmptyView {
-    init(title: String, detail: String, @ViewBuilder hero: () -> Hero) {
+    init(title: LocalizedStringKey, detail: LocalizedStringKey, @ViewBuilder hero: () -> Hero) {
         self.init(title: title, detail: detail, hero: hero, note: { EmptyView() })
     }
 }
@@ -88,7 +88,7 @@ struct OnboardingNameStep: View {
 
     var body: some View {
         let short = verticalSizeClass == .compact
-        OnboardingStepLayout(title: "名前をおしえて", detail: "友だちに表示される名前です。あとで変えられます。") {
+        OnboardingStepLayout(title: "What's your name?", detail: "Shown to your friends. You can change it later.") {
             GlassEffectContainer(spacing: Space.md) {
                 VStack(spacing: Space.md) {
                     // On a short screen the avatar sits beside the field instead of above it.
@@ -112,7 +112,7 @@ struct OnboardingNameStep: View {
     }
 
     private var field: some View {
-        TextField("名前", text: $profile.name, prompt: Text("ニックネーム").foregroundStyle(.white.opacity(0.55)))
+        TextField("Name", text: $profile.name, prompt: Text("Nickname").foregroundStyle(.white.opacity(0.55)))
             .font(.title3.weight(.bold)).multilineTextAlignment(.center)
             .textContentType(.nickname).autocorrectionDisabled().submitLabel(.done)
             .focused($focused).onSubmit { focused = false }
@@ -159,7 +159,9 @@ struct OnboardingNameStep: View {
 struct AvatarSwatches: View {
     @Binding var avatar: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let colors = ["コーラル", "みどり", "イエロー", "あお"]
+    private var colors: [String] {
+        [String(localized: "Coral"), String(localized: "Green"), String(localized: "Yellow"), String(localized: "Blue")]
+    }
     var body: some View {
         HStack(spacing: Space.sm) {
             ForEach(0..<4, id: \.self) { index in
@@ -193,11 +195,11 @@ struct OnboardingModelStep: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
-        OnboardingStepLayout(title: "集中スコアと教科", detail: "撮影中の様子から、AIが教科や作業を記録します。") {
+        OnboardingStepLayout(title: "Score & Subjects", detail: "AI tags your subject and activity as you film.") {
             VStack(spacing: verticalSizeClass == .compact ? Space.sm : Space.lg) {
                 ModelViewfinder()
                 ModelDownloadControl(identifier: "onboardingDownload",
-                                     idleNote: "ダウンロードすると集中スコアが出ます。Wi-Fiがおすすめです。")
+                                     idleNote: "Download to unlock focus scores. Wi-Fi recommended.")
             }
             .frame(maxWidth: 420)
         }
@@ -248,7 +250,7 @@ private struct ModelViewfinder: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("サンプル。手元の映像に「数学」「勉強」のメモが付いている。")
+            .accessibilityLabel("Sample. A desk clip tagged Math and Study.")
     }
 
     private func chip(_ text: String, symbol: String) -> some View {
@@ -266,8 +268,7 @@ enum OnboardingGoal {
         Array(Set(stride(from: 30, through: GoalPeriod.daily.bounds.upperBound, by: 30)).union([current])).sorted()
     }
     static func spoken(_ minutes: Int) -> String {
-        if minutes < 60 { return "\(minutes)分" }
-        return minutes % 60 == 0 ? "\(minutes / 60)時間" : "\(minutes / 60)時間\(minutes % 60)分"
+        DurationCopy.hoursAndMinutes(minutes)
     }
 }
 
@@ -283,11 +284,12 @@ struct OnboardingGoalStep: View {
     }
 
     var body: some View {
-        OnboardingStepLayout(title: "1日の目標を決めよう", detail: "あとで変えられます") {
+        OnboardingStepLayout(title: "Set your daily goal", detail: "You can change it anytime") {
             VStack(spacing: Space.lg) {
                 readout
                 GoalDial(minutes: $minutes, stops: stops)
-                Text("\(session)分で約\(max(1, Int((Double(minutes) / Double(max(1, session))).rounded())))回ぶん")
+                let count = max(1, Int((Double(minutes) / Double(max(1, session))).rounded()))
+                Text("About \(count) sessions of \(session) min")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.75))
                     .monospacedDigit().contentTransition(.numericText(value: Double(minutes)))
             }
@@ -300,9 +302,15 @@ struct OnboardingGoalStep: View {
     private var readout: some View {
         let hours = Text("\(minutes / 60)").font(.display(80)).tracking(-3)
         let rest = Text("\(minutes % 60)").font(.display(80)).tracking(-3)
-        let hourUnit = Text("時間").font(.display(24)).foregroundStyle(.white.opacity(0.7))
-        let minuteUnit = Text("分").font(.display(24)).foregroundStyle(.white.opacity(0.7))
-        let text = minutes < 60 ? Text("\(rest)\(minuteUnit)") : minutes % 60 == 0 ? Text("\(hours)\(hourUnit)") : Text("\(hours)\(hourUnit)\(rest)\(minuteUnit)")
+        let hourUnit = Text("h unit").font(.display(24)).foregroundStyle(.white.opacity(0.7))
+        let minuteUnit = Text("min unit").font(.display(24)).foregroundStyle(.white.opacity(0.7))
+        let shortMinuteUnit = Text("m unit").font(.display(24)).foregroundStyle(.white.opacity(0.7))
+        let text: Text = {
+            if AppLanguage.isJapanese {
+                return minutes < 60 ? Text("\(rest)\(minuteUnit)") : minutes % 60 == 0 ? Text("\(hours)\(hourUnit)") : Text("\(hours)\(hourUnit)\(rest)\(shortMinuteUnit)")
+            }
+            return minutes < 60 ? Text("\(rest) \(minuteUnit)") : minutes % 60 == 0 ? Text("\(hours)\(hourUnit)") : Text("\(hours)\(hourUnit) \(rest)\(shortMinuteUnit)")
+        }()
         return text
             .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
             .contentTransition(.numericText(value: Double(minutes)))
@@ -371,7 +379,7 @@ struct GoalDial: View {
             if let stop, stop != minutes { minutes = stop }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("1日の目標")
+        .accessibilityLabel("Daily goal")
         .accessibilityValue(OnboardingGoal.spoken(minutes))
         .accessibilityAdjustableAction { direction in
             guard let index = stops.firstIndex(of: minutes) else { return }
@@ -397,7 +405,7 @@ struct OnboardingReadyStep: View {
     @GestureState private var pull = CGSize.zero
 
     var body: some View {
-        OnboardingStepLayout(title: "準備OK", detail: "まずは1本撮ってみよう", finale: true) {
+        OnboardingStepLayout(title: "All Set", detail: "Let's film your first session", finale: true) {
             keepsake
         } note: {
             model
@@ -454,13 +462,13 @@ struct OnboardingReadyStep: View {
         .animation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.5), value: pull)
         .dynamicTypeSize(.large)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel((profile.name.isEmpty ? "" : profile.name + "。") + "目標は1日" + OnboardingGoal.spoken(goal))
+        .accessibilityLabel(profile.name.isEmpty ? String(localized: "Daily goal: \(OnboardingGoal.spoken(goal))") : String(localized: "\(profile.name). Daily goal: \(OnboardingGoal.spoken(goal))"))
     }
 
     private var sticker: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("1日 " + OnboardingGoal.spoken(goal)).font(.system(.title3, design: .rounded, weight: .black))
-            Text("目標").font(.caption.bold())
+            Text("\(OnboardingGoal.spoken(goal)) / day").font(.system(.title3, design: .rounded, weight: .black))
+            Text("Goal").font(.caption.bold())
         }
         .foregroundStyle(Palette.onYellow)
         .padding(.horizontal, 14).padding(.vertical, 10)
@@ -475,12 +483,12 @@ struct OnboardingReadyStep: View {
         let percent = installer.progressPercent
         Group {
             if installer.installed {
-                Label("AIも準備OK", systemImage: "checkmark.circle.fill")
+                Label("AI is ready", systemImage: "checkmark.circle.fill")
             } else if installer.downloading {
-                Label("AIをダウンロード中 \(percent)%", systemImage: "arrow.down.circle")
+                Label("Downloading AI \(percent)%", systemImage: "arrow.down.circle")
                     .monospacedDigit().contentTransition(.numericText(value: Double(percent)))
             } else {
-                Label("AIはあとからでもダウンロードできます", systemImage: "arrow.down.circle")
+                Label("You can download AI later too", systemImage: "arrow.down.circle")
             }
         }
         .font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.75))

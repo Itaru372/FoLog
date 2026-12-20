@@ -148,7 +148,7 @@ extension View {
         frame(minWidth: 44, minHeight: 44).contentShape(.rect)
     }
 
-    func messageAlert(_ title: String, message: Binding<String?>, buttonTitle: String = "OK", onDismiss: (() -> Void)? = nil) -> some View {
+    func messageAlert(_ title: LocalizedStringKey, message: Binding<String?>, buttonTitle: LocalizedStringKey = "OK", onDismiss: (() -> Void)? = nil) -> some View {
         alert(title, isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } })) {
             Button(buttonTitle) { onDismiss?() }
         } message: {
@@ -269,7 +269,7 @@ struct SheetCloseButton: View {
             } else {
                 Image(systemName: "xmark")
             }
-        }.accessibilityLabel("閉じる")
+        }.accessibilityLabel("Close")
     }
 }
 
@@ -312,7 +312,7 @@ struct StepBars: View {
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: index)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("ステップ \(index + 1) / \(count)")
+        .accessibilityLabel("Step \(index + 1) of \(count)")
     }
 }
 
@@ -352,7 +352,12 @@ struct ProfileAvatar: View {
                         .background(Palette.background, in: Circle()).offset(x: size * 0.14, y: size * 0.1)
                 } else if focusing { Circle().fill(Color.green).frame(width: 13, height: 13).overlay(Circle().stroke(Palette.background, lineWidth: 2)) }
             }.accessibilityElement(children: .ignore)
-            .accessibilityLabel(name + (activity.map { "、" + $0.label } ?? (focusing ? "、集中中" : "")))
+            .accessibilityLabel(avatarAccessibilityLabel)
+    }
+    private var avatarAccessibilityLabel: String {
+        if let activity { return String(localized: "\(name), \(activity.label)") }
+        if focusing { return String(localized: "\(name), focusing") }
+        return name
     }
 }
 
@@ -367,14 +372,14 @@ struct Card<Content: View>: View {
 }
 
 struct EmptyCard: View {
-    let title: String
-    var message: String = ""
+    let title: LocalizedStringKey
+    var message: LocalizedStringKey? = nil
     var symbol = "video"
     var body: some View {
         Card {
             Image(systemName: symbol).font(.title2).foregroundStyle(Palette.secondary).accessibilityHidden(true)
             Text(title).font(.headline)
-            if !message.isEmpty { Text(message).font(.subheadline).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true).lineSpacing(3) }
+            if let message { Text(message).font(.subheadline).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true).lineSpacing(3) }
         }
     }
 }
@@ -425,7 +430,7 @@ struct SessionRow: View {
         return VStack(alignment: .leading, spacing: 5) {
             Text(session.title).font(.headline).fixedSize(horizontal: false, vertical: true)
             Text(session.startedAt, format: .dateTime.month().day().hour().minute()).font(.caption).foregroundStyle(Palette.secondary)
-            if let score = summary.score(rating: session.selfRating) { Text("集中スコア \(score) · \(summary.focusPercent ?? 0)%").font(.caption.bold()).foregroundStyle(Palette.interactive) }
+            if let score = summary.score(rating: session.selfRating) { Text("Score \(score) · \(summary.focusPercent ?? 0)%").font(.caption.bold()).foregroundStyle(Palette.interactive) }
             if let label = RatingScale.label(session.selfRating) {
                 Label(label, systemImage: RatingScale.symbol(session.selfRating)).font(.caption).foregroundStyle(Palette.secondary)
             }
@@ -470,7 +475,7 @@ struct SubjectMenu: View {
     @Binding var subject: Subject
 
     var body: some View {
-        MenuPickerRow(title: "教科・作業", selection: $subject) {
+        MenuPickerRow(title: "Subject or Activity", selection: $subject) {
             ForEach(Subject.allCases, id: \.self) { Text($0.label).tag($0) }
         }
     }
@@ -486,7 +491,7 @@ struct SettingsBadge: View {
 }
 
 struct MinuteSlider: View {
-    let title: String
+    let title: LocalizedStringResource
     @Binding var minutes: Int
     var bounds: ClosedRange<Int> = 5...180
     var step = 5
@@ -542,7 +547,7 @@ struct FocusDurationPicker: View {
                                 .foregroundStyle(.white.opacity(0.82))
                                 .contentShape(Capsule())
                         }.buttonStyle(.plain)
-                            .accessibilityLabel("\(value)分").accessibilityIdentifier("focusDuration\(value)")
+                            .accessibilityLabel(DurationCopy.minutes(value)).accessibilityIdentifier("focusDuration\(value)")
                             .accessibilityAddTraits(minutes == value ? .isSelected : [])
                     }
                 }
@@ -582,14 +587,14 @@ struct FocusDurationPicker: View {
             }
     }
     private func durationLabel(_ value: Int, width: CGFloat) -> some View {
-        Text("\(value)分").font(.system(.body, design: .rounded, weight: .bold))
+        Text(DurationCopy.minutes(value)).font(.system(.body, design: .rounded, weight: .bold))
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge).lineLimit(1).minimumScaleFactor(0.7)
             .frame(width: width, height: 48)
     }
 }
 
 struct GoalTimeControl: View {
-    let title: String
+    let title: LocalizedStringResource
     @Binding var minutes: Int
     let bounds: ClosedRange<Int>
     let step: Int
@@ -637,13 +642,11 @@ struct GoalTimeControl: View {
                     .frame(maxWidth: .infinity, minHeight: 44).padding(.horizontal, 8)
                     .foregroundStyle(minutes == value ? Palette.onYellow : Palette.ink)
                     .background(minutes == value ? Palette.yellow : Palette.background, in: Capsule())
-            }.buttonStyle(.plain).accessibilityLabel(title + " " + durationLabel(value))
+            }.buttonStyle(.plain).accessibilityLabel(String(localized: title) + " " + durationLabel(value))
                 .accessibilityAddTraits(minutes == value ? .isSelected : [])
         }
     }
     private func durationLabel(_ value: Int) -> String {
-        let hours = value / 60, remainder = value % 60
-        if hours == 0 { return "\(remainder)分" }
-        return remainder == 0 ? "\(hours)時間" : "\(hours)時間\(remainder)分"
+        DurationCopy.hoursAndMinutes(value)
     }
 }

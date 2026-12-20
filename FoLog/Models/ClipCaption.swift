@@ -13,22 +13,20 @@ enum ClipCaption {
         }
     }
     static func session(subject: Subject) -> String {
-        subject == .unknown ? "今日の記録 📚" : "\(subject.label)タイム \(emoji(subject))"
+        subject == .unknown ? String(localized: "Today's Log 📚") : String(localized: "\(subject.label) time \(emoji(subject))")
     }
     static func day(subjects: [Subject]) -> String {
         var unique: [Subject] = []
         for subject in subjects where subject != .unknown && subject != .other && !unique.contains(subject) { unique.append(subject) }
         switch unique.count {
-        case 0: return "今日の記録 📚"
-        case 1: return "今日は\(unique[0].label) \(emoji(unique[0]))"
-        case 2: return "今日は\(unique[0].label)と\(unique[1].label) 📚"
-        default: return "\(unique.prefix(2).map(\.label).joined(separator: "・"))ほか 📚"
+        case 0: return String(localized: "Today's Log 📚")
+        case 1: return String(localized: "Today: \(unique[0].label) \(emoji(unique[0]))")
+        case 2: return String(localized: "Today: \(unique[0].label) & \(unique[1].label) 📚")
+        default: return String(localized: "\(unique[0].label), \(unique[1].label) & more 📚")
         }
     }
 }
 
 func clipDuration(_ seconds: Double) -> String {
-    let minutes = max(0, Int(seconds / 60))
-    if minutes >= 60 { return minutes % 60 == 0 ? "\(minutes / 60)時間" : "\(minutes / 60)時間\(minutes % 60)分" }
-    return minutes > 0 ? "\(minutes)分" : "\(max(0, Int(seconds)))秒"
+    DurationCopy.clip(seconds)
 }

@@ -8,23 +8,23 @@ struct RecordingPreferencesView: View {
         ScrollView {
             VStack(spacing: Space.lg) {
                 Card {
-                    MinuteSlider(title: "集中する時間", minutes: $minutes, identifier: "focusMinutesSlider", symbol: "timer")
+                    MinuteSlider(title: "Focus duration", minutes: $minutes, identifier: "focusMinutesSlider", symbol: "timer")
                     Divider().padding(.vertical, 4)
-                    MinuteSlider(title: "休憩", minutes: $breakMinutes, bounds: 5...30, identifier: "breakMinutesSlider", symbol: "cup.and.saucer.fill")
+                    MinuteSlider(title: "Break", minutes: $breakMinutes, bounds: 5...30, identifier: "breakMinutesSlider", symbol: "cup.and.saucer.fill")
                 }
                 Card {
                     Toggle(isOn: $cameraEnabled) {
                         HStack(spacing: Space.sm) {
                             SettingsBadge(symbol: "video.fill")
                             VStack(alignment: .leading, spacing: Space.xs) {
-                                Text("動画を残す").font(.headline)
-                                Text("オフにすると時間だけを記録します").font(.caption).foregroundStyle(Palette.supportingText)
+                                Text("Save video").font(.headline)
+                                Text("Turn off to record time only").font(.caption).foregroundStyle(Palette.supportingText)
                             }
                         }
-                    }.tint(Palette.interactive).accessibilityLabel("動画を残す")
+                    }.tint(Palette.interactive).accessibilityLabel("Save video")
                 }
             }.padding(Space.xl).readableContent()
-        }.background(Palette.background).navigationTitle("撮影の設定").navigationBarTitleDisplayMode(.inline)
+        }.background(Palette.background).navigationTitle("Recording Settings").navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -36,8 +36,8 @@ struct FocusReturnCard: View {
                 .frame(width: 44, height: 44).background(Palette.yellow, in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text("つづきから始めよう").font(.headline)
-                Text("離れていた時間は記録に含めません")
+                Text("Pick up where you left off").font(.headline)
+                Text("Time away isn't added to your log")
                     .font(.subheadline).foregroundStyle(.white.opacity(0.75))
             }.fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)

@@ -53,9 +53,9 @@ struct RecordsView: View {
                     weeklySummary(summary.week)
                     if !summary.clipDays.isEmpty { clipStrip(summary.clipDays) }
                     VStack(alignment: .leading, spacing: Space.sm) {
-                        Text("これまでのログ").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                        Text("Past Logs").font(.title3.bold()).accessibilityAddTraits(.isHeader)
                         if summary.finished.isEmpty {
-                            EmptyCard(title: "まだログはありません", symbol: "film.stack")
+                            EmptyCard(title: "No past logs yet", symbol: "film.stack")
                         } else {
                             ForEach(summary.finished) { session in
                                 NavigationLink(value: RecordRoute.session(session.id)) {
@@ -65,23 +65,23 @@ struct RecordsView: View {
                                 }.buttonStyle(TactileSelection())
                                     .matchedTransitionSource(id: RecordRoute.session(session.id), in: zoom)
                                     .contextMenu {
-                                        Button("ログを削除", systemImage: "trash", role: .destructive) { deleting = session }
+                                        Button("Delete Log", systemImage: "trash", role: .destructive) { deleting = session }
                                     }
                                     .disabled(removing)
                                     // Asked from the row itself, so the question points at the log it is about.
-                                    .confirmationDialog("このログを削除？", isPresented: Binding(get: { deleting?.id == session.id }, set: { if !$0 { deleting = nil } }),
+                                    .confirmationDialog("Delete this log?", isPresented: Binding(get: { deleting?.id == session.id }, set: { if !$0 { deleting = nil } }),
                                                         titleVisibility: .visible) {
-                                        Button("ログを削除", role: .destructive) { delete(session) }
-                                    } message: { Text("動画と記録が消えます。元に戻せません。") }
+                                        Button("Delete Log", role: .destructive) { delete(session) }
+                                    } message: { Text("The video and log will be removed. This can't be undone.") }
                             }
                         }
                     }
                 }.padding(.horizontal, Space.lg).padding(.top, Space.xs).padding(.bottom, Space.xl).readableContent()
             }
             .background(Palette.background)
-            .navigationTitle("ログ")
+            .navigationTitle("Logs")
             .navigationDestination(for: RecordRoute.self) { route in destination(route, in: summary.finished) }
-            .messageAlert("削除できませんでした", message: $deleteError)
+            .messageAlert("Couldn't delete", message: $deleteError)
             .socialAlert(when: deleteError == nil)
         }
     }
@@ -93,11 +93,11 @@ struct RecordsView: View {
         Task {
             defer { removing = false }
             guard await social.withdrawShare(of: session, context: context) else {
-                if social.errorMessage == nil { deleteError = "共有を取り消せませんでした。少し待ってもう一度試してください。" }
+                if social.errorMessage == nil { deleteError = String(localized: "Couldn't stop sharing. Please try again in a moment.") }
                 return
             }
             do { try FocusSession.delete(session, in: context) }
-            catch { deleteError = "空き容量を確認してもう一度試してください。" }
+            catch { deleteError = String(localized: "Check available storage and try again.") }
         }
     }
 
@@ -113,7 +113,7 @@ struct RecordsView: View {
                     SessionDetailView(session: session)
                 }
             } else {
-                ContentUnavailableView("ログが見つかりません", systemImage: "film.stack")
+                ContentUnavailableView("Log not found", systemImage: "film.stack")
             }
         }
     }
@@ -123,16 +123,16 @@ struct RecordsView: View {
         let total = values.reduce(0, +)
         let maximum = max(1, values.max() ?? 0)
         return StageCard {
-            let goal = Text("目標 \(weeklyGoal)分").font(.footnote.bold()).foregroundStyle(.white.opacity(0.7))
+            let goal = Text("Goal \(DurationCopy.minutes(weeklyGoal))").font(.footnote.bold()).foregroundStyle(.white.opacity(0.7))
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("この7日間").font(.headline).fixedSize()
+                    Text("Last 7 Days").font(.headline).fixedSize()
                     Spacer(minLength: Space.xs)
                     goal.fixedSize()
                 }
-                VStack(alignment: .leading, spacing: 4) { Text("この7日間").font(.headline); goal }
+                VStack(alignment: .leading, spacing: 4) { Text("Last 7 Days").font(.headline); goal }
             }
-            Text("\(Int(total))分").font(.display(64)).tracking(-2).monospacedDigit()
+            Text(DurationCopy.minutes(Int(total))).font(.display(64)).tracking(-2).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.5)
             FocusMeter(progress: total / Double(max(1, weeklyGoal)))
             HStack(alignment: .bottom, spacing: 8) {
@@ -146,7 +146,7 @@ struct RecordsView: View {
                     }.frame(maxWidth: .infinity)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text(date, format: .dateTime.month().day()))
-                        .accessibilityValue("\(Int(value))分")
+                        .accessibilityValue(DurationCopy.minutes(Int(value)))
                 }
             }.frame(minHeight: 88, alignment: .bottom).padding(.top, Space.xs)
         }
@@ -155,7 +155,7 @@ struct RecordsView: View {
     // Days line up like frames on a strip of film.
     private func clipStrip(_ days: [RecordsSummary.ClipDay]) -> some View {
         VStack(alignment: .leading, spacing: Space.sm) {
-            Text("動画").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+            Text("Clips").font(.title3.bold()).accessibilityAddTraits(.isHeader)
             ScrollView(.horizontal) {
                 LazyHStack(spacing: Space.sm) {
                     ForEach(days) { day in
@@ -217,14 +217,14 @@ struct SessionDetailView: View {
                             }
                             .clipShape(.rect(cornerRadius: Radius.xl))
                             .matchedTransitionSource(id: session.id, in: zoom)
-                    }.buttonStyle(TactileSelection()).accessibilityLabel("動画を再生")
+                    }.buttonStyle(TactileSelection()).accessibilityLabel("Play video")
                 }
                 FocusReportView(session: session, rating: session.selfRating, downloadedHere: downloadedHere)
                 Card {
                     HStack {
-                        Text("自分の実感").font(.headline)
+                        Text("How it felt").font(.headline)
                         Spacer()
-                        Text(RatingScale.label(session.selfRating) ?? "まだ").font(.subheadline.weight(.semibold))
+                        Text(RatingScale.label(session.selfRating) ?? String(localized: "Not yet")).font(.subheadline.weight(.semibold))
                             .foregroundStyle(session.selfRating == nil ? Palette.secondary : Palette.interactive)
                     }
                     RatingPicker(rating: $session.selfRating, track: Palette.background).padding(.top, Space.xs)
@@ -234,7 +234,7 @@ struct SessionDetailView: View {
                     SessionSharingCard(session: session, identity: identity).id(identity)
                 }
                 if !session.observations.isEmpty {
-                    Text("AIの判定").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                    Text("AI checks").font(.title3.bold()).accessibilityAddTraits(.isHeader)
                 }
                 ForEach(session.observations.sorted { $0.offset < $1.offset }) { observation in
                     Button { selected = observation } label: {
@@ -249,14 +249,14 @@ struct SessionDetailView: View {
                             Image(systemName: "pencil").font(.caption).foregroundStyle(Palette.secondary).accessibilityHidden(true)
                         }.padding(Space.md).frame(maxWidth: .infinity, alignment: .leading)
                             .background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
-                    }.buttonStyle(.plain).accessibilityHint("判定を直す")
+                    }.buttonStyle(.plain).accessibilityHint("Edit check")
                 }
             }.padding(Space.lg).readableContent()
         }.background(Palette.background).navigationTitle(session.title).navigationBarTitleDisplayMode(.inline)
         .onChange(of: installer.installed) { _, installed in downloadedHere = installed }
-        .onChange(of: session.selfRating) { _, _ in do { try context.save() } catch { errorMessage = "保存できませんでした。" } }
+        .onChange(of: session.selfRating) { _, _ in do { try context.save() } catch { errorMessage = String(localized: "Couldn't save.") } }
         .sheet(item: $selected) { observation in CorrectionView(observation: observation) }
-        .messageAlert("保存について", message: $errorMessage)
+        .messageAlert("Saving", message: $errorMessage)
         .socialAlert(when: errorMessage == nil)
     }
 }
@@ -280,26 +280,26 @@ private struct SessionSharingCard: View {
     var body: some View {
         let status = social.shareStatus(identity, jobs: pendingJobs)
         Card {
-            Text("友だちに見せる").font(.headline)
-            Text("見えるのは時間と教科だけです。動画やスコアは送りません。").font(.caption).foregroundStyle(Palette.secondary)
+            Text("Share with friends").font(.headline)
+            Text("Friends only see your time and subject. Videos and scores aren't sent.").font(.caption).foregroundStyle(Palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             switch status {
             case .checking:
-                ProgressView("共有状況を確認中").font(.subheadline)
+                ProgressView("Checking sharing status").font(.subheadline)
             case .unavailable, .unshared:
                 if status == .unavailable {
-                    Text("共有状況を確認できませんでした。").font(.caption).foregroundStyle(Palette.secondary)
-                    Button("もう一度確認") { refreshID = UUID() }.tapTarget()
+                    Text("Couldn't check sharing status.").font(.caption).foregroundStyle(Palette.secondary)
+                    Button("Check Again") { refreshID = UUID() }.tapTarget()
                 }
-                Button("このログを共有") {
+                Button("Share This Log") {
                     social.errorMessage = nil
                     social.enqueue(session, identity: identity, context: context)
                 }.buttonStyle(SolidButton()).disabled(unsharing)
             case .pending, .shared:
                 let pending = status == .pending
-                Label(pending ? "送信待ち" : "共有中", systemImage: pending ? "clock.fill" : "checkmark.circle.fill")
+                Label(pending ? String(localized: "Waiting to send") : String(localized: "Shared"), systemImage: pending ? "clock.fill" : "checkmark.circle.fill")
                     .font(.subheadline.bold()).foregroundStyle(pending ? Palette.secondary : Palette.interactive)
-                Button(unsharing ? "取り消し中…" : "共有をやめる") {
+                Button(unsharing ? String(localized: "Removing…") : String(localized: "Stop Sharing")) {
                     unsharing = true; social.errorMessage = nil
                     Task { await social.unshare(identity, context: context); unsharing = false }
                 }.tapTarget().disabled(unsharing)
@@ -320,32 +320,32 @@ struct CorrectionView: View {
         NavigationStack {
             ScrollView {
                 Card {
-                    MenuPickerRow(title: "集中の状態", selection: $focusState) {
+                    MenuPickerRow(title: "Focus state", selection: $focusState) {
                         ForEach(FocusState.allCases, id: \.self) { Label($0.label, systemImage: $0.symbol).tag($0) }
                     }
                     Divider()
-                    MenuPickerRow(title: "活動", selection: $activity) {
+                    MenuPickerRow(title: "Activity", selection: $activity) {
                         ForEach(Activity.allCases, id: \.self) { Label($0.label, systemImage: $0.symbol).tag($0) }
                     }
                     Divider()
                     SubjectMenu(subject: $subject)
                 }
                 .padding(Space.lg).readableContent()
-                Text("変更は自分の記録に反映されます").font(.footnote).foregroundStyle(Palette.secondary)
+                Text("Changes apply to your personal log.").font(.footnote).foregroundStyle(Palette.secondary)
             }
-            .navigationTitle("記録を訂正").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Edit Log").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("保存") { save() } }
-                ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
         }
         .presentationDetents([.medium, .large])
         .onAppear { focusState = observation.focusState; activity = Activity(rawValue: observation.activity) ?? .unknown; subject = Subject(rawValue: observation.subject) ?? .unknown }
-        .messageAlert("お知らせ", message: $errorMessage)
+        .messageAlert("Notice", message: $errorMessage)
     }
     private func save() {
         observation.activity = activity.rawValue; observation.subject = subject.rawValue; observation.source = "manual"
         observation.focusStateRaw = focusState.rawValue; observation.focusReasonRaw = FocusReason.manual.rawValue
-        do { try context.save(); dismiss() } catch { errorMessage = "保存できませんでした。" }
+        do { try context.save(); dismiss() } catch { errorMessage = String(localized: "Couldn't save.") }
     }
 }

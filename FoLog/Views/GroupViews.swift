@@ -28,10 +28,10 @@ struct CreateGroupView: View {
     }
     private var title: String {
         switch page {
-        case .overview: "グループをつくる"
-        case .name: "グループ名"
-        case .emoji, .customEmoji: "絵文字を選ぶ"
-        case .friends: "友だちを選ぶ"
+        case .overview: String(localized: "New Group")
+        case .name: String(localized: "Group Name")
+        case .emoji, .customEmoji: String(localized: "Choose Emoji")
+        case .friends: String(localized: "Choose Friends")
         }
     }
     private var compact: Bool { verticalSizeClass == .compact || typeSize.isAccessibilitySize }
@@ -53,15 +53,15 @@ struct CreateGroupView: View {
             switch page {
             case .overview: overview
             case .name:
-                TextField("グループ名", text: $name)
+                TextField("Group Name", text: $name)
                     .focused($enteringText).submitLabel(.done).onSubmit { goBack() }
                     .padding(18).background(Palette.surface, in: .rect(cornerRadius: 18))
                     .accessibilityIdentifier("groupNameField")
                     .onChange(of: name) { name = String(name.prefix(30)) }
-                Button("完了") { goBack() }.buttonStyle(SocialDialogAction()).accessibilityIdentifier("finishGroupName")
+                Button("Done") { goBack() }.buttonStyle(SocialDialogAction()).accessibilityIdentifier("finishGroupName")
             case .emoji: emojiPicker
             case .customEmoji:
-                TextField("絵文字", text: $customEmoji)
+                TextField("Emoji", text: $customEmoji)
                     .font(.largeTitle).multilineTextAlignment(.center).focused($enteringText)
                     .autocorrectionDisabled().submitLabel(.done)
                     .padding(18).background(Palette.surface, in: .rect(cornerRadius: 18))
@@ -72,7 +72,7 @@ struct CreateGroupView: View {
                         } else if !customEmoji.isEmpty { customEmoji = "" }
                     }
                     .onSubmit { enteringText = false; page = .overview }
-                Button("完了") { enteringText = false; page = .overview }
+                Button("Done") { enteringText = false; page = .overview }
                     .buttonStyle(SocialDialogAction()).accessibilityIdentifier("finishGroupEmoji")
             case .friends: friendPicker
             }
@@ -84,7 +84,7 @@ struct CreateGroupView: View {
         .onChange(of: compact) { friendPage = 0; emojiPage = 0 }
         .onChange(of: social.friends.count) { friendPage = min(friendPage, friendPageCount - 1) }
         .onChange(of: emojis) { emojiPage = min(emojiPage, emojiPageCount - 1) }
-        .socialAlert("つくれませんでした")
+        .socialAlert("Couldn't create group")
     }
     // The group's face first: its emoji and name read as one card, the way it will appear in the list.
     private var overview: some View {
@@ -99,10 +99,10 @@ struct CreateGroupView: View {
                                 .frame(width: 30, height: 30).background(Palette.cobalt, in: Circle())
                                 .overlay(Circle().strokeBorder(Palette.background, lineWidth: 2)).offset(x: 6, y: 6)
                         }
-                }.accessibilityLabel("絵文字を選ぶ").accessibilityIdentifier("chooseGroupEmoji").accessibilityValue(emoji)
+                }.accessibilityLabel("Choose Emoji").accessibilityIdentifier("chooseGroupEmoji").accessibilityValue(emoji)
                 Button { page = .name } label: {
                     HStack(spacing: 6) {
-                        Text(name.isEmpty ? "グループ名" : name).font(.title3.bold()).lineLimit(2).multilineTextAlignment(.center)
+                        Text(name.isEmpty ? String(localized: "Group Name") : name).font(.title3.bold()).lineLimit(2).multilineTextAlignment(.center)
                             .foregroundStyle(name.isEmpty ? Palette.secondary : Palette.ink)
                         Image(systemName: "pencil").font(.footnote.bold()).foregroundStyle(Palette.secondary)
                     }.frame(maxWidth: compact ? .infinity : nil, minHeight: 48, alignment: compact ? .leading : .center)
@@ -112,7 +112,7 @@ struct CreateGroupView: View {
             Button { page = .friends } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "person.2.fill").frame(width: 24).foregroundStyle(Palette.interactive)
-                    Text(selected.isEmpty ? "友だちを選ぶ" : "\(selected.count)人を選択中").font(.body.weight(.semibold))
+                    Text(selected.isEmpty ? String(localized: "Choose Friends") : String(localized: "\(selected.count) selected")).font(.body.weight(.semibold))
                     Spacer(minLength: 4)
                     HStack(spacing: -8) {
                         ForEach(social.friends.filter { selected.contains($0.id) }.prefix(3)) { friend in
@@ -124,8 +124,8 @@ struct CreateGroupView: View {
                 }.padding(16).frame(minHeight: 54).background(Palette.surface.opacity(0.7), in: .rect(cornerRadius: Radius.md))
                     .contentShape(.rect(cornerRadius: Radius.md))
             }.accessibilityIdentifier("chooseGroupFriends")
-                .accessibilityLabel(selected.isEmpty ? "友だちを選ぶ" : "友だちを選ぶ、\(selected.count)人")
-            Button(working ? "つくっています…" : "つくる") { create() }
+                .accessibilityLabel(selected.isEmpty ? String(localized: "Choose Friends") : String(localized: "Choose Friends, \(selected.count) selected"))
+            Button(working ? String(localized: "Creating…") : String(localized: "Create")) { create() }
                 .buttonStyle(SocialDialogAction())
                 .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || working || previewing)
                 .accessibilityIdentifier("submitCreateGroup")
@@ -144,7 +144,7 @@ struct CreateGroupView: View {
             SocialPageControls(page: $emojiPage, count: emojiPageCount)
             if allowsCustomEmoji {
                 Button { customEmoji = ""; page = .customEmoji } label: {
-                    SocialDialogRow(title: "絵文字を入力", symbol: "face.smiling")
+                    SocialDialogRow(title: "Type Emoji", symbol: "face.smiling")
                 }.accessibilityIdentifier("enterCustomGroupEmoji")
             }
         }
@@ -152,7 +152,7 @@ struct CreateGroupView: View {
     private var friendPicker: some View {
         VStack(spacing: 12) {
             if social.friends.isEmpty {
-                Text("友だちはまだいません").foregroundStyle(Palette.secondary).frame(maxWidth: .infinity, minHeight: 54)
+                Text("No friends yet").foregroundStyle(Palette.secondary).frame(maxWidth: .infinity, minHeight: 54)
             }
             ForEach(Array(social.friends.dropFirst(min(friendPage, friendPageCount - 1) * pageSize).prefix(pageSize))) { friend in
                 let included = selected.contains(friend.id)
@@ -173,7 +173,7 @@ struct CreateGroupView: View {
                     .disabled(!included && selected.count >= 29)
             }
             SocialPageControls(page: $friendPage, count: friendPageCount)
-            Button(selected.isEmpty ? "OK" : "\(selected.count)人でOK") { page = .overview }
+            Button(selected.isEmpty ? String(localized: "Done") : String(localized: "Done (\(selected.count))")) { page = .overview }
                 .buttonStyle(SocialDialogAction()).accessibilityIdentifier("finishGroupFriends")
         }
     }
@@ -249,25 +249,25 @@ struct GroupDetailView: View {
                         Text(group.emoji).font(.system(size: 44)).frame(width: 80, height: 80).background(Palette.butter, in: .rect(cornerRadius: Radius.lg))
                         VStack(alignment: .leading, spacing: 4) {
                             Text(group.name).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
-                            if loaded { Text("\(members.count)人のグループ").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.75)) }
-                            else if !membersRefreshFailed { ProgressView().tint(.white).accessibilityLabel("読み込み中") }
+                            if loaded { Text("Group of \(members.count)").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.75)) }
+                            else if !membersRefreshFailed { ProgressView().tint(.white).accessibilityLabel("Loading") }
                         }
                         Spacer(minLength: 0)
                         Menu {
-                            Button("グループ名を報告", systemImage: "exclamationmark.bubble") { reportingGroupName = true }
+                            Button("Report Group Name", systemImage: "exclamationmark.bubble") { reportingGroupName = true }
                         } label: {
                             Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(.white)
                                 .frame(width: 44, height: 44).contentShape(.rect)
-                        }.accessibilityLabel("グループのメニュー").disabled(previewing)
+                        }.accessibilityLabel("Group menu").disabled(previewing)
                     }
                     let active = members.filter { $0.currentActivity?.countsAsFocusing == true }.count
                     if loaded, active > 0 {
-                        Label("いま\(active)人が集中中", systemImage: "dot.radiowaves.left.and.right").font(.subheadline.bold())
+                        Label("\(active) focusing now", systemImage: "dot.radiowaves.left.and.right").font(.subheadline.bold())
                             .foregroundStyle(Palette.yellow).padding(.top, Space.xs)
                     }
                 }
                 if membersRefreshFailed {
-                    Label("メンバーを更新できませんでした", systemImage: "arrow.clockwise")
+                    Label("Couldn't refresh members", systemImage: "arrow.clockwise")
                         .font(.footnote).foregroundStyle(Palette.secondary)
                 }
                 if !members.isEmpty {
@@ -275,7 +275,7 @@ struct GroupDetailView: View {
                         ForEach(members) { member in
                             HStack(spacing: Space.sm) {
                                 Button { selectedActivity = member.currentActivity } label: { ProfileAvatar(name: member.display_name, style: member.avatar, activity: member.currentActivity, size: 44) }
-                                    .buttonStyle(TactileSelection()).accessibilityHint("絵文字の意味を見る")
+                                    .buttonStyle(TactileSelection()).accessibilityHint("See what this emoji means")
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(member.display_name).font(.headline)
                                     if let activity = member.currentActivity {
@@ -283,13 +283,13 @@ struct GroupDetailView: View {
                                     }
                                 }
                                 Spacer()
-                                if member.id == social.userID { Text("自分").font(.caption).foregroundStyle(Palette.secondary).padding(.trailing, Space.xs) }
+                                if member.id == social.userID { Text("You").font(.caption).foregroundStyle(Palette.secondary).padding(.trailing, Space.xs) }
                                 else {
                                     Menu {
-                                        Button("ブロック", role: .destructive) { blocking = member }
-                                        Button("問題を報告") { reporting = member }
+                                        Button("Block", role: .destructive) { blocking = member }
+                                        Button("Report") { reporting = member }
                                     } label: { Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Palette.secondary).frame(width: 44, height: 44).contentShape(.rect) }
-                                        .accessibilityLabel("\(member.display_name)のメニュー").disabled(previewing)
+                                        .accessibilityLabel("\(member.display_name) menu").disabled(previewing)
                                 }
                             }.padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 10)
                             if member.id != members.last?.id { Divider().padding(.leading, 70) }
@@ -297,43 +297,43 @@ struct GroupDetailView: View {
                     }.background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
                 }
                 VStack(alignment: .leading, spacing: Space.sm) {
-                    Text("みんなのログ").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-                    if loaded && cards.isEmpty { Text("ログはまだありません").font(.subheadline).foregroundStyle(Palette.secondary) }
+                    Text("Friends' Logs").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                    if loaded && cards.isEmpty { Text("No logs yet").font(.subheadline).foregroundStyle(Palette.secondary) }
                     ForEach(cards) { card in SharedLogCard(card: card, previewing: previewing) }
                 }
                 if let invite {
                     Card {
-                        Text("メンバーを招待").font(.title3.bold())
+                        Text("Invite Members").font(.title3.bold())
                         InviteQRCode(invite: invite).frame(maxWidth: .infinity)
-                        Text("24時間以内に1人だけ使えます。使うと無効になります。").font(.footnote).foregroundStyle(Palette.secondary)
-                        ShareLink(item: invite.url) { Label("リンクを送る", systemImage: "square.and.arrow.up") }.buttonStyle(SolidButton())
+                        Text("Valid for 24 hours and 1 use. Expires after it's used.").font(.footnote).foregroundStyle(Palette.secondary)
+                        ShareLink(item: invite.url) { Label("Send Link", systemImage: "square.and.arrow.up") }.buttonStyle(SolidButton())
                     }
                 }
                 VStack(spacing: Space.xs) {
-                    Button(working ? "招待をつくっています…" : "メンバーを招待") {
+                    Button(working ? String(localized: "Creating invite…") : String(localized: "Invite Members")) {
                         working = true
-                        Task { do { invite = try await social.createGroupInvite(group.id) } catch { self.error = error.localizedDescription }; working = false }
+                        Task { do { invite = try await social.createGroupInvite(group.id) } catch { self.error = SocialError.userMessage(for: error) }; working = false }
                     }.buttonStyle(PrimaryButton()).disabled(working || previewing)
-                    Button("グループを抜ける", role: .destructive) { leaving = true }.frame(maxWidth: .infinity, minHeight: 44).disabled(working || previewing)
+                    Button("Leave Group", role: .destructive) { leaving = true }.frame(maxWidth: .infinity, minHeight: 44).disabled(working || previewing)
                 }
                 if let error { Text(error).font(.footnote).foregroundStyle(Palette.secondary) }
             }.padding(.horizontal, Space.lg).padding(.bottom, Space.xl).readableContent()
-        }.background(Palette.background).navigationTitle("グループ").navigationBarTitleDisplayMode(.inline)
+        }.background(Palette.background).navigationTitle("Group").navigationBarTitleDisplayMode(.inline)
             .task { if previewing { members = social.friends; loaded = true } else { while !Task.isCancelled { await reload(); try? await Task.sleep(for: .seconds(20)) } } }
             .refreshable { if !previewing { await reload() } }
-            .confirmationDialog("グループを抜ける？", isPresented: $leaving, titleVisibility: .visible) {
-                Button("グループを抜ける", role: .destructive) { working = true; Task { if await social.leaveGroup(group.id) { dismiss() }; working = false } }
-            } message: { Text("このグループのログと活動が見えなくなります。自分の記録は残ります。") }
-            .confirmationDialog("\(blocking?.display_name ?? "")さんをブロックする？", isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), titleVisibility: .visible, presenting: blocking) { member in
-                Button("ブロック", role: .destructive) { Task { await social.block(member); await reload() } }
-            } message: { _ in Text("おたがいのログと活動が見えなくなります。") }
-            .confirmationDialog("\(reporting?.display_name ?? "")さんについて報告する？", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible, presenting: reporting) { member in
-                Button("問題を報告") { Task { await social.report(member) } }
+            .confirmationDialog("Leave group?", isPresented: $leaving, titleVisibility: .visible) {
+                Button("Leave Group", role: .destructive) { working = true; Task { if await social.leaveGroup(group.id) { dismiss() }; working = false } }
+            } message: { Text("You won't see this group's logs or activity. Your own logs will stay saved.") }
+            .confirmationDialog("Block \(blocking?.display_name ?? "")?", isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), titleVisibility: .visible, presenting: blocking) { member in
+                Button("Block", role: .destructive) { Task { await social.block(member); await reload() } }
+            } message: { _ in Text("You won't see each other's logs or activity.") }
+            .confirmationDialog("Report \(reporting?.display_name ?? "")?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible, presenting: reporting) { member in
+                Button("Report") { Task { await social.report(member) } }
             }
-            .confirmationDialog("グループ名を報告する？", isPresented: $reportingGroupName, titleVisibility: .visible) {
-                Button("報告する") { Task { await social.reportGroupName(group) } }
+            .confirmationDialog("Report group name?", isPresented: $reportingGroupName, titleVisibility: .visible) {
+                Button("Report") { Task { await social.reportGroupName(group) } }
             }
-            .alert("いまの活動", isPresented: Binding(get: { selectedActivity != nil }, set: { if !$0 { selectedActivity = nil } })) { Button("OK") { selectedActivity = nil } } message: { Text("\(selectedActivity?.emoji ?? "") \(selectedActivity?.label ?? "")\nAIの推定は目安です。") }
+            .alert("Current Activity", isPresented: Binding(get: { selectedActivity != nil }, set: { if !$0 { selectedActivity = nil } })) { Button("OK") { selectedActivity = nil } } message: { Text(String(localized: "\(selectedActivity?.emoji ?? "") \(selectedActivity?.label ?? "")\nAI estimates are approximate.")) }
             .socialAlert()
     }
     private func reload() async {

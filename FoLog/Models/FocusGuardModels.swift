@@ -4,7 +4,7 @@ enum FocusReminderMode: String, CaseIterable, Identifiable {
     case off, gentle, frequent
     var id: String { rawValue }
     var label: String {
-        switch self { case .off: "オフ"; case .gentle: "控えめ"; case .frequent: "こまめ" }
+        switch self { case .off: String(localized: "Off"); case .gentle: String(localized: "Gentle"); case .frequent: String(localized: "Frequent") }
     }
     var delays: [TimeInterval] {
         switch self {
@@ -15,9 +15,9 @@ enum FocusReminderMode: String, CaseIterable, Identifiable {
     }
     var explanation: String {
         switch self {
-        case .off: "戻る通知は送りません"
-        case .gentle: "離れて30秒後から最大3回送ります。戻ると止まります。"
-        case .frequent: "離れて10秒後から最大6回送ります。戻ると止まります。"
+        case .off: String(localized: "No return reminders will be sent.")
+        case .gentle: String(localized: "Sends up to 3 reminders starting 30 sec after you leave. Stops when you return.")
+        case .frequent: String(localized: "Sends up to 6 reminders starting 10 sec after you leave. Stops when you return.")
         }
     }
 }

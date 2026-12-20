@@ -122,7 +122,7 @@ private struct AuthSession: Codable {
             try acceptAuth(data)
             await refresh()
         } catch {
-            if (error as? ASWebAuthenticationSessionError)?.code != .canceledLogin { errorMessage = error.localizedDescription }
+            if (error as? ASWebAuthenticationSessionError)?.code != .canceledLogin { errorMessage = SocialError.userMessage(for: error) }
         }
     }
     func handleAuthenticationURL(_ url: URL) -> Bool { webAuthentication.handleCallback(url) }
@@ -251,13 +251,13 @@ private struct AuthSession: Codable {
         do {
             let data = try await request("/rest/v1/rpc/create_invite", method: "POST", object: [:])
             inviteCode = try decoder.decode(String.self, from: data)
-        } catch { errorMessage = error.localizedDescription }
+        } catch { errorMessage = SocialError.userMessage(for: error) }
     }
     func redeem(_ code: String) async {
         do { let data = try await request("/rest/v1/rpc/redeem_invite", method: "POST", object: ["invite_code": code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()]); guard try decoder.decode(Bool.self, from: data) else { throw SocialError.failed(409) }; errorMessage = nil; await refresh() }
-        catch { errorMessage = error.localizedDescription }
+        catch { errorMessage = SocialError.userMessage(for: error) }
     }
-    private static let defaultServerProfile = LocalProfile(name: "ともだち", avatar: 0)
+    private static let defaultServerProfile = LocalProfile(name: "ともだち", avatar: 0) // l10n-ignore: server-default
 
     private func writeProfile(_ profile: LocalProfile, account: UUID, onlyIfUnset: Bool = false) async throws {
         let initial = Self.defaultServerProfile
@@ -294,7 +294,8 @@ private struct AuthSession: Codable {
             profile = try await readProfile(account: account)
         }
         if userID == account, !LocalProfile.hasSavedProfile(userID: account, defaults: defaults) {
-            profile.save(userID: account, defaults: defaults)
+            let stored = profile == Self.defaultServerProfile ? LocalProfile(name: "", avatar: profile.avatar) : profile
+            stored.save(userID: account, defaults: defaults)
         }
     }
     private func readProfile(account: UUID) async throws -> LocalProfile {
@@ -316,7 +317,7 @@ private struct AuthSession: Codable {
             do {
                 _ = try await request("/rest/v1/rpc/ensure_profile", method: "POST", object: [:])
                 try await writeProfile(sanitized, account: account)
-            } catch { errorMessage = error.localizedDescription; return false }
+            } catch { errorMessage = SocialError.userMessage(for: error); return false }
             guard userID == account else { return false }
             profileSyncFailed = false
         }
@@ -348,7 +349,7 @@ private struct AuthSession: Codable {
             let id = try decoder.decode(UUID.self, from: data)
             await refresh()
             return id
-        } catch { errorMessage = error.localizedDescription; return nil }
+        } catch { errorMessage = SocialError.userMessage(for: error); return nil }
     }
     func supportsCustomGroupEmoji() async -> Bool {
         guard userID != nil,
@@ -371,7 +372,7 @@ private struct AuthSession: Codable {
             let data = try await request("/rest/v1/rpc/" + endpoint, method: "POST", object: ["invite_code": invite.code])
             guard try decoder.decode(Bool.self, from: data) else { throw SocialError.failed(409) }
             await refresh(); return true
-        } catch { errorMessage = error.localizedDescription; return false }
+        } catch { errorMessage = SocialError.userMessage(for: error); return false }
     }
     func respond(to invitation: GroupInvitation, accept: Bool) async -> Bool {
         errorMessage = nil
@@ -382,19 +383,19 @@ private struct AuthSession: Codable {
                 await refresh()
                 if invitationsLoaded {
                     errorMessage = groupInvitations.contains(where: { $0.group_id == invitation.group_id })
-                        ? "グループの人数か参加できる数が上限です。" : "この招待は使えなくなりました。"
+                        ? String(localized: "This group is full or you reached the group limit.") : String(localized: "This invite is no longer available.")
                 } else { errorMessage = SocialError.failed(0).localizedDescription }
                 return false
             }
             groupInvitations.removeAll { $0.group_id == invitation.group_id }
             await refresh(); return true
-        } catch { errorMessage = error.localizedDescription; await refresh(); return false }
+        } catch { errorMessage = SocialError.userMessage(for: error); await refresh(); return false }
     }
     func leaveGroup(_ id: UUID) async -> Bool {
         do {
             _ = try await request("/rest/v1/rpc/leave_group", method: "POST", object: ["target_group": id.uuidString])
             await refresh(); return true
-        } catch { errorMessage = error.localizedDescription; return false }
+        } catch { errorMessage = SocialError.userMessage(for: error); return false }
     }
     private func queuedCard(_ job: ShareJob) -> SharedCard? {
         try? decoder.decode(SharedCard.self, from: job.payload)
@@ -464,7 +465,7 @@ private struct AuthSession: Codable {
             do { try context.save() }
             catch { context.delete(job); throw error }
             Task { await flush(context) }
-        } catch { errorMessage = "共有の準備ができませんでした。" }
+        } catch { errorMessage = String(localized: "Couldn't prepare sharing.") }
     }
     func flush(_ context: ModelContext) async {
         guard available, let account = userID, !signingOut else { return }
@@ -528,7 +529,7 @@ private struct AuthSession: Codable {
             await refresh()
             return true
         } catch {
-            if userID == identity.account { errorMessage = "共有を取り消せませんでした。接続してからもう一度試してください。" }
+            if userID == identity.account { errorMessage = String(localized: "Couldn't stop sharing. Check your connection and try again.") }
             return false
         }
     }
@@ -541,13 +542,13 @@ private struct AuthSession: Codable {
             let owners = Set((log.shareOwnerIDs ?? []) + queued.map(\.user_id))
             let account = userID
             if owners.contains(where: { $0 != account }) {
-                errorMessage = "共有したアカウントでログインし、共有をやめてから削除してください。"
+                errorMessage = String(localized: "Sign in to the account that shared this log and stop sharing before deleting it.")
                 return false
             }
             let needsLegacyCheck = log.shareHistoryTracked != true || log.shared
             if !needsLegacyCheck && owners.isEmpty { return true }
             guard let account else {
-                errorMessage = "このログは共有状況の確認が必要です。ログインしてから削除してください。"
+                errorMessage = String(localized: "Sign in to check this log's sharing status before deleting it.")
                 return false
             }
             let identity = ShareIdentity(sessionID: log.id, account: account)
@@ -559,12 +560,12 @@ private struct AuthSession: Codable {
                                          object: ["target_log": log.id.uuidString], account: account)
             guard userID == account, !signingOut else { return false }
             if try decoder.decode(Bool.self, from: data) {
-                errorMessage = "まだ共有されています。共有したアカウントで「共有したログ」を開き、共有を取り消してください。"
+                errorMessage = String(localized: "This log is still shared. Open Shared Logs on the account that shared it and stop sharing.")
                 return false
             }
             return true
         } catch {
-            errorMessage = "共有状況を確認できませんでした。もう一度試してください。"
+            errorMessage = String(localized: "Couldn't check sharing status. Please try again.")
             return false
         }
     }
@@ -591,7 +592,7 @@ private struct AuthSession: Codable {
             await refresh()
             return true
         } catch {
-            errorMessage = "共有を取り消せませんでした。もう一度試してください。"
+            errorMessage = String(localized: "Couldn't stop sharing. Please try again.")
             return false
         }
     }
@@ -619,7 +620,7 @@ private struct AuthSession: Codable {
     }
     func block(_ friend: FriendProfile) async {
         do { _ = try await request("/rest/v1/rpc/block_friend", method: "POST", object: ["target_id": friend.id.uuidString]); await refresh() }
-        catch { errorMessage = error.localizedDescription }
+        catch { errorMessage = SocialError.userMessage(for: error) }
     }
     func blockedUsers() async throws -> [FriendProfile] {
         let data = try await request("/rest/v1/rpc/blocked_list", method: "POST", object: [:])
@@ -628,22 +629,22 @@ private struct AuthSession: Codable {
     func unblock(_ user: FriendProfile) async -> Bool {
         errorMessage = nil
         do { _ = try await request("/rest/v1/rpc/unblock_user", method: "POST", object: ["target": user.id.uuidString]); await refresh(); return true }
-        catch { errorMessage = error.localizedDescription; return false }
+        catch { errorMessage = SocialError.userMessage(for: error); return false }
     }
     func report(_ friend: FriendProfile) async {
-        await sendReport(target: "target_id", id: friend.id, reason: "プロフィール・交流についての報告")
+        await sendReport(target: "target_id", id: friend.id, reason: "User profile or interaction report")
     }
     func reportGroupName(_ group: FriendGroup) async {
-        await sendReport(target: "group_id", id: group.id, reason: "グループ名についての報告")
+        await sendReport(target: "group_id", id: group.id, reason: "Group name report")
     }
     private func sendReport(target: String, id: UUID, reason: String) async {
         guard let account = userID else { return }
         do {
             _ = try await request("/rest/v1/reports", method: "POST",
                                   object: ["reporter_id": account.uuidString, target: id.uuidString, "reason": reason], account: account)
-            errorMessage = "報告を送信しました。"
+            errorMessage = String(localized: "Report sent.")
         }
-        catch { errorMessage = error.localizedDescription }
+        catch { errorMessage = SocialError.userMessage(for: error) }
     }
     func signOut(context: ModelContext) async {
         guard let account = userID, !signingOut else { return }
@@ -695,7 +696,7 @@ private struct AuthSession: Codable {
             }
             return true
         } catch {
-            if (error as? ASWebAuthenticationSessionError)?.code != .canceledLogin { errorMessage = error.localizedDescription }
+            if (error as? ASWebAuthenticationSessionError)?.code != .canceledLogin { errorMessage = SocialError.userMessage(for: error) }
             return false
         }
     }

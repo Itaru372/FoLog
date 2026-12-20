@@ -23,7 +23,7 @@ final class DesignCaptureUITests: XCTestCase {
 
     private func launch(_ arguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = arguments
+        app.launchArguments = arguments.contains("-AppleLanguages") ? arguments : ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + arguments
         app.launch()
         return app
     }
@@ -356,6 +356,52 @@ final class DesignCaptureUITests: XCTestCase {
         sleep(1)
         shot("island-midway-3-expanded")
         app.terminate()
+    }
+
+    func testLocalizationScreens() {
+        for (lang, locale) in [("en", "en_US"), ("ja", "ja_JP")] {
+            let base = ["-AppleLanguages", "(\(lang))", "-AppleLocale", locale, "--ui-test", "-folog.profile.local.name", ""]
+            let preview = base + ["--design-preview", "--reset-controls"]
+            let isJa = lang == "ja"
+
+            var app = launch(base)
+            XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 15))
+            sleep(1); shot("loc-\(lang)-1-onboarding")
+            app.terminate()
+
+            app = launch(preview)
+            XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 15))
+            sleep(1); shot("loc-\(lang)-2-home")
+            app.buttons["startFocus"].tap()
+            XCTAssertTrue(app.staticTexts["focusTimer"].waitForExistence(timeout: 10))
+            sleep(1); shot("loc-\(lang)-3-focus")
+            app.terminate()
+
+            app = launch(preview + ["--design-reflection"])
+            let rating = app.buttons[isJa ? "集中の実感 4、5段階中" : "Focus rating 4 of 5"]
+            XCTAssertTrue(rating.waitForExistence(timeout: 15))
+            rating.tap(); sleep(1); shot("loc-\(lang)-4-reflection")
+            app.buttons["showFocusScore"].tap(); sleep(2); shot("loc-\(lang)-5-score")
+            app.terminate()
+
+            app = launch(preview)
+            XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 15))
+            app.tabBars.buttons[isJa ? "ログ" : "Logs"].tap(); sleep(1); shot("loc-\(lang)-6-logs")
+            app.tabBars.buttons[isJa ? "ホーム" : "Home"].tap()
+            if app.buttons["dailyClip"].waitForExistence(timeout: 5) {
+                app.buttons["dailyClip"].tap()
+                XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
+                sleep(1); shot("loc-\(lang)-6b-clip")
+            }
+            app.terminate()
+
+            app = launch(preview + ["--design-friends", "--design-cards"])
+            XCTAssertTrue(app.buttons["addFriend"].waitForExistence(timeout: 15))
+            sleep(1); shot("loc-\(lang)-7-friends")
+            app.tabBars.buttons[isJa ? "ホーム" : "Home"].tap()
+            app.buttons[isJa ? "設定" : "Settings"].tap(); sleep(1); shot("loc-\(lang)-8-settings")
+            app.terminate()
+        }
     }
 
     private func captureIsland(_ name: String) {
