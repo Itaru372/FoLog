@@ -106,6 +106,10 @@ struct SettingsView: View {
             .toolbar(.hidden, for: .navigationBar)
         }.tint(Palette.interactive)
         .onAppear { profile = .load(userID: social.userID) }
+        .onChange(of: social.userID) { _, account in
+            editingProfile = false
+            profile = .load(userID: account)
+        }
         .sheet(isPresented: $editingProfile, onDismiss: { profile = .load(userID: social.userID) }) { ProfileEditorView().fologSheet() }
         .fullScreenCover(isPresented: $showingWelcome) { OnboardingView { showingWelcome = false } }
         .confirmationDialog("Sign out?", isPresented: $signingOut, titleVisibility: .visible) {
@@ -122,7 +126,8 @@ struct SettingsView: View {
         return StageCard(padding: Space.lg) {
             Button { editingProfile = true } label: {
                 HStack(spacing: Space.md) {
-                    ProfileAvatar(name: profile.name.isEmpty ? String(localized: "You") : profile.name, style: profile.avatar, size: 64)
+                    ProfileAvatar(name: profile.name.isEmpty ? String(localized: "You") : profile.name,
+                                  style: profile.avatar, size: 64, photo: profile.photo)
                         .environment(\.colorScheme, .light)
                         .overlay(Circle().strokeBorder(.white, lineWidth: 3))
                     VStack(alignment: .leading, spacing: 2) {
@@ -329,45 +334,60 @@ struct ProfileEditorView: View {
     @Environment(SocialService.self) private var social
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var name = ""
-    @State private var avatar = 0
+    @State private var original = LocalProfile()
+    @State private var draft = LocalProfile()
+    @State private var loadingPhoto = false
     @State private var saving = false
-    private var trimmed: String { String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30)) }
     var body: some View {
+        let submitted = draft.sanitized
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.lg) {
-                    // The avatar on the stage is what friends will see.
                     StageCard(padding: Space.lg) {
                         VStack(spacing: Space.sm) {
-                            ProfileAvatar(name: trimmed.isEmpty ? String(localized: "You") : trimmed, style: avatar, size: 112)
-                                .environment(\.colorScheme, .light)
-                                .overlay(Circle().strokeBorder(.white, lineWidth: 4))
-                                .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: avatar)
-                            Text(trimmed.isEmpty ? String(localized: "Name") : trimmed).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.6)
-                                .foregroundStyle(.white.opacity(trimmed.isEmpty ? 0.5 : 1))
-                        }.frame(maxWidth: .infinity).accessibilityHidden(true)
+                            ProfilePhotoPicker(photo: $draft.photo, loading: $loadingPhoto) {
+                                ProfileAvatar(name: submitted.name.isEmpty ? String(localized: "You") : submitted.name,
+                                              style: draft.avatar, size: 112, photo: draft.photo)
+                                    .environment(\.colorScheme, .light)
+                                    .overlay(Circle().strokeBorder(.white, lineWidth: 4))
+                                    .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: draft.avatar)
+                                    .accessibilityHidden(true)
+                            }
+                            .disabled(saving)
+                            Text(submitted.name.isEmpty ? String(localized: "Name") : submitted.name)
+                                .font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.6)
+                                .foregroundStyle(.white.opacity(submitted.name.isEmpty ? 0.5 : 1))
+                                .accessibilityHidden(true)
+                            if draft.photo != nil {
+                                Text("Only you can see your icon photo.").font(.footnote)
+                                    .foregroundStyle(.white.opacity(0.8))
+                            }
+                        }.frame(maxWidth: .infinity)
                     }
-                    TextField("Name", text: $name).font(.title3.weight(.semibold)).textContentType(.nickname).autocorrectionDisabled()
+                    TextField("Name", text: $draft.name).font(.title3.weight(.semibold)).textContentType(.nickname).autocorrectionDisabled()
                         .submitLabel(.done)
                         .padding(Space.md).background(Palette.surface, in: .rect(cornerRadius: Radius.md))
                         .disabled(saving)
-                    AvatarSwatches(avatar: $avatar).frame(maxWidth: .infinity).disabled(saving)
+                    AvatarSwatches(avatar: $draft.avatar, photo: $draft.photo)
+                        .frame(maxWidth: .infinity).disabled(saving || loadingPhoto)
                     Button(saving ? String(localized: "Saving…") : String(localized: "Save")) {
-                        let submitted = LocalProfile(name: trimmed, avatar: avatar)
                         saving = true
                         Task {
                             let saved = await social.saveProfile(submitted)
                             saving = false
                             if saved { dismiss() }
                         }
-                    }.buttonStyle(PrimaryButton()).disabled(saving || trimmed.isEmpty)
+                    }.buttonStyle(PrimaryButton()).disabled(saving || loadingPhoto || !submitted.canSave(comparedTo: original))
                 }.padding(.horizontal, Space.lg).padding(.bottom, Space.lg).readableContent()
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Profile").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() } }
-        }.onAppear { let profile = LocalProfile.load(userID: social.userID); name = profile.name; avatar = profile.avatar }
+        }
+        .onAppear {
+            original = .load(userID: social.userID)
+            draft = original
+        }
         .socialAlert("Couldn't save")
     }
 }

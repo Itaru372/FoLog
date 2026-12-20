@@ -32,6 +32,7 @@ struct OnboardingView: View {
     @State private var goal = 60
     @State private var saving = false
     @State private var typing = false
+    @State private var loadingPhoto = false
     @State private var paused = false
     @State private var launching = false
     @State private var arrived = false
@@ -41,7 +42,7 @@ struct OnboardingView: View {
     // A step with nothing entered yet offers to leave it for later instead.
     private var skipping: Bool {
         switch step {
-        case .name: LocalProfile.sanitized(name: draft.name, avatar: draft.avatar).name.isEmpty
+        case .name: !draft.sanitized.canSave(comparedTo: saved)
         case .model: !installer.installed && !installer.downloading
         default: false
         }
@@ -66,7 +67,7 @@ struct OnboardingView: View {
             Group {
                 switch step {
                 case .intro: OnboardingIntro(paused: paused)
-                case .name: OnboardingNameStep(profile: $draft, typing: $typing)
+                case .name: OnboardingNameStep(profile: $draft, typing: $typing, loadingPhoto: $loadingPhoto, saving: saving)
                 case .model: OnboardingModelStep()
                 case .support: OnboardingSupportStep()
                 case .goal: OnboardingGoalStep(minutes: $goal)
@@ -176,7 +177,7 @@ struct OnboardingView: View {
                 }
             }
             .buttonStyle(OnboardingDockButton(prominent: !skipping))
-            .disabled(saving || launching)
+            .disabled(saving || launching || (step == .name && loadingPhoto))
             .accessibilityIdentifier(dockIdentifier)
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: dockTitle)
@@ -232,15 +233,15 @@ struct OnboardingView: View {
     }
 
     private func saveName() {
-        let entered = LocalProfile.sanitized(name: draft.name, avatar: draft.avatar)
-        guard !entered.name.isEmpty, entered != saved else { go(.model); return }
+        let entered = draft.sanitized
+        guard entered.canSave(comparedTo: saved), entered != saved else { go(.model); return }
         saving = true
         Task {
             let stored = await social.saveProfile(entered)
             saving = false
             if stored {
-                saved = entered
-                draft = entered
+                saved = .load(userID: social.userID)
+                draft = saved
                 go(.model)
             }
         }

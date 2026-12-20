@@ -316,12 +316,18 @@ struct StepBars: View {
     }
 }
 
-// The name and colour kept on this iPhone; the signed-in account has its own pair.
+// The name and color can be shared with friends. The photo is kept on this device.
 struct LocalProfile: Equatable {
     var name = ""
     var avatar = 0
-    static func sanitized(name: String, avatar: Int) -> LocalProfile {
-        LocalProfile(name: String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30)), avatar: max(0, min(3, avatar)))
+    var photo: Data?
+
+    var sanitized: LocalProfile {
+        LocalProfile(name: String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30)),
+                     avatar: max(0, min(3, avatar)), photo: photo)
+    }
+    func canSave(comparedTo previous: LocalProfile) -> Bool {
+        !name.isEmpty || (previous.name.isEmpty && photo != previous.photo)
     }
     static func key(_ userID: UUID?) -> String { "folog.profile." + (userID?.uuidString ?? "local") }
     static func hasSavedProfile(userID: UUID, defaults: UserDefaults) -> Bool {
@@ -329,11 +335,17 @@ struct LocalProfile: Equatable {
     }
     static func load(userID: UUID?, defaults: UserDefaults = .standard) -> LocalProfile {
         let key = userID.flatMap { hasSavedProfile(userID: $0, defaults: defaults) ? Self.key($0) : nil } ?? Self.key(nil)
-        return LocalProfile(name: defaults.string(forKey: key + ".name") ?? "", avatar: defaults.integer(forKey: key + ".avatar"))
+        return LocalProfile(name: defaults.string(forKey: key + ".name") ?? "",
+                            avatar: defaults.integer(forKey: key + ".avatar"),
+                            photo: defaults.data(forKey: Self.key(userID) + ".photo"))
     }
     func save(userID: UUID?, defaults: UserDefaults = .standard) {
         let key = Self.key(userID)
         defaults.set(name, forKey: key + ".name"); defaults.set(avatar, forKey: key + ".avatar")
+        savePhoto(userID: userID, defaults: defaults)
+    }
+    func savePhoto(userID: UUID?, defaults: UserDefaults) {
+        defaults.set(photo, forKey: Self.key(userID) + ".photo")
     }
 }
 
@@ -343,9 +355,16 @@ struct ProfileAvatar: View {
     var focusing = false
     var activity: SharedActivity? = nil
     var size: CGFloat = 48
+    var photo: Data?
     var body: some View {
         Text(String(name.prefix(1))).font(.system(size: size * 0.42, weight: .bold, design: .rounded)).foregroundStyle(Palette.onTint)
             .frame(width: size, height: size).background(Palette.avatar(style), in: Circle())
+            .overlay {
+                if let photo, let image = UIImage(data: photo) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                        .frame(width: size, height: size).clipShape(.circle)
+                }
+            }
             .overlay(alignment: .bottomTrailing) {
                 if let activity {
                     Text(activity.emoji).font(.system(size: size * 0.36)).frame(width: size * 0.58, height: size * 0.58)

@@ -25,6 +25,7 @@
 		31D65CFF7D1688A576E5CF7F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 2A32A8422C0CD61078B4C902 /* PrivacyInfo.xcprivacy */; };
 		35E746CEF2451342FDBDD649 /* ClipViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BD9881B1308544B47A9DE3D /* ClipViews.swift */; };
 		36B0A435AD40FB83D4DA863E /* FocusDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F6469F119B36749E32F6FDA /* FocusDesign.swift */; };
+		38B54AB7AE680AE1E0873AA9 /* ProfilePhotoPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 224628CBBB2DE02272C249F5 /* ProfilePhotoPicker.swift */; };
 		3924A64498CD933FB1B299BB /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 393908683078C343CAD5F5B2 /* Localizable.xcstrings */; };
 		40ADD3F767C2A9021E3B1685 /* FocusReminderService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE70CBE3751106386F8CFFC1 /* FocusReminderService.swift */; };
 		40BC358C4C1358A0A40346F3 /* SocialService.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD8D4A5BBCC1EB6EB57C29AA /* SocialService.swift */; };
@@ -139,6 +140,7 @@
 		17269B6F38F15CB051759281 /* WebAuthenticationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAuthenticationTests.swift; sourceTree = "<group>"; };
 		1AE828F94544BC9980583D10 /* FoLogUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = FoLogUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		1F03ABBA1F7343B53736E1F3 /* ClipPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipPlayerView.swift; sourceTree = "<group>"; };
+		224628CBBB2DE02272C249F5 /* ProfilePhotoPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfilePhotoPicker.swift; sourceTree = "<group>"; };
 		273ED3DF890180F4A15C8E20 /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
 		28AF73C32C14F6B8994C5112 /* LaunchFlags.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchFlags.swift; sourceTree = "<group>"; };
 		2A32A8422C0CD61078B4C902 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -246,6 +248,7 @@
 				C8278DA5A4C566EAF1B91A83 /* OnboardingIntro.swift */,
 				D9A8FAFFD70B95BFF5B0A96A /* OnboardingSetup.swift */,
 				86A50A0705D42DC2C896B5D8 /* OnboardingView.swift */,
+				224628CBBB2DE02272C249F5 /* ProfilePhotoPicker.swift */,
 				0FA6FBEB14AF1E356F27F420 /* RecordsView.swift */,
 				6F37E6BD28E99A6A480EAD1F /* ReflectionView.swift */,
 				E3B8C22FEEE897553B4C589E /* SchedulesView.swift */,
@@ -626,6 +629,7 @@
 				E2576672B25BD7D02E31348A /* OnboardingIntro.swift in Sources */,
 				74A8C2475114B84DB91264F8 /* OnboardingSetup.swift in Sources */,
 				FD410EF784CF7B1BF4C5C6AA /* OnboardingView.swift in Sources */,
+				38B54AB7AE680AE1E0873AA9 /* ProfilePhotoPicker.swift in Sources */,
 				30343DFF545CCCD12A8223C9 /* RGBFrameConverter.swift in Sources */,
 				553BF9BDEF429CEC2706706D /* RecordsView.swift in Sources */,
 				A9DFE8A78433B8FBDBDDE7B6 /* ReflectionView.swift in Sources */,
@@ -713,7 +717,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FoLog/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = FoLog;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Used to record study timelapses, detect subjects on device, and scan invite QR codes. Videos stay private unless you share them.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Used to record study timelapses, detect subjects on device, take profile photos, and scan invite QR codes. Videos stay private unless you share them.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Used to save your study timelapses to Photos.";
 				INFOPLIST_KEY_NSScreenCaptureUsageDescription = "Checks your screen on device while you use other apps during focus sessions. Images are never saved or uploaded.";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -745,7 +749,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FoLog/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = FoLog;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Used to record study timelapses, detect subjects on device, and scan invite QR codes. Videos stay private unless you share them.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Used to record study timelapses, detect subjects on device, take profile photos, and scan invite QR codes. Videos stay private unless you share them.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Used to save your study timelapses to Photos.";
 				INFOPLIST_KEY_NSScreenCaptureUsageDescription = "Checks your screen on device while you use other apps during focus sessions. Images are never saved or uploaded.";
 				LD_RUNPATH_SEARCH_PATHS = (
