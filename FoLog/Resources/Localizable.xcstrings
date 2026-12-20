@@ -838,7 +838,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%2$lld分で約%1$lld回ぶん"
+            "value": "%2$lld分の集中を約%1$lld回分"
           }
         }
       }
@@ -945,6 +945,23 @@
         }
       }
     },
+    "Add Icon Photo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Icon Photo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アイコンに写真を追加"
+          }
+        }
+      }
+    },
     "Add a name": {
       "extractionState": "manual",
       "localizations": {
@@ -1043,6 +1060,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "準備完了"
+          }
+        }
+      }
+    },
+    "Allow camera access in Settings to take an icon photo.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow camera access in Settings to take an icon photo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真を撮るには、設定でカメラの使用を許可してください。"
           }
         }
       }
@@ -1472,6 +1506,23 @@
         }
       }
     },
+    "Change Icon Photo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change Icon Photo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アイコンの写真を変更"
+          }
+        }
+      }
+    },
     "Change subject": {
       "extractionState": "manual",
       "localizations": {
@@ -1808,6 +1859,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "リアクションを1つ選ぶ"
+          }
+        }
+      }
+    },
+    "Choose from Files": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose from Files"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルから選ぶ"
+          }
+        }
+      }
+    },
+    "Choose from Photos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose from Photos"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真から選ぶ"
           }
         }
       }
@@ -2199,6 +2284,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "動画を開けませんでした。"
+          }
+        }
+      }
+    },
+    "Couldn't open this image. Try another photo.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't open this image. Try another photo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この画像を開けませんでした。別の画像を選んでください。"
           }
         }
       }
@@ -4527,6 +4629,23 @@
         }
       }
     },
+    "Icon Photo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Icon Photo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アイコンの写真"
+          }
+        }
+      }
+    },
     "Idle": {
       "extractionState": "manual",
       "localizations": {
@@ -5819,6 +5938,23 @@
         }
       }
     },
+    "Only you can see your icon photo.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only you can see your icon photo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アイコンの写真は自分だけに表示されます。"
+          }
+        }
+      }
+    },
     "Open FoLog": {
       "extractionState": "manual",
       "localizations": {
@@ -6546,6 +6682,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "BGMを外す"
+          }
+        }
+      }
+    },
+    "Remove Photo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove Photo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真を外す"
           }
         }
       }
@@ -8131,6 +8284,23 @@
         }
       }
     },
+    "Take a Photo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take a Photo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真を撮る"
+          }
+        }
+      }
+    },
     "Take a break": {
       "extractionState": "manual",
       "localizations": {
@@ -8178,6 +8348,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "この名前は使えません。別の名前を入力してください。"
+          }
+        }
+      }
+    },
+    "The camera isn't available on this device.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The camera isn't available on this device."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末ではカメラを使えません。"
           }
         }
       }

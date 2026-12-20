@@ -7,13 +7,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Used to record study timelapses, detect subjects on device, and scan invite QR codes. Videos stay private unless you share them."
+            "value": "Used to record study timelapses, detect subjects on device, take profile photos, and scan invite QR codes. Videos stay private unless you share them."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "勉強の動画の撮影と教科の判定、招待QRの読み取りに使います。動画は自分で共有するまで公開されません。"
+            "value": "勉強の動画やプロフィール写真の撮影、教科の判定、招待QRの読み取りに使います。動画は自分で共有するまで公開されません。"
           }
         }
       }

@@ -263,7 +263,7 @@ private struct AuthSession: Codable {
         let initial = Self.defaultServerProfile
         let filter = onlyIfUnset ? "&display_name=eq.\(initial.name)&avatar=eq.\(initial.avatar)" : ""
         _ = try await request("/rest/v1/profiles?id=eq.\(account)\(filter)", method: "PATCH",
-                              object: ["display_name": profile.name, "avatar": profile.avatar])
+                              object: ["display_name": profile.name, "avatar": profile.avatar], account: account)
     }
     func refreshProfile() async {
         guard let account = userID else { return }
@@ -287,14 +287,19 @@ private struct AuthSession: Codable {
         var profile = try await readProfile(account: account)
         guard userID == account, !LocalProfile.hasSavedProfile(userID: account, defaults: defaults) else { return }
         let local = LocalProfile.load(userID: nil, defaults: defaults)
-        if profile == Self.defaultServerProfile, !local.name.isEmpty {
+        let wasUnset = profile == Self.defaultServerProfile
+        if wasUnset, !local.name.isEmpty {
             do { try await writeProfile(local, account: account, onlyIfUnset: true) }
             catch SocialError.nameRejected { errorMessage = SocialError.nameRejected.localizedDescription }
             // A different device can finish editing the profile between the read and update.
             profile = try await readProfile(account: account)
         }
         if userID == account, !LocalProfile.hasSavedProfile(userID: account, defaults: defaults) {
-            let stored = profile == Self.defaultServerProfile ? LocalProfile(name: "", avatar: profile.avatar) : profile
+            var stored = profile == Self.defaultServerProfile ? LocalProfile(name: "", avatar: profile.avatar) : profile
+            stored.photo = LocalProfile.load(userID: account, defaults: defaults).photo
+            if stored.photo == nil, wasUnset, stored.name == local.name, stored.avatar == local.avatar {
+                stored.photo = local.photo
+            }
             stored.save(userID: account, defaults: defaults)
         }
     }
@@ -305,17 +310,23 @@ private struct AuthSession: Codable {
         return LocalProfile(name: remote.display_name, avatar: remote.avatar)
     }
     func saveProfile(_ profile: LocalProfile, defaults: UserDefaults = .standard) async -> Bool {
-        let sanitized = LocalProfile.sanitized(name: profile.name, avatar: profile.avatar)
-        guard !sanitized.name.isEmpty, !savingProfile else { return false }
+        let sanitized = profile.sanitized
         let account = userID
+        let previous = LocalProfile.load(userID: account, defaults: defaults)
+        guard !savingProfile, sanitized.canSave(comparedTo: previous) else { return false }
         errorMessage = nil
         if let account {
+            if sanitized.name.isEmpty || (sanitized.name == previous.name && sanitized.avatar == previous.avatar
+                && sanitized.photo != previous.photo) {
+                sanitized.savePhoto(userID: account, defaults: defaults)
+                return true
+            }
             savingProfile = true
             defer { savingProfile = false }
             _ = try? await initialProfileSync?.value
             guard userID == account else { return false }
             do {
-                _ = try await request("/rest/v1/rpc/ensure_profile", method: "POST", object: [:])
+                _ = try await request("/rest/v1/rpc/ensure_profile", method: "POST", object: [:], account: account)
                 try await writeProfile(sanitized, account: account)
             } catch { errorMessage = SocialError.userMessage(for: error); return false }
             guard userID == account else { return false }
@@ -687,6 +698,7 @@ private struct AuthSession: Codable {
             let data = try await authenticateWeb(expectedUserID: expectedUserID)
             try acceptAuth(data)
             _ = try await request("/functions/v1/delete-account", method: "POST", object: [:])
+            LocalProfile().savePhoto(userID: expectedUserID, defaults: defaults)
             await signOut(context: context)
             if let logs = try? context.fetch(FetchDescriptor<FocusSession>()) {
                 for log in logs where log.shareOwnerIDs?.contains(expectedUserID) == true {

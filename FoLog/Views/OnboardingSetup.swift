@@ -81,6 +81,8 @@ struct OnboardingNameStep: View {
     @Binding var profile: LocalProfile
     // While the keyboard is up, the screen around this step makes room for it.
     @Binding var typing: Bool
+    @Binding var loadingPhoto: Bool
+    let saving: Bool
     @SwiftUI.FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -88,20 +90,23 @@ struct OnboardingNameStep: View {
 
     var body: some View {
         let short = verticalSizeClass == .compact
-        OnboardingStepLayout(title: "What's your name?", detail: "Shown to your friends. You can change it later.") {
+        let detail: LocalizedStringKey = profile.photo == nil ? "Shown to your friends. You can change it later." : "Only you can see your icon photo."
+        OnboardingStepLayout(title: "What's your name?", detail: detail) {
             GlassEffectContainer(spacing: Space.md) {
                 VStack(spacing: Space.md) {
                     // On a short screen the avatar sits beside the field instead of above it.
                     let layout = short
                         ? AnyLayout(HStackLayout(spacing: Space.md)) : AnyLayout(VStackLayout(spacing: Space.lg))
                     layout {
-                        avatar
+                        ProfilePhotoPicker(photo: $profile.photo, loading: $loadingPhoto) { avatar }
                         field
                     }
-                    AvatarSwatches(avatar: $profile.avatar)
+                    AvatarSwatches(avatar: $profile.avatar, photo: $profile.photo)
+                        .disabled(loadingPhoto)
                 }
             }
             .frame(maxWidth: 420)
+            .disabled(saving)
             .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: focused)
         }
         // A tap anywhere else puts the keyboard away.
@@ -130,7 +135,10 @@ struct OnboardingNameStep: View {
         let size: CGFloat = verticalSizeClass == .compact ? 60 : focused ? 104 : 136
         return ZStack {
             Circle().fill(Palette.avatar(profile.avatar))
-            if initial.isEmpty {
+            if let photo = profile.photo, let image = UIImage(data: photo) {
+                Image(uiImage: image).resizable().scaledToFill()
+                    .frame(width: size, height: size).clipShape(.circle)
+            } else if initial.isEmpty {
                 Image(systemName: "person.fill").font(.system(size: size * 0.42, weight: .bold))
                     .foregroundStyle(Palette.onTint.opacity(0.28))
                     .transition(.scale(scale: 0.5).combined(with: .opacity))
@@ -158,34 +166,36 @@ struct OnboardingNameStep: View {
 
 struct AvatarSwatches: View {
     @Binding var avatar: Int
+    @Binding var photo: Data?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var selection: Int? { photo == nil ? avatar : nil }
     private var colors: [String] {
         [String(localized: "Coral"), String(localized: "Green"), String(localized: "Yellow"), String(localized: "Blue")]
     }
     var body: some View {
         HStack(spacing: Space.sm) {
             ForEach(0..<4, id: \.self) { index in
-                Button { avatar = index } label: {
+                Button { avatar = index; photo = nil } label: {
                     Circle().fill(Palette.avatar(index)).frame(width: 44, height: 44)
                         .overlay {
-                            if avatar == index {
+                            if selection == index {
                                 Image(systemName: "checkmark").font(.headline.bold()).foregroundStyle(Palette.onTint)
                                     .transition(.scale.combined(with: .opacity))
                             }
                         }
                         .padding(4)
-                        .overlay { Circle().strokeBorder(Palette.ink, lineWidth: avatar == index ? 3 : 0) }
+                        .overlay { Circle().strokeBorder(Palette.ink, lineWidth: selection == index ? 3 : 0) }
                 }
                 .buttonStyle(TactileSelection())
                 .accessibilityLabel(colors[index])
-                .accessibilityAddTraits(avatar == index ? .isSelected : [])
+                .accessibilityAddTraits(selection == index ? .isSelected : [])
             }
         }
         .padding(Space.xs)
         .glass()
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: avatar)
-        .sensoryFeedback(.selection, trigger: avatar)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: selection)
+        .sensoryFeedback(.selection, trigger: selection) { _, selection in selection != nil }
     }
 }
 
@@ -425,7 +435,11 @@ struct OnboardingReadyStep: View {
         let unit: CGFloat = verticalSizeClass == .compact ? 0.66 : 1
         return ZStack {
             Palette.avatar(profile.avatar)
-            if initial.isEmpty {
+            if profile.photo != nil {
+                ProfileAvatar(name: profile.name, style: profile.avatar, size: 144, photo: profile.photo)
+                    .overlay { Circle().strokeBorder(.white, lineWidth: 5) }
+                    .accessibilityHidden(true)
+            } else if initial.isEmpty {
                 // Without a name, the card carries the mark of the app instead.
                 Image(systemName: "play.fill").font(.system(size: 40, weight: .bold)).foregroundStyle(Palette.onYellow)
                     .frame(width: 96, height: 96).background(Palette.yellow, in: Circle())

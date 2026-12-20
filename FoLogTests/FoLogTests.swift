@@ -552,6 +552,31 @@ final class FoLogTests: XCTestCase {
         XCTAssertEqual(LocalProfile.load(userID: userID, defaults: defaults), LocalProfile(name: "あお", avatar: 1))
     }
 
+    @MainActor func testProfilePhotoCanBeSavedAndRemovedOfflineWithoutANickname() async throws {
+        let suite = "FoLogTests.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
+        let social = SocialService(config: config) { _ in
+            XCTFail("Changing a private photo must not contact the server.")
+            throw URLError(.notConnectedToInternet)
+        }
+        let account = UUID()
+        social.authenticateForTesting(userID: account)
+        let withPhoto = LocalProfile(photo: Data([1, 2, 3]))
+
+        let saved = await social.saveProfile(withPhoto, defaults: defaults)
+        XCTAssertTrue(saved)
+        XCTAssertEqual(LocalProfile.load(userID: account, defaults: defaults), withPhoto)
+        XCTAssertNil(LocalProfile.load(userID: nil, defaults: defaults).photo)
+        XCTAssertNil(LocalProfile.load(userID: UUID(), defaults: defaults).photo)
+        XCTAssertFalse(LocalProfile.hasSavedProfile(userID: account, defaults: defaults))
+
+        let removed = await social.saveProfile(LocalProfile(), defaults: defaults)
+        XCTAssertTrue(removed)
+        XCTAssertNil(LocalProfile.load(userID: account, defaults: defaults).photo)
+    }
+
     @MainActor func testInitialProfileRetriesAndDoesNotOverwriteAnExistingRemoteName() async throws {
         let suite = "FoLogTests.\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
