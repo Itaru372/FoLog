@@ -139,7 +139,6 @@ final class SetupFlowUITests: XCTestCase {
         XCTAssertTrue(gentle.waitForExistence(timeout: 5))
         gentle.tap()
         XCTAssertTrue(gentle.isSelected)
-        XCTAssertFalse(app.buttons["blockApps"].exists)
         capture("setup-support", app)
         next.tap()
         let goal = app.descendants(matching: .any)["onboardingGoal"]

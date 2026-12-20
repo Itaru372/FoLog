@@ -507,7 +507,7 @@ ws ::= [ \t\n\r]*
         "Classify what this phone screenshot is being used for during a study session. Return JSON with one field, screen.\n"
         "study: learning or schoolwork, such as textbooks, notes, dictionaries, translation, search results or articles about a school topic, lecture or explanation videos, coding, calculators, documents, slides, or a study timer.\n"
         "leisure: entertainment or social use, such as short videos, games, social media feeds, shopping, comics, browsing entertainment videos or music, or casual chat.\n"
-        "other: the home screen, lock screen, settings, system dialogs, a notice that an app is restricted, or anything that is neither.\n"
+        "other: the home screen, lock screen, settings, system dialogs, or anything that is neither.\n"
         "unclear: a blank or unreadable image.\n"
         "A video or web page is study only when its visible content is educational. When uncertain choose other.<|im_end|>\n"
         "<|im_start|>user\n";

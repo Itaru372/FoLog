@@ -1,7 +1,6 @@
-import FamilyControls
 import SwiftUI
 
-// The four levels as one choice. Glass rows on the stage, a plain group in settings.
+// The three levels as one choice. Glass rows on the stage, a plain group in settings.
 struct SupportLevelList: View {
     @Binding var level: FocusSupportLevel
     var onStage = false
@@ -41,7 +40,7 @@ struct SupportLevelList: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(option.label).font(.body.weight(.bold))
                     Text(option.summary).font(.footnote)
-                        .foregroundStyle(onStage ? (selected ? Palette.onYellow.opacity(0.75) : .white.opacity(0.75)) : Palette.secondary)
+                        .foregroundStyle(onStage ? (selected ? Palette.onYellow.opacity(0.85) : .white.opacity(0.9)) : Palette.supportingText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 4)
@@ -57,7 +56,7 @@ struct SupportLevelList: View {
             }
             .multilineTextAlignment(.leading)
             .foregroundStyle(onStage ? (selected ? Palette.onYellow : .white) : Palette.ink)
-            .padding(.horizontal, Space.md).padding(.vertical, 12)
+            .padding(.horizontal, Space.md).padding(.vertical, onStage ? Space.md : Space.sm)
             .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
             .contentShape(.rect(cornerRadius: Radius.lg))
             .modifier(StageRowGlass(enabled: onStage, selected: selected))
@@ -79,68 +78,6 @@ private struct StageRowGlass: ViewModifier {
     }
 }
 
-// Opens Screen Time's own picker. Asks for access the first time.
-struct BlockAppsControl: View {
-    var onStage = false
-    @State private var shield = ScreenTimeShield.shared
-    @State private var picking = false
-    @State private var asking = false
-
-    var body: some View {
-        @Bindable var shield = shield
-        VStack(alignment: .leading, spacing: Space.xs) {
-            Button {
-                guard !asking else { return }
-                asking = true
-                Task {
-                    if shield.authorized { picking = true } else { picking = await shield.requestAuthorization() }
-                    asking = false
-                }
-            } label: {
-                HStack(spacing: Space.sm) {
-                    Image(systemName: "square.grid.2x2.fill").font(.footnote.bold())
-                        .foregroundStyle(onStage ? .white : Palette.interactive)
-                        .frame(width: 32, height: 32)
-                        .background(onStage ? Color.white.opacity(0.14) : Palette.background, in: .rect(cornerRadius: 10))
-                        .accessibilityHidden(true)
-                    Text("止めるアプリ").font(.body.weight(onStage ? .bold : .medium))
-                    Spacer(minLength: 4)
-                    if asking { ProgressView() }
-                    else {
-                        Text(shield.selectedCount > 0 ? "\(shield.selectedCount)件" : "えらぶ").font(.subheadline)
-                            .foregroundStyle(onStage ? .white.opacity(0.75) : Palette.secondary)
-                    }
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
-                        .foregroundStyle(onStage ? .white.opacity(0.6) : Palette.secondary).accessibilityHidden(true)
-                }
-                .foregroundStyle(onStage ? .white : Palette.ink)
-                .padding(.horizontal, Space.md).padding(.vertical, 12)
-                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                .contentShape(.rect(cornerRadius: Radius.lg))
-                .modifier(BlockRowSurface(onStage: onStage))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("止めるアプリ")
-            .accessibilityValue(shield.selectedCount > 0 ? "\(shield.selectedCount)件" : "未選択")
-            .accessibilityIdentifier("blockApps")
-            if let notice = shield.notice {
-                Text(notice).font(.footnote).foregroundStyle(onStage ? .white.opacity(0.75) : Palette.secondary)
-                    .padding(.horizontal, 4).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .familyActivityPicker(isPresented: $picking, selection: $shield.selection)
-        .onAppear { shield.refresh() }
-    }
-}
-
-private struct BlockRowSurface: ViewModifier {
-    let onStage: Bool
-    func body(content: Content) -> some View {
-        if onStage { content.glass(interactive: true, in: RoundedRectangle(cornerRadius: Radius.lg)) }
-        else { content.background(Palette.surface, in: .rect(cornerRadius: Radius.lg)) }
-    }
-}
-
 struct FocusSupportView: View {
     @Environment(FocusCoordinator.self) private var focus
     @Environment(\.openURL) private var openURL
@@ -148,33 +85,34 @@ struct FocusSupportView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(FocusSupportLevel.key) private var level = FocusSupportLevel.firm
 
+    private var explanation: String {
+        if level == .off { return "FoLogを離れると記録は一時停止します。" }
+        if focus.screenCheckSupported {
+            return "共有を許可すると、ほかのアプリの画面をiPhone内で確認します。"
+                + "画像は保存も送信もしません。勉強以外の利用が続くと通知します。"
+        }
+        return "画面は確認できません。FoLogを離れると記録を一時停止して通知します。"
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
                 VStack(alignment: .leading, spacing: Space.xs) {
                     SupportLevelList(level: $level)
-                    Text(focus.screenCheckSupported
-                         ? "集中中にほかのアプリを使うと、その画面をこのiPhoneの中でAIが確認します。画像は保存も送信もしません。"
-                         : "このiPhoneでは画面の確認を使えません。FoLogを離れると記録を止めて通知します。")
-                        .font(.footnote).foregroundStyle(Palette.secondary)
+                    Text(explanation)
+                        .font(.footnote).foregroundStyle(Palette.supportingText)
                         .padding(.horizontal, 4).fixedSize(horizontal: false, vertical: true)
                 }
-                if level == .strict {
+                if level != .off {
                     VStack(alignment: .leading, spacing: Space.xs) {
-                        BlockAppsControl()
-                        Text("集中が終わるまで止めます。勉強に必要なときは、理由を伝えると使えます。")
-                            .font(.footnote).foregroundStyle(Palette.secondary)
-                            .padding(.horizontal, 4).fixedSize(horizontal: false, vertical: true)
+                        if let notice = focus.reminders.notice {
+                            Text(notice).font(.footnote).foregroundStyle(Palette.supportingText)
+                        }
+                        Button("iPhoneの通知設定を開く") {
+                            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                        }.buttonStyle(SecondaryButton())
                     }
                     .transition(.opacity)
-                }
-                if level != .off {
-                    Button("iPhoneの通知設定を開く") {
-                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
-                    }.buttonStyle(SecondaryButton())
-                }
-                if let notice = focus.reminders.notice {
-                    Text(notice).font(.footnote).foregroundStyle(Palette.secondary)
                 }
             }
             .padding(Space.xl).readableContent()
@@ -192,75 +130,11 @@ struct FocusSupportView: View {
 
 struct OnboardingSupportStep: View {
     @AppStorage(FocusSupportLevel.key) private var level = FocusSupportLevel.firm
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        OnboardingStepLayout(title: "集中をどう守る？", detail: "ほかのアプリで脱線が続いたときの動きです。あとで変えられます。") {
-            VStack(spacing: Space.md) {
-                SupportLevelList(level: $level, onStage: true)
-                if level == .strict {
-                    BlockAppsControl(onStage: true).transition(.scale(scale: 0.9).combined(with: .opacity))
-                }
-            }
-            .frame(maxWidth: 420)
-            .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: level)
+        OnboardingStepLayout(title: "集中サポート", detail: "ほかのアプリを使うとき、勉強に戻る通知を受け取りますか？あとで変更できます。") {
+            SupportLevelList(level: $level, onStage: true)
+                .frame(maxWidth: 420)
         }
-    }
-}
-
-// MARK: - In the focus room
-
-// Shown over the camera while the chosen apps are stopped.
-struct FocusBlockCard: View {
-    let ask: () -> Void
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.sm) {
-            HStack(alignment: .top, spacing: 14) {
-                Image(systemName: "lock.fill").font(.title3.bold()).foregroundStyle(Palette.onYellow)
-                    .frame(width: 44, height: 44).background(Palette.yellow, in: Circle())
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("アプリを止めています").font(.headline)
-                    Text("勉強に必要なら、理由を伝えると使えます")
-                        .font(.subheadline).foregroundStyle(.white.opacity(0.75))
-                }.fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("focusBlockCard")
-            Button(action: ask) {
-                Label("理由を伝える", systemImage: "bubble.left.fill").font(.subheadline.bold())
-                    .foregroundStyle(Palette.cobalt)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(.white, in: Capsule()).contentShape(.capsule)
-            }
-            .buttonStyle(TactileSelection())
-            .accessibilityIdentifier("openAppeal")
-        }
-        .padding(Space.md).frame(maxWidth: .infinity, alignment: .leading)
-        .glass(in: RoundedRectangle(cornerRadius: Radius.lg))
-    }
-}
-
-// The time left on an allowed use. The system counts it down without redrawing the room.
-struct FocusGrantNotice: View {
-    let until: Date?
-    var body: some View {
-        HStack(spacing: Space.xs) {
-            Image(systemName: "lock.open.fill").font(.footnote.bold()).foregroundStyle(Palette.yellow)
-                .accessibilityHidden(true)
-            if let until {
-                Text("あと \(Text(timerInterval: Date.now...max(Date.now, until), countsDown: true).monospacedDigit()) 使えます")
-            } else {
-                Text("制限なしで使えます")
-            }
-            Spacer(minLength: 0)
-        }
-        .font(.footnote.weight(.semibold))
-        .padding(.horizontal, Space.md).padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glass(in: RoundedRectangle(cornerRadius: Radius.md))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("focusGrantNotice")
     }
 }

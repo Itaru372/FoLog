@@ -1,6 +1,6 @@
 # 集中サポート
 
-> 2026-12-03：設定は「通知」から「集中サポート」（オフ／やさしい／しっかり／徹底）に変わった。画面を確認できるiPhoneでの動きは `docs/platform/screen-focus-support.md`。この資料は、画面を確認できないとき（共有を許可しない、iOS 26、Simulator、小さいモデルの機種）の動きとして引き続き有効。「控えめ」は「やさしい」、「こまめ」は「しっかり」「徹底」に対応する。
+> 2026-12-03：設定は「通知」から「集中サポート」（オフ／やさしい／しっかり）に変わった。画面を確認できるiPhoneでの動きは `docs/platform/screen-focus-support.md`。この資料は、画面を確認できないとき（共有を許可しない、iOS 26、Simulator、小さいモデルの機種）の動きとして引き続き有効。「控えめ」は「やさしい」、「こまめ」は「しっかり」に対応する。
 
 ホームで時間を選んで開始する。通知は「設定 → 通知」で選び、一度選んだ内容を保存する。Live Activityはアプリ側では常時有効で、毎回の設定やトグルは設けない。iOS側で無効な場合は表示されない。
 
@@ -26,7 +26,7 @@
 
 ## iOSの制約
 
-画面ロックも「FoLogを離れた」に含む。通常のアプリの権限では、利用中の別アプリやリール視聴の有無は判定できない。他アプリのブロックは実装していない。Screen Timeによる制限にはFamily Controlsの認可・エンタイトルメントなど別の構成が必要。
+画面ロックも「FoLogを離れた」に含む。通常のアプリの権限では、利用中の別アプリやリール視聴の有無は判定できない。他アプリのブロックは実装していない。
 
 通知の表示時刻・音・バナーは、通知の許可、集中モード、通知要約などのiOS設定に左右される。Live Activityはユーザーが無効化・終了でき、島への表示もOSが管理する。強制終了したままの場合、予約済みの通知は最大回数まで残りうる。再度FoLogを開くと取り消す。
 
@@ -34,6 +34,5 @@
 
 - [Apple: Displaying live data with Live Activities](https://developer.apple.com/documentation/activitykit/displaying-live-data-with-live-activities)
 - [Apple: Scheduling a notification locally from your app](https://developer.apple.com/documentation/usernotifications/scheduling-a-notification-locally-from-your-app)
-- [Apple: Family Controls](https://developer.apple.com/documentation/familycontrols)
 
 検証結果と画像は `docs/verification/2026-10-21-focus-return/` に記録する。
