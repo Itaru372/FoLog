@@ -197,7 +197,14 @@ private struct AuthSession: Codable {
         }
         if let data { request.httpBody = data } else if let object { request.httpBody = try JSONSerialization.data(withJSONObject: object) }
         let (body, response) = try await transport(request)
-        guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else { throw SocialError.failed((response as? HTTPURLResponse)?.statusCode ?? 0) }
+        guard let response = response as? HTTPURLResponse else { throw SocialError.failed(0) }
+        guard (200..<300).contains(response.statusCode) else {
+            struct APIError: Decodable { let code: String?; let message: String? }
+            let error = try? decoder.decode(APIError.self, from: body)
+            if error?.code == "PT422", error?.message == "folog_name_rejected" { throw SocialError.nameRejected }
+            if path == "/rest/v1/reports", error?.code == "23505" { throw SocialError.reportAlreadyOpen }
+            throw SocialError.failed(response.statusCode)
+        }
         return body
     }
     func refresh() async {
@@ -281,7 +288,8 @@ private struct AuthSession: Codable {
         guard userID == account, !LocalProfile.hasSavedProfile(userID: account, defaults: defaults) else { return }
         let local = LocalProfile.load(userID: nil, defaults: defaults)
         if profile == Self.defaultServerProfile, !local.name.isEmpty {
-            try await writeProfile(local, account: account, onlyIfUnset: true)
+            do { try await writeProfile(local, account: account, onlyIfUnset: true) }
+            catch SocialError.nameRejected { errorMessage = SocialError.nameRejected.localizedDescription }
             // A different device can finish editing the profile between the read and update.
             profile = try await readProfile(account: account)
         }
@@ -623,8 +631,18 @@ private struct AuthSession: Codable {
         catch { errorMessage = error.localizedDescription; return false }
     }
     func report(_ friend: FriendProfile) async {
-        guard let userID else { return }
-        do { _ = try await request("/rest/v1/reports", method: "POST", object: ["reporter_id": userID.uuidString, "target_id": friend.id.uuidString, "reason": "プロフィール・交流についての報告"]); errorMessage = "報告を送信しました。" }
+        await sendReport(target: "target_id", id: friend.id, reason: "プロフィール・交流についての報告")
+    }
+    func reportGroupName(_ group: FriendGroup) async {
+        await sendReport(target: "group_id", id: group.id, reason: "グループ名についての報告")
+    }
+    private func sendReport(target: String, id: UUID, reason: String) async {
+        guard let account = userID else { return }
+        do {
+            _ = try await request("/rest/v1/reports", method: "POST",
+                                  object: ["reporter_id": account.uuidString, target: id.uuidString, "reason": reason], account: account)
+            errorMessage = "報告を送信しました。"
+        }
         catch { errorMessage = error.localizedDescription }
     }
     func signOut(context: ModelContext) async {

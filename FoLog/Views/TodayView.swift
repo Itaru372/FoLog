@@ -439,7 +439,11 @@ struct FocusRoomView: View {
         } else if !focus.aiStatus.isEmpty {
             RoomNotice(text: focus.aiStatus) { EmptyView() }
         }
-        if let notice = focus.supportNotice ?? focus.reminders.notice ?? focus.liveActivity.notice {
+        if focus.screenWatching {
+            RoomNotice(text: "画面共有中") {
+                Button("共有を停止") { focus.stopScreenSharing() }.font(.footnote.bold()).tapTarget()
+            }
+        } else if let notice = focus.supportNotice ?? focus.reminders.notice ?? focus.liveActivity.notice {
             RoomNotice(text: notice) { EmptyView() }
         }
     }

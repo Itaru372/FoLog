@@ -39,10 +39,12 @@ struct FriendCard: Codable, Identifiable {
 }
 
 enum SocialError: LocalizedError {
-    case unavailable, expired, failed(Int)
+    case unavailable, expired, nameRejected, reportAlreadyOpen, failed(Int)
     var errorDescription: String? { switch self {
     case .unavailable: "友だち機能はまだ使えません。自分のログはこのiPhoneで使えます。"
     case .expired: "もう一度ログインしてください。"
+    case .nameRejected: "この名前は使えません。別の名前を入力してください。"
+    case .reportAlreadyOpen: "このグループ名は報告済みです。"
     case .failed(let code): code == 409 ? "この招待は使えません。新しいコードをもらってください。" : "接続できませんでした。少し待ってもう一度試してください。"
     } }
 }
