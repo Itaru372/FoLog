@@ -19,7 +19,7 @@
 
 ## App Review Information の Notes 文案
 
-> FoLog is a Japanese-language study timer and timelapse journal. From the Today tab (今日), start a focus session. Camera recording is optional. The timer and personal journal work without sign-in or a model download. Allow camera access to try a desk timelapse. The recording stays on the iPhone unless the user chooses to share it.
+> FoLog is a Japanese-language study timer and timelapse journal. Start a focus session from Home (ホーム). Camera recording is optional. The timer and personal journal work without sign-in or a model download. Allow camera access to try a desk timelapse. The recording stays on the iPhone unless the user chooses to share it.
 >
 > To test cross-app focus support, use a compatible iPhone running iOS 27 or later, download the AI model, and choose やさしい or しっかり under 設定 → 集中サポート. Start a focus session and approve full-screen sharing in the system picker. No screen frames or microphone audio are uploaded. Switch to another app to exercise the on-device classification. Return to FoLog and tap 共有を停止, 一時停止, 休憩, or 終了 to stop sharing. Resuming after pausing or taking a break requires fresh approval before sharing starts again. If sharing is unavailable or declined, leaving FoLog pauses the focus timer.
 >
