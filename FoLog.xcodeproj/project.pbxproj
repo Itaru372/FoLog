@@ -10,7 +10,6 @@
 		0026C2E19B6AD09B9ACEC4DE /* FoLogApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3E1521EAD22A8AD4CF84E27 /* FoLogApp.swift */; };
 		005D05498D61DBBD631D3F91 /* FocusCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E7F52967CEC806978158C63 /* FocusCoordinator.swift */; };
 		00894298B520A2AA19A069F1 /* FoLogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF81E3D252FB11D11BF88359 /* FoLogTests.swift */; };
-		086B56CDAFA28D1EE3076F07 /* FocusAppealView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA79021646D45BA13041465B /* FocusAppealView.swift */; };
 		08AAF9FF139F01F9F5C7880F /* SchedulesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3B8C22FEEE897553B4C589E /* SchedulesView.swift */; };
 		0CBB1E732B4EDDEA00AE0409 /* SocialSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EE1D08E9CABB56D723F72B /* SocialSupport.swift */; };
 		0CD3FE3EB4FA923FA3B16BC6 /* ClipCaption.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D947273206FD581CF6CA09F /* ClipCaption.swift */; };
@@ -29,17 +28,13 @@
 		40BC358C4C1358A0A40346F3 /* SocialService.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD8D4A5BBCC1EB6EB57C29AA /* SocialService.swift */; };
 		417A54709D48F7A9B8764E5A /* AppShortcuts.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 756A58142EDA2C1FA64E2EBD /* AppShortcuts.xcstrings */; };
 		4484B121D4C1946DAC53A33C /* FocusActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C02944C4C6F167EF37615F88 /* FocusActivityAttributes.swift */; };
-		45C5226AFCD9C375ECD0E89E /* AppleMusicPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A38709C87EEEFE2DE74FAB80 /* AppleMusicPickerView.swift */; };
 		4A894EAF9FEE2F6BCC999C1A /* DoubleTapLike.swift in Sources */ = {isa = PBXBuildFile; fileRef = 951B072D7E9E0C6168C36932 /* DoubleTapLike.swift */; };
-		4F63F32CF6129B49B4DE3C99 /* AppleMusicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F02CD43C9A2FBCE7BA98702E /* AppleMusicTests.swift */; };
 		5223AFBC4C2AC32207DF8ED2 /* MLXNN in Frameworks */ = {isa = PBXBuildFile; productRef = 99A7DED258E22842A4671DCB /* MLXNN */; };
 		54806CC00738C3F3B4637FBE /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 545263CCAEDE18A9D08E67AC /* TodayView.swift */; };
 		553BF9BDEF429CEC2706706D /* RecordsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA6FBEB14AF1E356F27F420 /* RecordsView.swift */; };
 		5A8EEA442382FDF26551CC83 /* FocusSupportModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1683820C145F833C83780D7 /* FocusSupportModels.swift */; };
 		61ADACBF4E44E5B1435DCA8C /* FocusGuardModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5B29DC64FADE2BB6A11B10D /* FocusGuardModels.swift */; };
-		64D90BC87A65792CC3F86133 /* AppShieldService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 094151B21B6782976CDF4F51 /* AppShieldService.swift */; };
 		651BABCABC88E6E429A2EA1B /* FocusSupportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E14FE00834FF40ED9E9EB39 /* FocusSupportTests.swift */; };
-		6D8C52ABE9AB8D8714EF3259 /* AppleMusicCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 909F7A6E9D421BCEFA274212 /* AppleMusicCatalog.swift */; };
 		6D8E78F6ED539198F91EF920 /* FocusModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 356CA50D4F6701D07C6C2E99 /* FocusModels.swift */; };
 		744654151C79BD35C6556F95 /* MLX in Frameworks */ = {isa = PBXBuildFile; productRef = 798AC466706CD13C7D4CD014 /* MLX */; };
 		747093B438E3C32305DF1317 /* TimelapseService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13E4A338BDED2576D24C001F /* TimelapseService.swift */; };
@@ -55,9 +50,7 @@
 		90F127D89F3C5535263DCDBD /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EBF649F5384896EE4B0AC7BF /* Assets.xcassets */; };
 		91948E5B00B9BFC863BD8AD5 /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = 2BE9EF18F10E0405FD905636 /* MLXLMCommon */; };
 		926882DE0346108DBAEC0682 /* Tokenizers in Frameworks */ = {isa = PBXBuildFile; productRef = 5232E30FAE9BDA881B0A06B9 /* Tokenizers */; };
-		941F1C19B1DEBA8327633F1D /* ClipMusicPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D60F0C855BBDAA6038923C24 /* ClipMusicPlayer.swift */; };
 		9D28773CB4249E9BD4F515DB /* AIModelPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F9936FC0EEEA22D201155DD /* AIModelPolicy.swift */; };
-		A279EC9B1D6F4EB805E54DED /* ClipMusic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 054D7D2D83D6B978082838CD /* ClipMusic.swift */; };
 		A2D3E3B786C1A8032B3DF993 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 84F93B289ABAAA46B5AFDBAF /* Metal.framework */; };
 		A4D0E69C2CE89B26919C1B27 /* FocusGuardSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EB3D2F16B911BE288D2C7AC /* FocusGuardSetupView.swift */; };
 		A770D3CE2E7221F3C8924312 /* InviteViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5E7F4D8211C8C406A937314 /* InviteViews.swift */; };
@@ -67,7 +60,6 @@
 		ABD3AF7897453053FF5C0DA7 /* WebAuthenticationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17269B6F38F15CB051759281 /* WebAuthenticationTests.swift */; };
 		AC7D50BD2B4755622B5EBB05 /* LFMRuntime.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 34351ADA7179D99F2FD841FD /* LFMRuntime.xcframework */; };
 		AF866830BCFF90E2DDB6143A /* AIModelInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = F009F9BF089C44C9F85AA54E /* AIModelInstaller.swift */; };
-		B0724A6D6262A5BF0E59E4ED /* AppleMusicUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92B6EB9BD62F930FE20DA189 /* AppleMusicUITests.swift */; };
 		B0D5F8E4FC6C65ABCED5FABA /* MLXVLM in Frameworks */ = {isa = PBXBuildFile; productRef = B03F3A789A2B5C626A8EF83C /* MLXVLM */; };
 		C03A0BAEFF0E9D6663B882D9 /* ScheduleService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAD067DF8246B508BBAD8F23 /* ScheduleService.swift */; };
 		C2B1BC04039C0CB46EB562E7 /* WebAuthentication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CD51FB6EA9BBB63DB8C4C9C /* WebAuthentication.swift */; };
@@ -76,7 +68,6 @@
 		C969C36EDD453710E7C2B97D /* RGBFrameConverterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE41AD822439BC116BF034CD /* RGBFrameConverterTests.swift */; };
 		CC0BE02E738F4135B98D9763 /* FoLogWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 6EC8BEA0EE11D33ABB47E980 /* FoLogWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		CF3867059AA2E51D5628D6F5 /* CameraService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CBE4F9530C0BF2BD40F1C0F /* CameraService.swift */; };
-		D22A2360A51F69AF05520C0A /* MusicPreviewFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89EF259E0919D48EF025FCF3 /* MusicPreviewFixture.swift */; };
 		D47C4094D149DCF36EE46F85 /* LFM-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = D9218276640796BA1ADCB496 /* LFM-LICENSE.txt */; };
 		D70E90710C12F1C9726385B3 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8C53D776AE2CB00FE1B0C95C /* MetalKit.framework */; };
 		D8C7D951933C1076F12F68CA /* Accelerate.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 50B432DE4DAC9D60BDB288B2 /* Accelerate.framework */; };
@@ -133,11 +124,8 @@
 
 /* Begin PBXFileReference section */
 		04EE1D08E9CABB56D723F72B /* SocialSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialSupport.swift; sourceTree = "<group>"; };
-		054D7D2D83D6B978082838CD /* ClipMusic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipMusic.swift; sourceTree = "<group>"; };
 		058039823AB10D199557E08C /* FocusLiveActivityService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusLiveActivityService.swift; sourceTree = "<group>"; };
-		094151B21B6782976CDF4F51 /* AppShieldService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShieldService.swift; sourceTree = "<group>"; };
 		0C54B5B53255400B456FED04 /* LFMNativeEngine.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = LFMNativeEngine.mm; sourceTree = "<group>"; };
-		0E66533EC58F142740B171DB /* FoLog.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FoLog.entitlements; sourceTree = "<group>"; };
 		0FA6FBEB14AF1E356F27F420 /* RecordsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordsView.swift; sourceTree = "<group>"; };
 		13E4A338BDED2576D24C001F /* TimelapseService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelapseService.swift; sourceTree = "<group>"; };
 		17269B6F38F15CB051759281 /* WebAuthenticationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAuthenticationTests.swift; sourceTree = "<group>"; };
@@ -177,14 +165,10 @@
 		84F93B289ABAAA46B5AFDBAF /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
 		858D814759ACBDFB4F29B6BF /* SocialModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialModels.swift; sourceTree = "<group>"; };
 		86A50A0705D42DC2C896B5D8 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
-		89EF259E0919D48EF025FCF3 /* MusicPreviewFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicPreviewFixture.swift; sourceTree = "<group>"; };
 		8C53D776AE2CB00FE1B0C95C /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		8EB3D2F16B911BE288D2C7AC /* FocusGuardSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusGuardSetupView.swift; sourceTree = "<group>"; };
 		8ED9BD35DFFE558FE0733A4E /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
-		909F7A6E9D421BCEFA274212 /* AppleMusicCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleMusicCatalog.swift; sourceTree = "<group>"; };
-		92B6EB9BD62F930FE20DA189 /* AppleMusicUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleMusicUITests.swift; sourceTree = "<group>"; };
 		951B072D7E9E0C6168C36932 /* DoubleTapLike.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DoubleTapLike.swift; sourceTree = "<group>"; };
-		A38709C87EEEFE2DE74FAB80 /* AppleMusicPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleMusicPickerView.swift; sourceTree = "<group>"; };
 		AAB4E5F610DDE359020A58BF /* LFMService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LFMService.swift; sourceTree = "<group>"; };
 		AD23CF2042B2F00424BC09AF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		AE41AD822439BC116BF034CD /* RGBFrameConverterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RGBFrameConverterTests.swift; sourceTree = "<group>"; };
@@ -199,11 +183,9 @@
 		C8278DA5A4C566EAF1B91A83 /* OnboardingIntro.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingIntro.swift; sourceTree = "<group>"; };
 		CB04EEC39DE6CDD1434B26A9 /* LLAMA-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "LLAMA-LICENSE.txt"; sourceTree = "<group>"; };
 		D1683820C145F833C83780D7 /* FocusSupportModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusSupportModels.swift; sourceTree = "<group>"; };
-		D60F0C855BBDAA6038923C24 /* ClipMusicPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipMusicPlayer.swift; sourceTree = "<group>"; };
 		D9218276640796BA1ADCB496 /* LFM-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "LFM-LICENSE.txt"; sourceTree = "<group>"; };
 		D9A8FAFFD70B95BFF5B0A96A /* OnboardingSetup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingSetup.swift; sourceTree = "<group>"; };
 		D9E73CC195CCFB5B7634DEF4 /* ClipTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipTests.swift; sourceTree = "<group>"; };
-		DA79021646D45BA13041465B /* FocusAppealView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusAppealView.swift; sourceTree = "<group>"; };
 		DD8D4A5BBCC1EB6EB57C29AA /* SocialService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialService.swift; sourceTree = "<group>"; };
 		E1EFA80E988F7F28821289E1 /* FoLogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoLogStore.swift; sourceTree = "<group>"; };
 		E381B436C0AB08999A7ECF55 /* FoLogIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoLogIntents.swift; sourceTree = "<group>"; };
@@ -211,7 +193,6 @@
 		E5B29DC64FADE2BB6A11B10D /* FocusGuardModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusGuardModels.swift; sourceTree = "<group>"; };
 		EBF649F5384896EE4B0AC7BF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F009F9BF089C44C9F85AA54E /* AIModelInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIModelInstaller.swift; sourceTree = "<group>"; };
-		F02CD43C9A2FBCE7BA98702E /* AppleMusicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleMusicTests.swift; sourceTree = "<group>"; };
 		F61DA33AE526319A73547371 /* Backend.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Backend.json; sourceTree = "<group>"; };
 		FE70CBE3751106386F8CFFC1 /* FocusReminderService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusReminderService.swift; sourceTree = "<group>"; };
 		FF81E3D252FB11D11BF88359 /* FoLogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoLogTests.swift; sourceTree = "<group>"; };
@@ -241,11 +222,9 @@
 			isa = PBXGroup;
 			children = (
 				7464D96094C6804145C8CDC0 /* AIModelView.swift */,
-				A38709C87EEEFE2DE74FAB80 /* AppleMusicPickerView.swift */,
 				1F03ABBA1F7343B53736E1F3 /* ClipPlayerView.swift */,
 				2BD9881B1308544B47A9DE3D /* ClipViews.swift */,
 				951B072D7E9E0C6168C36932 /* DoubleTapLike.swift */,
-				DA79021646D45BA13041465B /* FocusAppealView.swift */,
 				8EB3D2F16B911BE288D2C7AC /* FocusGuardSetupView.swift */,
 				AEC0CFA3130494E69941CB81 /* FocusReportView.swift */,
 				B2895AB6B1B352D816B1D346 /* FocusSupportViews.swift */,
@@ -267,7 +246,6 @@
 		205DE5B646560D24CBD88029 /* FoLogTests */ = {
 			isa = PBXGroup;
 			children = (
-				F02CD43C9A2FBCE7BA98702E /* AppleMusicTests.swift */,
 				D9E73CC195CCFB5B7634DEF4 /* ClipTests.swift */,
 				2FC99EEBE8450808F3060CAD /* FocusGuardTests.swift */,
 				7E14FE00834FF40ED9E9EB39 /* FocusSupportTests.swift */,
@@ -321,7 +299,6 @@
 			children = (
 				2F9936FC0EEEA22D201155DD /* AIModelPolicy.swift */,
 				7D947273206FD581CF6CA09F /* ClipCaption.swift */,
-				054D7D2D83D6B978082838CD /* ClipMusic.swift */,
 				E5B29DC64FADE2BB6A11B10D /* FocusGuardModels.swift */,
 				356CA50D4F6701D07C6C2E99 /* FocusModels.swift */,
 				D1683820C145F833C83780D7 /* FocusSupportModels.swift */,
@@ -362,17 +339,13 @@
 			isa = PBXGroup;
 			children = (
 				F009F9BF089C44C9F85AA54E /* AIModelInstaller.swift */,
-				909F7A6E9D421BCEFA274212 /* AppleMusicCatalog.swift */,
-				094151B21B6782976CDF4F51 /* AppShieldService.swift */,
 				2CBE4F9530C0BF2BD40F1C0F /* CameraService.swift */,
 				52E3C926F23F86689A6610E2 /* ClipAudioSession.swift */,
-				D60F0C855BBDAA6038923C24 /* ClipMusicPlayer.swift */,
 				BA62994313AFD5CFD3692664 /* ClipPreviewFixture.swift */,
 				4E7F52967CEC806978158C63 /* FocusCoordinator.swift */,
 				058039823AB10D199557E08C /* FocusLiveActivityService.swift */,
 				FE70CBE3751106386F8CFFC1 /* FocusReminderService.swift */,
 				AAB4E5F610DDE359020A58BF /* LFMService.swift */,
-				89EF259E0919D48EF025FCF3 /* MusicPreviewFixture.swift */,
 				2F9107748D1844C6445A377E /* RGBFrameConverter.swift */,
 				BAD067DF8246B508BBAD8F23 /* ScheduleService.swift */,
 				BA6AD93E87AEC70CDA44EB5B /* ScreenCaptureService.swift */,
@@ -406,7 +379,6 @@
 		CA98BA35A2EDC49175E9D4F4 /* FoLogUITests */ = {
 			isa = PBXGroup;
 			children = (
-				92B6EB9BD62F930FE20DA189 /* AppleMusicUITests.swift */,
 				49F41202354F4AA684C78C3D /* ClipUITests.swift */,
 				49E58D83577DF3A3A2FE7D0E /* DesignCaptureUITests.swift */,
 				6B401194FAB944434C750294 /* FoLogUITests.swift */,
@@ -426,7 +398,6 @@
 		DDF4F163ED25F567A83BA3D4 /* FoLog */ = {
 			isa = PBXGroup;
 			children = (
-				0E66533EC58F142740B171DB /* FoLog.entitlements */,
 				3238045F395717DD7335F7CA /* Info.plist */,
 				6F895D03A502461986326CA0 /* App */,
 				A5B36CC84C66EC7BEB642FFD /* Design */,
@@ -595,14 +566,9 @@
 				AF866830BCFF90E2DDB6143A /* AIModelInstaller.swift in Sources */,
 				9D28773CB4249E9BD4F515DB /* AIModelPolicy.swift in Sources */,
 				8481CA98CA3D3EE256888F17 /* AIModelView.swift in Sources */,
-				64D90BC87A65792CC3F86133 /* AppShieldService.swift in Sources */,
-				6D8C52ABE9AB8D8714EF3259 /* AppleMusicCatalog.swift in Sources */,
-				45C5226AFCD9C375ECD0E89E /* AppleMusicPickerView.swift in Sources */,
 				CF3867059AA2E51D5628D6F5 /* CameraService.swift in Sources */,
 				23D0437970EA13C7FF1A7A81 /* ClipAudioSession.swift in Sources */,
 				0CD3FE3EB4FA923FA3B16BC6 /* ClipCaption.swift in Sources */,
-				A279EC9B1D6F4EB805E54DED /* ClipMusic.swift in Sources */,
-				941F1C19B1DEBA8327633F1D /* ClipMusicPlayer.swift in Sources */,
 				261BA0B009F3BB8DD5F1DB72 /* ClipPlayerView.swift in Sources */,
 				C8E41600A3DF0E90EEBDB160 /* ClipPreviewFixture.swift in Sources */,
 				35E746CEF2451342FDBDD649 /* ClipViews.swift in Sources */,
@@ -611,7 +577,6 @@
 				FF0415C33E4EE8F0F3C16E19 /* FoLogIntents.swift in Sources */,
 				A9E555E247BCE8D2EDC74135 /* FoLogStore.swift in Sources */,
 				4484B121D4C1946DAC53A33C /* FocusActivityAttributes.swift in Sources */,
-				086B56CDAFA28D1EE3076F07 /* FocusAppealView.swift in Sources */,
 				005D05498D61DBBD631D3F91 /* FocusCoordinator.swift in Sources */,
 				36B0A435AD40FB83D4DA863E /* FocusDesign.swift in Sources */,
 				C853E2EE8523A6A60BFFE0E2 /* FocusGuardModels.swift in Sources */,
@@ -628,7 +593,6 @@
 				F7584839E2552D546EF67ECC /* LFMNativeEngine.mm in Sources */,
 				A777051F7538ADC6AD7777C6 /* LFMService.swift in Sources */,
 				E1DA21FEF7758E50B83962F0 /* LaunchFlags.swift in Sources */,
-				D22A2360A51F69AF05520C0A /* MusicPreviewFixture.swift in Sources */,
 				E2576672B25BD7D02E31348A /* OnboardingIntro.swift in Sources */,
 				74A8C2475114B84DB91264F8 /* OnboardingSetup.swift in Sources */,
 				FD410EF784CF7B1BF4C5C6AA /* OnboardingView.swift in Sources */,
@@ -652,7 +616,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				4F63F32CF6129B49B4DE3C99 /* AppleMusicTests.swift in Sources */,
 				2AA7F1517CF8C158D5FB433A /* ClipTests.swift in Sources */,
 				00894298B520A2AA19A069F1 /* FoLogTests.swift in Sources */,
 				85398B70D790F1C9DA70FB14 /* FocusGuardTests.swift in Sources */,
@@ -666,7 +629,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B0724A6D6262A5BF0E59E4ED /* AppleMusicUITests.swift in Sources */,
 				1568829FA79D92921E3FDD40 /* ClipUITests.swift in Sources */,
 				296433CBA7184411CB20EA02 /* DesignCaptureUITests.swift in Sources */,
 				FA16038219B2E53E6F790199 /* FoLogUITests.swift in Sources */,
@@ -708,7 +670,6 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = FoLog/FoLog.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = ZXPF859N6C;
@@ -719,7 +680,6 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FoLog/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = FoLog;
-				INFOPLIST_KEY_NSAppleMusicUsageDescription = "曲を選んで再生するためにApple Musicを使います。";
 				INFOPLIST_KEY_NSCameraUsageDescription = "勉強の動画の撮影と教科の判定、招待QRの読み取りに使います。動画は自分で共有するまで公開されません。";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "動画を写真に保存するために使います。";
 				INFOPLIST_KEY_NSScreenCaptureUsageDescription = "集中中にほかのアプリを使っているあいだ、画面をこのiPhoneの中で確認します。画像は保存も送信もしません。";
@@ -742,7 +702,6 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = FoLog/FoLog.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = ZXPF859N6C;
@@ -753,7 +712,6 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FoLog/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = FoLog;
-				INFOPLIST_KEY_NSAppleMusicUsageDescription = "曲を選んで再生するためにApple Musicを使います。";
 				INFOPLIST_KEY_NSCameraUsageDescription = "勉強の動画の撮影と教科の判定、招待QRの読み取りに使います。動画は自分で共有するまで公開されません。";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "動画を写真に保存するために使います。";
 				INFOPLIST_KEY_NSScreenCaptureUsageDescription = "集中中にほかのアプリを使っているあいだ、画面をこのiPhoneの中で確認します。画像は保存も送信もしません。";

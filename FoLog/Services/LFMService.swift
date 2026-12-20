@@ -253,13 +253,6 @@ actor GGUFService {
         let text = try box.engine.classifyScreenRGB(rgb, width: UInt(dimension), height: UInt(dimension))
         return try ScreenVerdict.parse(text)
     }
-    func appeal(_ turns: [AppealTurn], subject: Subject) async throws -> AppealReply {
-        try await prepare()
-        let text = try box.engine.generate(AppealPrompt.chat(turns: turns, subject: subject), rgb: nil,
-                                           width: 0, height: 0, grammar: AppealPrompt.grammar, maxTokens: 160)
-        guard let reply = AppealReply.parse(text) else { throw CancellationError() }
-        return reply
-    }
     nonisolated func cancel() { box.engine.cancel() }
 }
 
@@ -286,15 +279,11 @@ actor LFMService {
     }
     nonisolated func cancel() { gguf.cancel(); mlx.cancel() }
 
-    // Checking another app's screen and the unblock conversation run on the CPU-capable runtime only.
+    // Checking another app's screen runs on the CPU-capable runtime only.
     nonisolated var supportsScreen: Bool { choice.runtime == .gguf }
     func setBackground(_ background: Bool) async { await gguf.setBackground(background) }
     func classifyScreen(_ rgb: Data) async throws -> ScreenVerdict {
         guard supportsScreen else { throw CancellationError() }
         return try await gguf.classifyScreen(rgb)
-    }
-    func appeal(_ turns: [AppealTurn], subject: Subject) async throws -> AppealReply {
-        guard supportsScreen else { throw CancellationError() }
-        return try await gguf.appeal(turns, subject: subject)
     }
 }

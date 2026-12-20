@@ -96,8 +96,6 @@ struct TokenChoiceConstraint: Sendable {
     var musicFile: String?
     var dayMusicFile: String?
     var dayCaption: String?
-    var appleMusicData: Data?
-    var dayAppleMusicData: Data?
     @Relationship(deleteRule: .cascade) var observations: [DeskObservation]
     init(targetMinutes: Int, breakMinutes: Int = 5, subject: Subject = .unknown) {
         id = UUID(); startedAt = .now; activeSeconds = 0
@@ -149,9 +147,8 @@ extension FocusSession {
             heir.dayCaption = heir.dayCaption ?? session.dayCaption
             heir.dayClipLiked = heir.dayClipLiked ?? session.dayClipLiked
         }
-        if let heir, heir.dayMusicFile == nil, heir.dayAppleMusicData == nil {
+        if let heir, heir.dayMusicFile == nil {
             heir.dayMusicFile = session.dayMusicFile
-            heir.dayAppleMusicData = session.dayAppleMusicData
         } else if !day.contains(where: { $0.id != id && $0.dayMusicFile == session.dayMusicFile }) {
             files.append(session.dayMusicFile)
         }

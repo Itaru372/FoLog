@@ -32,14 +32,12 @@ struct ClipDetailView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var previewSource: ClipPreviewSource?
     @State private var exportedShareURL: URL?
     @State private var caption = ""
     @State private var captionSave: UUID?
     @State private var music: String?
-    @State private var appleMusic: ClipMusicSelection?
-    @State private var choosingAppleMusic = false
-    @State private var chooseFileAfterPicker = false
     @State private var pauseToken = UUID()
     @State private var choosingMusic = false
     @State private var working = false
@@ -67,16 +65,22 @@ struct ClipDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.lg) {
-                HStack {
+            VStack(alignment: .leading, spacing: Space.sm) {
+                let headerLayout = layout(stacked: stackHeader)
+                headerLayout {
                     Text(clipDuration(seconds)).font(.display(44)).tracking(-1)
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                    Spacer()
-                    if !isDay, !clips.isEmpty { subjectMenu }
+                        .lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1)
+                    if !clips.isEmpty {
+                        if isDay { dayClips }
+                        else {
+                            if !stackHeader { Spacer(minLength: 0) }
+                            subjectMenu
+                        }
+                    }
                 }
                 if let previewSource {
                     ClipPlayerSurface(source: previewSource, liked: liked, title: isDay ? "" : caption,
-                                      appleMusic: appleMusic, pauseToken: pauseToken, onLike: { setLiked(true) }) { rail }
+                                      pauseToken: pauseToken, onLike: { setLiked(true) }) { rail }
                 } else {
                     ZStack {
                         ClipThumbnail(url: clips.first?.thumbnailURL)
@@ -93,30 +97,13 @@ struct ClipDetailView: View {
                         .overlay(alignment: .bottomTrailing) { if !clips.isEmpty { rail.padding(Space.sm) } }
                 }
                 if !clips.isEmpty {
-                    if isDay {
-                        ScrollView(.horizontal) {
-                            HStack(spacing: 10) {
-                                ForEach(clips) { session in
-                                    let subject = session.clipSubject == .unknown ? "記録" : session.clipSubject.label
-                                    NavigationLink { ClipDetailView(sessions: [session]) } label: {
-                                        Text("\(subject) \(session.durationLabel)")
-                                            .font(.subheadline.bold()).padding(.horizontal, Space.md).frame(minHeight: 44)
-                                            .background(Palette.subject(session.clipSubject), in: Capsule()).foregroundStyle(Palette.onTint)
-                                    }.buttonStyle(TactileSelection())
-                                        .accessibilityLabel("\(subject)、\(session.durationLabel)")
-                                }
-                            }
-                        }.scrollIndicators(.hidden).scrollClipDisabled()
-                    }
                     captionField
-                    if music != nil || appleMusic != nil { soundtrackRow }
-                    if appleMusic == nil {
+                    let actionLayout = layout(stacked: typeSize >= .xxLarge)
+                    actionLayout {
+                        if music != nil { soundtrackRow }
                         Button { prepareShare() } label: {
                             Label(working ? "準備中…" : "共有", systemImage: "square.and.arrow.up")
                         }.buttonStyle(PrimaryButton()).disabled(working || previewSource == nil).accessibilityIdentifier("shareClip")
-                    } else {
-                        Label("Apple Musicの曲つきは共有できません。曲を外すと共有できます。", systemImage: "square.and.arrow.up.trianglebadge.exclamationmark")
-                            .font(.footnote).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 if let error {
@@ -127,6 +114,7 @@ struct ClipDetailView: View {
             }.padding(.horizontal, Space.lg).padding(.bottom, Space.xl).readableContent()
         }
         .scrollDismissesKeyboard(.interactively)
+        .toolbar(.hidden, for: .tabBar)
         .background(Palette.background).navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -140,7 +128,6 @@ struct ClipDetailView: View {
         .task {
             caption = storedCaption
             music = isDay ? likeAnchor?.dayMusicFile : sessions.first?.musicFile
-            appleMusic = ClipMusicSelection.decode(isDay ? likeAnchor?.dayAppleMusicData : sessions.first?.appleMusicData)
             preparePreview()
         }
         .onChange(of: sessions.map(\.videoFile)) { _, _ in
@@ -171,7 +158,7 @@ struct ClipDetailView: View {
                     do {
                         let file = try await ClipExporter.importAudio(url)
                         guard !Task.isCancelled else { try? FileManager.default.removeItem(at: ClipFiles.directory.appending(path: file)); return }
-                        changeSoundtrack(file: file, selection: nil)
+                        changeSoundtrack(file: file)
                     } catch {
                         self.error = (error as? ClipError)?.errorDescription ?? "音源を読み込めませんでした。"
                         working = false
@@ -179,13 +166,6 @@ struct ClipDetailView: View {
                 }
             case .failure: self.error = "音源を読み込めませんでした。"
             }
-        }
-        .sheet(isPresented: $choosingAppleMusic, onDismiss: {
-            if chooseFileAfterPicker { chooseFileAfterPicker = false; choosingMusic = true }
-        }) {
-            AppleMusicPickerView(current: appleMusic, videoDuration: clips.reduce(0) { $0 + ($1.videoSeconds ?? 0) }) { selection in
-                if changeSoundtrack(file: nil, selection: selection) { choosingAppleMusic = false }
-            } onChooseFile: { chooseFileAfterPicker = true; choosingAppleMusic = false }
         }
         .sheet(item: $share) { item in ClipShareSheet(url: item.url, caption: caption) }
         .confirmationDialog("動画を削除？", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -200,7 +180,30 @@ struct ClipDetailView: View {
         }
     }
 
-    // Like, music and subject sit on the video, where a thumb already is.
+    private var stackHeader: Bool { typeSize >= .xxLarge || clipDuration(seconds).count > 5 }
+    private func layout(stacked: Bool) -> AnyLayout {
+        stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.sm))
+            : AnyLayout(HStackLayout(spacing: Space.sm))
+    }
+
+    private var dayClips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                ForEach(clips) { session in
+                    let subject = session.clipSubject == .unknown ? "記録" : session.clipSubject.label
+                    NavigationLink { ClipDetailView(sessions: [session]) } label: {
+                        Text("\(subject) \(session.durationLabel)")
+                            .font(.subheadline.bold()).padding(.horizontal, Space.md).frame(minHeight: 44)
+                            .background(Palette.subject(session.clipSubject), in: Capsule()).foregroundStyle(Palette.onTint)
+                    }.buttonStyle(TactileSelection())
+                        .accessibilityLabel("\(subject)、\(session.durationLabel)")
+                }
+            }
+        }.scrollIndicators(.hidden)
+    }
+
+    // Keep playback actions on the video, within thumb reach.
     private var rail: some View {
         GlassEffectContainer {
             VStack(spacing: 10) {
@@ -211,10 +214,11 @@ struct ClipDetailView: View {
                 }.buttonStyle(.plain).sensoryFeedback(.impact(weight: .light), trigger: heartFeedback)
                     .accessibilityLabel(liked ? "いいねを取り消す" : "いいね").accessibilityIdentifier("clipLike")
                     .accessibilityValue(liked ? "オン" : "オフ")
-                Button { pauseToken = UUID(); choosingAppleMusic = true } label: {
-                    railIcon("music.note", active: music != nil || appleMusic != nil)
+                Button { pauseToken = UUID(); choosingMusic = true } label: {
+                    railIcon("music.note", active: music != nil)
                 }.buttonStyle(.plain)
-                    .accessibilityLabel(music == nil && appleMusic == nil ? "曲を選ぶ" : "曲を変更").accessibilityIdentifier("chooseClipMusic")
+                    .accessibilityLabel(music == nil ? "ファイルからBGMを選ぶ" : "ファイルからBGMを変更")
+                    .accessibilityIdentifier("chooseClipMusic")
             }
         }.environment(\.colorScheme, .dark)
     }
@@ -273,25 +277,12 @@ struct ClipDetailView: View {
     }
 
     private var soundtrackRow: some View {
-        HStack(spacing: Space.sm) {
-            if let appleMusic {
-                MusicArtwork(track: appleMusic.track, size: 48)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(appleMusic.track.title).font(.subheadline.bold()).lineLimit(1)
-                    Text(appleMusic.track.artist).font(.caption).foregroundStyle(Palette.secondary).lineLimit(1)
-                    Text(appleMusic.rangeLabel).font(.caption.monospacedDigit()).foregroundStyle(Palette.secondary)
-                        .accessibilityIdentifier("savedMusicRange")
-                }.accessibilityElement(children: .contain)
-            } else {
-                Image(systemName: "waveform").font(.body.bold()).foregroundStyle(Palette.interactive)
-                    .frame(width: 48, height: 48).background(Palette.background, in: .rect(cornerRadius: Radius.sm))
-                    .accessibilityHidden(true)
-                Text("音声ファイル").font(.subheadline.bold())
-            }
-            Spacer(minLength: Space.xs)
-            Button("外す") { changeSoundtrack(file: nil, selection: nil) }.font(.subheadline.weight(.semibold)).tapTarget()
-                .accessibilityIdentifier("removeClipMusic")
-        }.padding(Space.sm).background(Palette.surface, in: .rect(cornerRadius: Radius.md))
+        Button { changeSoundtrack(file: nil) } label: {
+            Label("BGMを外す", systemImage: "music.note").frame(minHeight: 56)
+        }
+        .buttonStyle(SecondaryButton())
+        .disabled(working)
+        .accessibilityIdentifier("removeClipMusic")
     }
 
     // The written record behind this video: score, flow, and a way in to fix it.
@@ -339,24 +330,22 @@ struct ClipDetailView: View {
             return false
         }
     }
-    @discardableResult private func changeSoundtrack(file: String?, selection: ClipMusicSelection?) -> Bool {
+    @discardableResult private func changeSoundtrack(file: String?) -> Bool {
         let old = music
         if let session = isDay ? likeAnchor : sessions.first {
-            let oldData = isDay ? session.dayAppleMusicData : session.appleMusicData
             do {
-                let data = try selection.map { try JSONEncoder().encode($0) }
-                if isDay { session.dayMusicFile = file; session.dayAppleMusicData = data }
-                else { session.musicFile = file; session.appleMusicData = data }
+                if isDay { session.dayMusicFile = file }
+                else { session.musicFile = file }
                 try context.save()
             }
             catch {
-                if isDay { session.dayMusicFile = old; session.dayAppleMusicData = oldData }
-                else { session.musicFile = old; session.appleMusicData = oldData }
+                if isDay { session.dayMusicFile = old }
+                else { session.musicFile = old }
                 if file != old, let url = ClipFiles.existing(file) { try? FileManager.default.removeItem(at: url) }
                 self.error = "保存できませんでした。"; return false
             }
         }
-        music = file; appleMusic = selection; pauseToken = UUID()
+        music = file; pauseToken = UUID()
         exportedShareURL = nil
         if old != file, let oldURL = ClipFiles.existing(old) { try? FileManager.default.removeItem(at: oldURL) }
         preparePreview()
@@ -369,14 +358,14 @@ struct ClipDetailView: View {
         previewSource = nil
         exportedShareURL = nil
         guard !videos.isEmpty else { working = false; return }
-        if videos.count == 1, music == nil || appleMusic != nil {
+        if videos.count == 1, music == nil {
             previewSource = .file(videos[0])
             exportedShareURL = videos[0]
             working = false
             return
         }
         working = true; error = nil
-        let audio = appleMusic == nil ? ClipFiles.existing(music) : nil
+        let audio = ClipFiles.existing(music)
         preparation = Task {
             defer { if previewRequest == request { working = false } }
             do {
@@ -392,7 +381,7 @@ struct ClipDetailView: View {
         }
     }
     private func prepareShare() {
-        guard appleMusic == nil, previewSource != nil, !working else { return }
+        guard previewSource != nil, !working else { return }
         if let exportedShareURL { share = .init(url: exportedShareURL); return }
         let videos = clips.compactMap(\.videoURL)
         guard !videos.isEmpty else { return }
@@ -424,9 +413,8 @@ struct ClipDetailView: View {
         let files = [session.videoURL ?? ClipFiles.existing(ClipFiles.video(session.id).lastPathComponent),
             session.thumbnailURL ?? ClipFiles.existing(ClipFiles.thumbnail(session.id).lastPathComponent),
             ClipFiles.existing(session.musicFile)].compactMap { $0 }
-        let old = (session.videoFile, session.thumbnailFile, session.videoSeconds, session.musicFile, session.clipState, session.appleMusicData)
+        let old = (session.videoFile, session.thumbnailFile, session.videoSeconds, session.musicFile, session.clipState)
         session.videoFile = nil; session.thumbnailFile = nil; session.videoSeconds = nil; session.musicFile = nil; session.clipState = nil
-        session.appleMusicData = nil
         do {
             try context.save()
             for file in files { try? FileManager.default.removeItem(at: file) }
@@ -434,7 +422,6 @@ struct ClipDetailView: View {
         } catch {
             session.videoFile = old.0; session.thumbnailFile = old.1; session.videoSeconds = old.2
             session.musicFile = old.3; session.clipState = old.4
-            session.appleMusicData = old.5
             self.error = "削除できませんでした。"
         }
     }
