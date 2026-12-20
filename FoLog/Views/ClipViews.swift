@@ -114,7 +114,7 @@ struct ClipDetailView: View {
             }.padding(.horizontal, Space.lg).padding(.bottom, Space.xl).readableContent()
         }
         .scrollDismissesKeyboard(.interactively)
-        .toolbar(.hidden, for: .tabBar)
+        .toolbarVisibility(.hidden, for: .tabBar)
         .background(Palette.background).navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
