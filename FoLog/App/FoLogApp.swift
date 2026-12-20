@@ -140,39 +140,7 @@ struct RootView: View {
             #endif
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--design-preview") {
-                let reviewSessions = (try? context.fetch(FetchDescriptor<FocusSession>())) ?? []
-                await ClipPreviewFixture.prepare(reviewSessions)
-                try? context.save()
-                social.friends = [
-                    FriendProfile(id: UUID(), display_name: "あお", avatar: 0, focusing: true, activity: .study),
-                    FriendProfile(id: UUID(), display_name: "はる", avatar: 3, focusing: true, activity: .reading),
-                    FriendProfile(id: UUID(), display_name: "りく", avatar: 2, focusing: false)
-                ]
-                social.groups = [FriendGroup(id: UUID(), name: "放課後のいつメン", emoji: "🌱", owner_id: UUID(), member_count: 3)]
-                if ProcessInfo.processInfo.arguments.contains("--design-reflection") {
-                    focus.completed = (try? context.fetch(FetchDescriptor<FocusSession>(sortBy: [SortDescriptor(\.startedAt)])))?.first
-                }
-                if ProcessInfo.processInfo.arguments.contains("--design-friends") { tab = 2 }
-                if ProcessInfo.processInfo.arguments.contains("--design-invite") {
-                    social.incomingInvite = SocialInvite(kind: .friend, code: "A123456789BC")
-                }
-                if ProcessInfo.processInfo.arguments.contains("--design-group-invitation") {
-                    social.groupInvitations = [GroupInvitation(group_id: UUID(), name: "朝活クラブ", emoji: "☀️", invited_by: social.friends[0].id, inviter_name: "あお", inviter_avatar: 0, member_count: 2)]
-                }
-                if ProcessInfo.processInfo.arguments.contains("--design-cards") {
-                    social.cards = [
-                        FriendCard(id: UUID(), user_id: social.friends[0].id, display_name: "あお", avatar: 0, duration_seconds: 1500, subject: "english", completed_at: .now.addingTimeInterval(-900), reactions: 3),
-                        FriendCard(id: UUID(), user_id: social.friends[1].id, display_name: "はる", avatar: 3, duration_seconds: 3000, subject: "math", completed_at: .now.addingTimeInterval(-7200), reactions: 0)
-                    ]
-                }
-                if ProcessInfo.processInfo.arguments.contains("--design-focus") {
-                    await focus.start(minutes: 25, subject: .english, cameraEnabled: false)
-                    // The stopped and allowed states, without Screen Time or a shared screen.
-                    if ProcessInfo.processInfo.arguments.contains("--design-blocked") { focus.previewBlock(.blocked) }
-                    if ProcessInfo.processInfo.arguments.contains("--design-granted") {
-                        focus.previewBlock(.granted(until: .now.addingTimeInterval(12 * 60)))
-                    }
-                }
+                await applyDesignPreview()
             }
             #endif
             scheduleService.onOpen = { id in
@@ -207,6 +175,52 @@ struct RootView: View {
             focus.deviceLocked()
         }
     }
+    #if DEBUG
+    @MainActor private func applyDesignPreview() async {
+        let args = ProcessInfo.processInfo.arguments
+        let reviewSessions = (try? context.fetch(FetchDescriptor<FocusSession>())) ?? []
+        await ClipPreviewFixture.prepare(reviewSessions)
+        try? context.save()
+        social.friends = [
+            FriendProfile(id: UUID(), display_name: "あお", avatar: 0, focusing: true, activity: .study),
+            FriendProfile(id: UUID(), display_name: "はる", avatar: 3, focusing: true, activity: .reading),
+            FriendProfile(id: UUID(), display_name: "りく", avatar: 2, focusing: false)
+        ]
+        social.groups = [FriendGroup(id: UUID(), name: "放課後のいつメン", emoji: "🌱", owner_id: UUID(), member_count: 3)]
+        if args.contains("--design-reflection") {
+            let descriptor = FetchDescriptor<FocusSession>(sortBy: [SortDescriptor(\.startedAt)])
+            let sessions = (try? context.fetch(descriptor)) ?? []
+            if args.contains("--design-reflection-english"),
+               let english = sessions.first(where: { $0.targetMinutes == 25 }) {
+                focus.completed = english
+            } else {
+                focus.completed = sessions.first
+            }
+        }
+        if args.contains("--design-friends") { tab = 2 }
+        if args.contains("--design-invite") {
+            social.incomingInvite = SocialInvite(kind: .friend, code: "A123456789BC")
+        }
+        if args.contains("--design-group-invitation") {
+            social.groupInvitations = [GroupInvitation(group_id: UUID(), name: "朝活クラブ", emoji: "☀️", invited_by: social.friends[0].id, inviter_name: "あお", inviter_avatar: 0, member_count: 2)]
+        }
+        if args.contains("--design-cards") {
+            social.cards = [
+                FriendCard(id: UUID(), user_id: social.friends[0].id, display_name: "あお", avatar: 0, duration_seconds: 1500, subject: "english", completed_at: .now.addingTimeInterval(-900), reactions: 3),
+                FriendCard(id: UUID(), user_id: social.friends[1].id, display_name: "はる", avatar: 3, duration_seconds: 3000, subject: "math", completed_at: .now.addingTimeInterval(-7200), reactions: 0)
+            ]
+        }
+        if args.contains("--design-focus") {
+            await focus.start(minutes: 25, subject: .english, cameraEnabled: false)
+            // The stopped and allowed states, without Screen Time or a shared screen.
+            if args.contains("--design-blocked") { focus.previewBlock(.blocked) }
+            if args.contains("--design-granted") {
+                focus.previewBlock(.granted(until: .now.addingTimeInterval(12 * 60)))
+            }
+        }
+    }
+    #endif
+
     private func prepareHome() {
         guard !homePrepared else { return }
         // Lay out the shutter while the last onboarding step still covers it.
