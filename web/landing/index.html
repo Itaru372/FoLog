@@ -25,26 +25,57 @@
 <p data-ja="机にiPhoneを置いて、タイマーをスタート。|FoLogが、集中した25分を10秒の動画に。">Set your iPhone on your desk and start the timer.|FoLog turns 25 minutes of focus into a 10-second film.</p>
 <button class="play"><svg viewBox="0 0 20 20" width="20" aria-hidden="true"><path fill="currentColor" d="M4 3Q4 1 6 2L18 9Q20 10 18 11L6 18Q4 19 4 17Z"/></svg><span data-ja="動画で見る">Watch demo</span></button>
 </article>
-<article><small data-ja="01　記録">01　Record</small><h2 data-ja="手元を映して、|勉強を始める">Frame your desk.|Start the timer.</h2><p data-ja="15分、25分、50分から選んで撮影を開始。|黄色い目盛りが、経過時間を教えてくれます。">Choose 15, 25 or 50 minutes. Each yellow mark shows a little more time spent studying.</p></article>
-<article><small data-ja="02　再生">02　Replay</small><h2 data-ja="25分の勉強が、|10秒の動画に">25 minutes in|10 seconds</h2><p data-ja="ノートが埋まっていく様子をタイムラプスで再生。自分がどこまで進んだか、ひと目でわかります。">Watch the page fill up in a time-lapse. See how far you got in a few seconds.</p></article>
-<article><small data-ja="03　振り返り">03　Review</small><h2 data-ja="今日の頑張りを、|ひと目で">Your day|at a glance</h2><p data-ja="今日の合計時間と撮った動画がホームに並びます。友だちには、選んだ記録だけを共有できます。">See your total study time alongside your videos. Pick which sessions to share with friends.</p><a class="next" href="#faq" data-ja="よくある質問 ↓">FAQ ↓</a></article>
+<article inert>
+<h2 data-ja="机に置いて、|撮影スタート。">Set it down.|Start studying.</h2>
+<p data-ja="15分、25分、50分から選んでスタート。|集中した時間だけ、黄色い目盛りが増えていきます。">Choose 15, 25 or 50 minutes. Watch the yellow marks fill in as you study.</p>
+</article>
+<article inert>
+<h2 data-ja="25分を、|10秒で。">25 minutes.|10 seconds.</h2>
+<p data-ja="ノートが埋まっていく様子を、|短いタイムラプスで振り返れます。">See a whole study session unfold in a short time-lapse.</p>
+</article>
 </div>
 <div class="art">
-<img class="photo left" src="desk.jpg" alt="">
-<img class="photo right" src="print.jpg" alt="">
+<img class="photo left" data-screen="home.jpg" src="desk.jpg" alt="">
+<img class="photo right" data-screen="clip.jpg" src="print.jpg" alt="">
 <div class="phone">
 <div class="screen">
 <video id="intro" muted playsinline preload="auto" poster="cover.jpg"></video>
-<img class="home" src="home.jpg" alt="FoLog">
+
 <div class="english"><b>FoLog</b><strong>18:57</strong><i></i></div>
 </div>
-<svg class="rays" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"><path d="M10 40 Q28 44 56 65 M46 9 L70 46 M89 12 L87 38"/></svg>
+
 </div>
 </div>
 <a class="scroll" href="#story"><svg width="20" height="28" viewBox="0 0 20 28" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 2V24M2 16L10 24L18 16"/></svg><span data-ja="スクロール">Scroll</span></a>
 <div class="meter" aria-hidden="true"><div></div></div>
 </div>
 <div id="story"></div>
+</section>
+<section class="film">
+<div class="cinema">
+<video muted playsinline preload="metadata" poster="desk.jpg" src="desk.mp4"></video>
+<div class="clock" aria-hidden="true"><strong>00:00</strong><div class="ticks"></div></div>
+<h2 data-ja="一冊のノートが、|埋まっていく。">Page by page,|line by line.</h2>
+</div>
+</section>
+<section class="review">
+<div class="gallery">
+<h2 data-ja="今日の頑張りが、ひと目で。">Your day at a glance.</h2>
+<p data-ja="勉強時間も、集中の波も、撮った動画も。">Your study time, focus and films in one place.</p>
+<div class="devices" aria-hidden="true">
+<div class="device first"><img src="home.jpg" alt=""><video muted playsinline preload="none" data-clip="saved.mp4"></video></div>
+<div class="device middle"><img src="clip.jpg" alt=""><video muted playsinline preload="none" data-clip="replay.mp4"></video></div>
+<div class="device last"><img src="score.jpg" alt=""></div>
+</div>
+</div>
+</section>
+<section class="together">
+<div class="pair" aria-hidden="true">
+<div class="device"><img src="friends-cards.jpg" alt=""></div>
+<div class="device"><img src="cover.jpg" alt=""><video muted playsinline preload="none" data-clip="friends.mp4"></video></div>
+</div>
+<div><h2 data-ja="友だちも、|いま勉強中。">Study together,|even apart.</h2>
+<p data-ja="友だちが勉強中かひと目でわかります。|共有する記録は、自分で選べます。">See when friends are studying and choose which sessions to share.</p></div>
 </section>
 <section id="faq">
 <h2 data-ja="よくある質問">FAQ</h2>
