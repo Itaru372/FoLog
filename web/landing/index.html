@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FoLog — Study timer & time-lapse</title>
+<meta name="description" content="Turn study sessions into short time-lapse videos with FoLog for iPhone.">
+<link rel="icon" href="icon.png">
+<script>document.documentElement.lang = ['ja','en'].includes(location.search.slice(1)) ? location.search.slice(1) : navigator.language.startsWith('ja')?'ja':'en'</script>
+<link rel="stylesheet" href="style.css">
+<script defer src="main.js"></script>
+</head>
+<body>
+<header>
+<a class="brand" href="#top"><img src="icon.png" width="40" height="40" alt="">FoLog</a>
+<nav><a href="#story" data-ja="使い方">How it works</a><a href="#faq" data-ja="よくある質問">FAQ</a><a class="lang" href="?ja" lang="ja">日本語</a></nav>
+</header>
+<main id="top">
+<section id="tour">
+<div class="stage">
+<div class="copy">
+<article>
+<h1><span data-ja="勉強した時間を、">Study time,</span><br><em data-ja="動画に。">on film.</em></h1>
+<p data-ja="机にiPhoneを置いて、タイマーをスタート。|FoLogが、集中した25分を10秒の動画に。">Set your iPhone on your desk and start the timer.|FoLog turns 25 minutes of focus into a 10-second film.</p>
+<button class="play"><svg viewBox="0 0 20 20" width="20" aria-hidden="true"><path fill="currentColor" d="M4 3Q4 1 6 2L18 9Q20 10 18 11L6 18Q4 19 4 17Z"/></svg><span data-ja="動画で見る">Watch demo</span></button>
+</article>
+<article><small data-ja="01　記録">01　Record</small><h2 data-ja="手元を映して、|勉強を始める">Frame your desk.|Start the timer.</h2><p data-ja="15分、25分、50分から選んで撮影を開始。|黄色い目盛りが、経過時間を教えてくれます。">Choose 15, 25 or 50 minutes. Each yellow mark shows a little more time spent studying.</p></article>
+<article><small data-ja="02　再生">02　Replay</small><h2 data-ja="25分の勉強が、|10秒の動画に">25 minutes in|10 seconds</h2><p data-ja="ノートが埋まっていく様子をタイムラプスで再生。自分がどこまで進んだか、ひと目でわかります。">Watch the page fill up in a time-lapse. See how far you got in a few seconds.</p></article>
+<article><small data-ja="03　振り返り">03　Review</small><h2 data-ja="今日の頑張りを、|ひと目で">Your day|at a glance</h2><p data-ja="今日の合計時間と撮った動画がホームに並びます。友だちには、選んだ記録だけを共有できます。">See your total study time alongside your videos. Pick which sessions to share with friends.</p><a class="next" href="#faq" data-ja="よくある質問 ↓">FAQ ↓</a></article>
+</div>
+<div class="art">
+<img class="photo left" src="desk.jpg" alt="">
+<img class="photo right" src="print.jpg" alt="">
+<div class="phone">
+<div class="screen">
+<video id="intro" muted playsinline preload="auto" poster="cover.jpg"></video>
+<img class="home" src="home.jpg" alt="FoLog">
+<div class="english"><b>FoLog</b><strong>18:57</strong><i></i></div>
+</div>
+<svg class="rays" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"><path d="M10 40 Q28 44 56 65 M46 9 L70 46 M89 12 L87 38"/></svg>
+</div>
+</div>
+<a class="scroll" href="#story"><svg width="20" height="28" viewBox="0 0 20 28" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 2V24M2 16L10 24L18 16"/></svg><span data-ja="スクロール">Scroll</span></a>
+<div class="meter" aria-hidden="true"><div></div></div>
+</div>
+<div id="story"></div>
+</section>
+<section id="faq">
+<h2 data-ja="よくある質問">FAQ</h2>
+<details><summary data-ja="撮影せずに使えますか？">Can I study without recording video?</summary><p data-ja="はい。撮影をオフにすると、タイマーだけで勉強時間を記録できます。">Yes. Turn off the camera to track study time with just the timer.</p></details>
+<details><summary data-ja="ログインは必要ですか？">Do I need an account?</summary><p data-ja="自分の勉強時間を記録するだけなら、ログインは不要です。">You can track your own study time without signing in.</p></details>
+<details><summary data-ja="友だちには何が見えますか？">What can friends see?</summary><p data-ja="招待した友だちに、自分で選んだ勉強の記録を共有できます。">You choose the study records you share with friends you invite.</p></details>
+<footer>© FoLog <a href="#top" data-ja="先頭に戻る ↑">Back to top ↑</a></footer>
+</section>
+</main>
+<dialog><button class="close" aria-label="Close" autofocus>×</button><video playsinline controls></video></dialog>
+</body></html>
