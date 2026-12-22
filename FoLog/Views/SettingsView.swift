@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import AuthenticationServices
+import LinkPresentation
 
 struct SettingsView: View {
     @Environment(\.modelContext) private var context
@@ -12,6 +13,8 @@ struct SettingsView: View {
     @AppStorage("preferredFocusMinutes") private var minutes = 25
     @AppStorage("preferredCameraEnabled") private var cameraEnabled = true
     @AppStorage(FocusSupportLevel.key) private var supportLevel = FocusSupportLevel.firm
+    @State private var sharedProfile: ProfileExport?
+    @State private var exportFailed = false
     @State private var editingProfile = false
     @State private var deleting = false
     @State private var signingOut = false
@@ -33,7 +36,7 @@ struct SettingsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.xl) {
-                    profileCard
+                    profileCard(exporting: false)
                     settingsSection("Goals") {
                         SettingsGoalEditor(dailyGoal: $dailyGoal, weeklyGoal: $weeklyGoal)
                     }
@@ -113,6 +116,8 @@ struct SettingsView: View {
             editingProfile = false
             profile = .load(userID: account)
         }
+        .sheet(item: $sharedProfile) { ProfileShareSheet(image: $0.image) }
+        .alert("Couldn't create image.", isPresented: $exportFailed) { Button("OK") {} }
         .sheet(isPresented: $editingProfile, onDismiss: { profile = .load(userID: social.userID) }) { ProfileEditorView().fologSheet() }
         .fullScreenCover(isPresented: $showingWelcome) { OnboardingView { showingWelcome = false } }
         .sheet(isPresented: $deleting) { AccountDeletionView().fologSheet() }
@@ -120,34 +125,62 @@ struct SettingsView: View {
     }
 
     // Your own page: who you are here, and everything recorded so far.
-    private var profileCard: some View {
+    private func profileCard(exporting: Bool) -> some View {
         let finished = sessions.filter { $0.endedAt != nil }
         let total = finished.reduce(0) { $0 + $1.activeSeconds }
         return StageCard(padding: Space.lg) {
-            Button { editingProfile = true } label: {
-                HStack(spacing: Space.md) {
+            HStack(spacing: Space.xs) {
+                let identity = HStack(spacing: Space.sm) {
                     ProfileAvatar(name: profile.name.isEmpty ? String(localized: "You") : profile.name,
                                   style: profile.avatar, size: 64, photo: profile.photo)
                         .environment(\.colorScheme, .light)
                         .overlay(Circle().strokeBorder(.white, lineWidth: 3))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(profile.name.isEmpty ? String(localized: "Add a name") : profile.name).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.7)
-                        Text("Edit profile").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.75))
-                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(profile.name.isEmpty ? (exporting ? String(localized: "You") : String(localized: "Add a name")) : profile.name)
+                            .font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.7)
+                        if !exporting {
+                            Label("Edit profile", systemImage: "pencil")
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.8))
+                        }
                     }
-                    Spacer(minLength: 4)
-                    Image(systemName: "pencil").font(.body.bold()).frame(width: 40, height: 40).background(.white.opacity(0.18), in: Circle())
-                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                }.contentShape(.rect)
-            }.buttonStyle(TactileSelection()).accessibilityLabel("Edit profile").accessibilityValue(profile.name)
+                    Spacer(minLength: 0)
+                }
+                if exporting {
+                    identity
+                } else {
+                    Button { editingProfile = true } label: { identity.contentShape(.rect) }
+                        .buttonStyle(TactileSelection()).accessibilityLabel("Edit profile").accessibilityValue(profile.name)
+                    Button(action: shareProfile) {
+                        Image(systemName: "square.and.arrow.up").font(.body.bold())
+                            .tapTarget().background(.white.opacity(0.18), in: Circle())
+                    }.buttonStyle(TactileSelection()).accessibilityLabel("Share profile card")
+                        .accessibilityIdentifier("shareProfileCard")
+                }
+            }.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             Rectangle().fill(.white.opacity(0.22)).frame(height: 1).padding(.vertical, 4)
             HStack(alignment: .top, spacing: Space.sm) {
                 stat(clipDuration(total), "Total")
                 stat(String(localized: "\(finished.count) sessions"), "Logs")
                 stat(String(localized: "\(finished.filter { $0.videoURL != nil }.count) clips"), "Clips")
             }
+            if exporting {
+                HStack(spacing: 6) {
+                    Spacer()
+                    Image("BrandIcon").resizable().frame(width: 22, height: 22)
+                        .clipShape(.rect(cornerRadius: 5))
+                    Text("FoLog").font(.system(.subheadline, design: .rounded, weight: .black))
+                }
+            }
         }
     }
+
+    private func shareProfile() {
+        let renderer = ImageRenderer(content: profileCard(exporting: true).frame(width: 390).dynamicTypeSize(.large))
+        renderer.scale = 3
+        guard let image = renderer.uiImage else { exportFailed = true; return }
+        sharedProfile = ProfileExport(image: image)
+    }
+
     private func stat(_ value: String, _ label: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value).font(.system(.title3, design: .rounded, weight: .black)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
@@ -189,8 +222,40 @@ struct SettingsView: View {
     }
 }
 
+private struct ProfileExport: Identifiable {
+    let id = UUID()
+    let image: UIImage
+}
+
+private final class ProfileShareItem: NSObject, UIActivityItemSource {
+    let image: UIImage
+    init(image: UIImage) { self.image = image }
+
+    func activityViewControllerPlaceholderItem(_ activityViewController: UIActivityViewController) -> Any { image }
+
+    func activityViewController(_ activityViewController: UIActivityViewController,
+                                itemForActivityType activityType: UIActivity.ActivityType?) -> Any? { image }
+
+    func activityViewControllerLinkMetadata(_ activityViewController: UIActivityViewController) -> LPLinkMetadata? {
+        let metadata = LPLinkMetadata()
+        metadata.title = "FoLog"
+        metadata.imageProvider = NSItemProvider(object: image)
+        metadata.iconProvider = NSItemProvider(object: image)
+        return metadata
+    }
+}
+
+private struct ProfileShareSheet: UIViewControllerRepresentable {
+    let image: UIImage
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [ProfileShareItem(image: image)], applicationActivities: nil)
+    }
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
 private struct SettingsGoalEditor: View {
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var dailyGoal: Int
     @Binding var weeklyGoal: Int
     @State private var period = GoalPeriod.daily
@@ -206,81 +271,68 @@ private struct SettingsGoalEditor: View {
 
     private var draft: Int { period == .daily ? dailyDraft : weeklyDraft }
     private var hasChanges: Bool { dailyDraft != dailyGoal || weeklyDraft != weeklyGoal }
-    private var minuteChoices: [Int] { period.minuteChoices(hour: draft / 60, preserving: draft % 60) }
-    private var hours: Binding<Int> {
-        Binding(get: { draft / 60 }, set: { hour in
-            let choices = period.minuteChoices(hour: hour, preserving: draft % 60)
-            let minute = choices.min(by: { abs($0 - draft % 60) < abs($1 - draft % 60) }) ?? 0
-            setDraft(hour * 60 + minute)
-        })
-    }
-    private var minutes: Binding<Int> {
-        Binding(get: { draft % 60 }, set: { setDraft(draft / 60 * 60 + $0) })
-    }
+    private var presets: [Int] { period == .daily ? [30, 60, 90, 120] : [180, 300, 600, 1200] }
 
     var body: some View {
-        VStack(spacing: 10) {
-            Picker("Goal period", selection: $period) {
-                Text("Daily").tag(GoalPeriod.daily)
-                Text("Weekly").tag(GoalPeriod.weekly)
-            }.pickerStyle(.segmented).accessibilityIdentifier("goalPeriod")
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { goalSummary }
-                VStack(spacing: 6) { goalSummary }
-            }.font(.footnote).foregroundStyle(Palette.secondary)
-                .frame(maxWidth: .infinity)
-            VStack(spacing: 0) {
-                HStack(spacing: 0) {
-                    Picker("Goal hours", selection: hours) {
-                        ForEach(0...period.maximumHours, id: \.self) { Text("\($0)").font(.system(.title2, design: .rounded, weight: .bold)).tag($0) }
-                    }.accessibilityIdentifier("goalHours")
-                    Picker("Goal minutes", selection: minutes) {
-                        ForEach(minuteChoices, id: \.self) { Text(String(format: "%02d", $0)).font(.system(.title2, design: .rounded, weight: .bold)).tag($0) }
-                    }.accessibilityIdentifier("goalMinutes")
-                }
-                .pickerStyle(.wheel).labelsHidden()
-                .frame(height: 144).clipped()
-                .background {
-                    Capsule().fill(Palette.yellow.opacity(colorScheme == .dark ? 0.23 : 0.7)).frame(height: 44).padding(.horizontal, Space.sm)
-                        .accessibilityHidden(true)
-                }
-                .id(period)
-                HStack {
-                    Text("Hours").frame(maxWidth: .infinity)
-                    Text("Min").frame(maxWidth: .infinity)
-                }.font(.footnote).foregroundStyle(Palette.secondary).accessibilityHidden(true)
+        VStack(spacing: Space.xs) {
+            HStack(spacing: Space.xs) {
+                target(.daily, label: "Daily", minutes: dailyDraft)
+                target(.weekly, label: "Weekly", minutes: weeklyDraft)
             }
-            // A wheel stays usable at large text sizes; surrounding labels still scale fully.
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            HStack {
-                Spacer()
-                Button("Save") {
-                    // Commit both drafts so switching periods never silently drops an edit.
+            GoalDial(minutes: period == .daily ? $dailyDraft : $weeklyDraft,
+                     stops: period.stops(including: period == .daily ? dailyGoal : weeklyGoal),
+                     settingsPeriod: period)
+                .id(period)
+            HStack(spacing: 4) {
+                let columns = typeSize >= .xxLarge ? 2 : 4
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: columns), spacing: 6) {
+                    ForEach(presets, id: \.self) { value in
+                        Button {
+                            if period == .daily { dailyDraft = value } else { weeklyDraft = value }
+                        } label: {
+                            Text(value == 90 ? DurationCopy.minutes(value) : DurationCopy.hoursAndMinutes(value))
+                                .font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.55)
+                                .padding(.horizontal, 3)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .foregroundStyle(draft == value ? Palette.onYellow : Palette.ink)
+                                .background(draft == value ? Palette.yellow : Palette.background, in: Capsule())
+                        }.buttonStyle(TactileSelection())
+                            .accessibilityAddTraits(draft == value ? .isSelected : [])
+                            .accessibilityIdentifier("goalPreset-\(value)")
+                    }
+                }.frame(maxWidth: .infinity).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                Button {
                     dailyGoal = dailyDraft
                     weeklyGoal = weeklyDraft
-                }.buttonStyle(PrimaryButton(compact: true))
-                    .disabled(!hasChanges).accessibilityIdentifier("saveGoals")
+                } label: {
+                    Image(systemName: "checkmark").font(.headline.bold()).dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(width: 44, height: 44)
+                        .foregroundStyle(hasChanges ? Color.white : Palette.secondary)
+                        .background(hasChanges ? Palette.cobalt : Palette.line, in: Circle())
+                }.buttonStyle(TactileSelection()).disabled(!hasChanges)
+                    .accessibilityLabel("Save").accessibilityIdentifier("saveGoals")
             }
-        }.padding(16).background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
-            .sensoryFeedback(.selection, trigger: draft)
+        }.padding(Space.sm).background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
+            .sensoryFeedback(.selection, trigger: period)
     }
 
-    @ViewBuilder private var goalSummary: some View {
-        HStack(spacing: 4) {
-            Text("Daily")
-            Text(duration(dailyGoal)).accessibilityIdentifier("dailyGoalValue")
-        }.accessibilityElement(children: .combine)
-        HStack(spacing: 4) {
-            Text("Weekly")
-            Text(duration(weeklyGoal)).accessibilityIdentifier("weeklyGoalValue")
-        }.accessibilityElement(children: .combine)
-    }
-    private func setDraft(_ value: Int) {
-        let bounded = min(period.bounds.upperBound, max(period.bounds.lowerBound, value))
-        if period == .daily { dailyDraft = bounded } else { weeklyDraft = bounded }
-    }
-    private func duration(_ value: Int) -> String {
-        DurationCopy.hoursAndMinutes(value)
+    private func target(_ choice: GoalPeriod, label: LocalizedStringKey, minutes: Int) -> some View {
+        let selected = choice == period
+        return Button { period = choice } label: {
+            VStack(spacing: 2) {
+                Text(label).font(.caption.bold())
+                Text(DurationCopy.hoursAndMinutes(minutes))
+                    .font(.system(.title2, design: .rounded, weight: .black)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .contentTransition(.numericText(value: Double(minutes)))
+                    .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: minutes)
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, Space.xs)
+            .foregroundStyle(selected ? Color.white : Palette.ink)
+            .background(selected ? Palette.cobalt : Color.clear, in: .rect(cornerRadius: Radius.md))
+        }.buttonStyle(TactileSelection()).accessibilityLabel(label)
+            .accessibilityValue(DurationCopy.hoursAndMinutes(minutes))
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier(choice == .daily ? "dailyGoalValue" : "weeklyGoalValue")
     }
 }
 
@@ -288,14 +340,12 @@ private struct SettingsGoalEditor: View {
 enum GoalPeriod: Hashable {
     case daily, weekly
     var bounds: ClosedRange<Int> { self == .daily ? 10...600 : 30...4200 }
-    var maximumHours: Int { bounds.upperBound / 60 }
-    var step: Int { self == .daily ? 10 : 30 }
-    func minuteChoices(hour: Int, preserving minute: Int) -> [Int] {
-        var choices = Array(stride(from: 0, to: 60, by: step))
-        // Retain legacy values until the user chooses a new value.
-        if (0..<60).contains(minute) { choices.append(minute) }
-        return Array(Set(choices)).filter { bounds.contains(hour * 60 + $0) }.sorted()
+    func stops(including saved: Int) -> [Int] {
+        var values = Array(stride(from: bounds.lowerBound, through: bounds.upperBound, by: step))
+        if bounds.contains(saved), !values.contains(saved) { values.append(saved); values.sort() }
+        return values
     }
+    var step: Int { self == .daily ? 10 : 30 }
 }
 private enum FoLogWebURL {
     private static var isJapanese: Bool {

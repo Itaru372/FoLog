@@ -315,13 +315,13 @@ final class FoLogUITests: XCTestCase {
         let off = app.buttons["supportLevel-off"], gentle = app.buttons["supportLevel-gentle"], firm = app.buttons["supportLevel-firm"]
         XCTAssertTrue(firm.waitForExistence(timeout: 5))
         XCTAssertEqual(FocusSupportLevelNames.all.filter { app.buttons["supportLevel-" + $0].exists }.count, 3)
-        XCTAssertTrue(app.buttons["通知設定を開く"].exists)
+        XCTAssertTrue(app.buttons["通知設定"].exists)
         gentle.tap()
         XCTAssertTrue(gentle.isSelected)
         capture("focus-support-settings", app)
         off.tap()
         XCTAssertTrue(off.isSelected)
-        XCTAssertFalse(app.buttons["通知設定を開く"].exists)
+        XCTAssertFalse(app.buttons["通知設定"].exists)
         XCTAssertFalse(app.switches["focusLiveActivity"].exists)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertEqual(support.value as? String, "オフ")
@@ -699,7 +699,21 @@ final class FoLogUITests: XCTestCase {
         capture("schedules-by-minute", app)
     }
 
-    func testDurationSelectionAndGoalWheelsPersistIndependentDrafts() {
+    func testProfileCardOpensSystemShareSheet() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP", "--ui-test", "--design-preview"]
+        app.launch()
+        XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 10))
+        app.buttons["設定"].tap()
+        let share = app.buttons["shareProfileCard"]
+        XCTAssertTrue(share.waitForExistence(timeout: 5))
+        share.tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 8))
+        sleep(1)
+        capture("profile-share", app)
+    }
+
+    func testDurationSelectionAndGoalDialsPersistIndependentDrafts() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]
         app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
@@ -715,31 +729,34 @@ final class FoLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["50分"].isSelected)
         capture("home-glass-duration", app)
         app.buttons["設定"].tap()
-        capture("settings-goal-wheel-initial", app)
-        XCTAssertTrue(app.pickers["goalHours"].pickerWheels.firstMatch.waitForExistence(timeout: 5))
-        app.pickers["goalMinutes"].pickerWheels.firstMatch.adjust(toPickerWheelValue: "10")
+        let daily = app.buttons["dailyGoalValue"]
+        let weekly = app.buttons["weeklyGoalValue"]
+        XCTAssertTrue(daily.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["shareProfileCard"].exists)
+        capture("settings-goal-dial-initial", app)
+        let dial = app.descendants(matching: .any)["settingsGoalDial"].firstMatch
+        let initial = daily.value as? String
+        dial.swipeLeft(velocity: .slow)
+        XCTAssertNotEqual(daily.value as? String, initial)
+        app.buttons["goalPreset-90"].tap()
         XCTAssertTrue(app.buttons["saveGoals"].isEnabled)
-        app.segmentedControls["goalPeriod"].buttons["1週間"].tap()
-        app.pickers["goalHours"].pickerWheels.firstMatch.adjust(toPickerWheelValue: "10")
-        app.pickers["goalMinutes"].pickerWheels.firstMatch.adjust(toPickerWheelValue: "30")
-        app.segmentedControls["goalPeriod"].buttons["1日"].tap()
-        XCTAssertEqual(app.pickers["goalMinutes"].pickerWheels.firstMatch.value as? String, "10")
+        weekly.tap()
+        app.buttons["goalPreset-600"].tap()
+        daily.tap()
+        XCTAssertTrue(app.buttons["goalPreset-90"].isSelected)
         app.buttons["saveGoals"].tap()
         XCTAssertFalse(app.buttons["saveGoals"].isEnabled)
-        capture("settings-goal-wheel", app)
+        capture("settings-goal-dial", app)
         app.buttons["閉じる"].tap()
         app.buttons["設定"].tap()
-        XCTAssertEqual(app.pickers["goalHours"].pickerWheels.firstMatch.value as? String, "1")
-        XCTAssertEqual(app.pickers["goalMinutes"].pickerWheels.firstMatch.value as? String, "10")
-        app.segmentedControls["goalPeriod"].buttons["1週間"].tap()
-        XCTAssertEqual(app.pickers["goalHours"].pickerWheels.firstMatch.value as? String, "10")
-        XCTAssertEqual(app.pickers["goalMinutes"].pickerWheels.firstMatch.value as? String, "30")
-        // Closing without confirmation discards a draft, without overwriting either saved goal.
-        app.pickers["goalHours"].pickerWheels.firstMatch.adjust(toPickerWheelValue: "12")
+        XCTAssertTrue(app.buttons["goalPreset-90"].isSelected)
+        weekly.tap()
+        XCTAssertTrue(app.buttons["goalPreset-600"].isSelected)
+        app.buttons["goalPreset-1200"].tap()
         app.buttons["閉じる"].tap()
         app.buttons["設定"].tap()
-        app.segmentedControls["goalPeriod"].buttons["1週間"].tap()
-        XCTAssertEqual(app.pickers["goalHours"].pickerWheels.firstMatch.value as? String, "10")
+        weekly.tap()
+        XCTAssertTrue(app.buttons["goalPreset-600"].isSelected)
 
     }
 
@@ -763,7 +780,9 @@ final class FoLogUITests: XCTestCase {
         app.buttons["chooseGroupEmoji"].tap()
         XCTAssertTrue(app.buttons["🔤"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["📐"].exists)
+        app.buttons["🌱を外す"].tap()
         app.buttons["📐"].tap()
+        app.buttons["applyGroupIcons"].tap()
         XCTAssertEqual(app.buttons["chooseGroupEmoji"].value as? String, "📐")
         app.buttons["chooseGroupEmoji"].tap()
         app.buttons["enterCustomGroupEmoji"].tap()
@@ -772,12 +791,15 @@ final class FoLogUITests: XCTestCase {
         custom.typeText("🐳")
         XCTAssertEqual(custom.value as? String, "🐳")
         app.buttons["finishGroupEmoji"].tap()
+        app.buttons["🔤"].tap()
+        XCTAssertFalse(app.buttons["enterCustomGroupEmoji"].isEnabled)
+        app.buttons["applyGroupIcons"].tap()
         app.buttons["chooseGroupFriends"].tap()
         app.buttons["あお"].tap()
         XCTAssertTrue(app.buttons["あお"].isSelected)
         app.buttons["finishGroupFriends"].tap()
         XCTAssertTrue(app.buttons["chooseGroupFriends"].label.contains("1人"))
-        XCTAssertEqual(app.buttons["chooseGroupEmoji"].value as? String, "🐳")
+        XCTAssertEqual(app.buttons["chooseGroupEmoji"].value as? String, "📐🐳🔤")
         XCTAssertFalse(app.buttons["submitCreateGroup"].isEnabled) // Preview never writes to the service.
         capture("group-custom-emoji", app)
     }
@@ -875,16 +897,19 @@ final class FoLogUITests: XCTestCase {
         capture("group-members-largest-text", app)
     }
 
-    func testGoalWheelInDarkAppearance() {
+    func testGoalDialInDarkAppearance() {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls", "-AppleInterfaceStyle", "Dark"]
+        let previous = XCUIDevice.shared.appearance
+        defer { XCUIDevice.shared.appearance = previous }
+        XCUIDevice.shared.appearance = .dark
+        app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]
         app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 15))
         app.buttons["設定"].tap()
-        let minutes = app.pickers["goalMinutes"].pickerWheels.firstMatch
-        XCTAssertTrue(minutes.waitForExistence(timeout: 5))
-        minutes.adjust(toPickerWheelValue: "20")
+        let preset = app.buttons["goalPreset-120"]
+        XCTAssertTrue(preset.waitForExistence(timeout: 5))
+        preset.tap()
         app.buttons["saveGoals"].tap()
         capture("settings-goals-dark", app)
         let sharing = app.switches["sharePresenceSetting"]
@@ -903,23 +928,17 @@ final class FoLogUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 15))
         app.buttons["設定"].tap()
-        let hours = app.pickers["goalHours"].pickerWheels.firstMatch
-        scrollTo(hours, in: app)
-        XCTAssertTrue(hours.waitForExistence(timeout: 5))
-        app.pickers["goalMinutes"].pickerWheels.firstMatch.adjust(toPickerWheelValue: "10")
+        let daily = app.buttons["goalPreset-90"]
+        scrollTo(daily, in: app)
+        daily.tap()
         let save = app.buttons["saveGoals"]
         scrollTo(save, in: app); save.tap()
         capture("goals-largest-text-daily", app)
-        let weekly = app.segmentedControls["goalPeriod"].buttons["1週間"]
-        // The period switch is above the wheel after scrolling to the save button.
-        // Drag in the outer gutter so this scroll does not turn either wheel.
-        for _ in 0..<6 where !weekly.isHittable {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.3))
-                .press(forDuration: 0.01, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.8)))
-        }
+        let weekly = app.buttons["weeklyGoalValue"]
+        for _ in 0..<6 where !weekly.isHittable { app.swipeDown() }
         XCTAssertTrue(weekly.isHittable); weekly.tap()
-        scrollTo(hours, in: app)
-        app.pickers["goalMinutes"].pickerWheels.firstMatch.adjust(toPickerWheelValue: "30")
+        let preset = app.buttons["goalPreset-600"]
+        scrollTo(preset, in: app); preset.tap()
         scrollTo(save, in: app); save.tap()
         capture("goals-largest-text-weekly", app)
 

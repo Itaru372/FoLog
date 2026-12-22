@@ -11,6 +11,8 @@ struct CreateGroupView: View {
     @State private var name = ""
     @State private var emoji = GroupEmojiChoices.compatible[0]
     @State private var customEmojiSupported = false
+    @State private var multipleEmojiSupported = false
+    @State private var draftEmoji = ""
     @State private var customEmoji = ""
     @State private var page: Page = .overview
     @State private var emojiPage = 0
@@ -30,7 +32,8 @@ struct CreateGroupView: View {
         switch page {
         case .overview: String(localized: "New Group")
         case .name: String(localized: "Group Name")
-        case .emoji, .customEmoji: String(localized: "Choose Emoji")
+        case .emoji: allowsMultiple ? String(localized: "Up to 3 emoji") : String(localized: "Group icon")
+        case .customEmoji: String(localized: "Group icon")
         case .friends: String(localized: "Choose Friends")
         }
     }
@@ -42,6 +45,7 @@ struct CreateGroupView: View {
         #endif
         return customEmojiSupported
     }
+    private var allowsMultiple: Bool { allowsCustomEmoji && (previewing || multipleEmojiSupported) }
     private var emojis: [String] {
         allowsCustomEmoji ? GroupEmojiChoices.values(subjects: sessions.prefix(20).map(\.clipSubject)) : GroupEmojiChoices.compatible
     }
@@ -68,17 +72,20 @@ struct CreateGroupView: View {
                     .accessibilityIdentifier("customGroupEmoji")
                     .onChange(of: customEmoji) {
                         if let value = customEmoji.last(where: { $0.isGroupEmoji }) {
-                            emoji = String(value); customEmoji = String(value)
+                            customEmoji = String(value)
                         } else if !customEmoji.isEmpty { customEmoji = "" }
                     }
-                    .onSubmit { enteringText = false; page = .overview }
-                Button("Done") { enteringText = false; page = .overview }
+                    .onSubmit { applyCustomEmoji() }
+                Button("Done") { applyCustomEmoji() }.disabled(customEmoji.isEmpty)
                     .buttonStyle(SocialDialogAction()).accessibilityIdentifier("finishGroupEmoji")
             case .friends: friendPicker
             }
         }
         .task {
-            if !previewing { customEmojiSupported = await social.supportsCustomGroupEmoji() }
+            if !previewing {
+                customEmojiSupported = await social.supportsCustomGroupEmoji()
+                if customEmojiSupported { multipleEmojiSupported = await social.supportsMultipleGroupEmoji() }
+            }
         }
         .sensoryFeedback(.selection, trigger: emoji)
         .onChange(of: compact) { friendPage = 0; emojiPage = 0 }
@@ -91,18 +98,18 @@ struct CreateGroupView: View {
         VStack(spacing: 14) {
             let layout = compact ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 6))
             layout {
-                Button { page = .emoji } label: {
-                    Text(emoji).font(.system(size: compact ? 38 : 52)).frame(width: compact ? 70 : 104, height: compact ? 70 : 104)
+                Button { draftEmoji = emoji; page = .emoji } label: {
+                    GroupIcon(emoji: emoji, size: compact ? 70 : 104)
                         .background(Palette.butter, in: .rect(cornerRadius: compact ? 22 : 32))
                         .overlay(alignment: .bottomTrailing) {
                             Image(systemName: "face.smiling").font(.footnote.bold()).foregroundStyle(.white)
                                 .frame(width: 30, height: 30).background(Palette.cobalt, in: Circle())
                                 .overlay(Circle().strokeBorder(Palette.background, lineWidth: 2)).offset(x: 6, y: 6)
                         }
-                }.accessibilityLabel("Choose Emoji").accessibilityIdentifier("chooseGroupEmoji").accessibilityValue(emoji)
+                }.accessibilityLabel("Group icon").accessibilityIdentifier("chooseGroupEmoji").accessibilityValue(emoji)
                 Button { page = .name } label: {
                     HStack(spacing: 6) {
-                        Text(name.isEmpty ? String(localized: "Group Name") : name).font(.title3.bold()).lineLimit(2).multilineTextAlignment(.center)
+                        Text(name.isEmpty ? String(localized: "Name your group") : name).font(.title3.bold()).lineLimit(2).multilineTextAlignment(.center)
                             .foregroundStyle(name.isEmpty ? Palette.secondary : Palette.ink)
                         Image(systemName: "pencil").font(.footnote.bold()).foregroundStyle(Palette.secondary)
                     }.frame(maxWidth: compact ? .infinity : nil, minHeight: 48, alignment: compact ? .leading : .center)
@@ -112,7 +119,7 @@ struct CreateGroupView: View {
             Button { page = .friends } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "person.2.fill").frame(width: 24).foregroundStyle(Palette.interactive)
-                    Text(selected.isEmpty ? String(localized: "Choose Friends") : String(localized: "\(selected.count) selected")).font(.body.weight(.semibold))
+                    Text(selected.isEmpty ? String(localized: "Invite friends") : String(localized: "\(selected.count) selected")).font(.body.weight(.semibold))
                     Spacer(minLength: 4)
                     HStack(spacing: -8) {
                         ForEach(social.friends.filter { selected.contains($0.id) }.prefix(3)) { friend in
@@ -124,28 +131,67 @@ struct CreateGroupView: View {
                 }.padding(16).frame(minHeight: 54).background(Palette.surface.opacity(0.7), in: .rect(cornerRadius: Radius.md))
                     .contentShape(.rect(cornerRadius: Radius.md))
             }.accessibilityIdentifier("chooseGroupFriends")
-                .accessibilityLabel(selected.isEmpty ? String(localized: "Choose Friends") : String(localized: "Choose Friends, \(selected.count) selected"))
+                .accessibilityLabel(selected.isEmpty ? String(localized: "Invite friends") : String(localized: "Choose Friends, \(selected.count) selected"))
             Button(working ? String(localized: "Creating…") : String(localized: "Create")) { create() }
                 .buttonStyle(SocialDialogAction())
                 .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || working || previewing)
                 .accessibilityIdentifier("submitCreateGroup")
         }
     }
+    private func applyCustomEmoji() {
+        guard !customEmoji.isEmpty else { return }
+        enteringText = false
+        if allowsMultiple {
+            if !draftEmoji.contains(customEmoji), draftEmoji.count < 3 { draftEmoji += customEmoji }
+            page = .emoji
+        } else {
+            emoji = customEmoji
+            page = .overview
+        }
+    }
     private var emojiPicker: some View {
         VStack(spacing: 12) {
+            if allowsMultiple {
+                HStack(spacing: 8) {
+                    ForEach(0..<3, id: \.self) { index in
+                        if let item = draftEmoji.dropFirst(index).first {
+                            Button { draftEmoji.removeAll { $0 == item } } label: {
+                                Text(String(item)).font(.title2).frame(width: 48, height: 48)
+                                    .background(Palette.butter, in: Circle())
+                                    .overlay(alignment: .topTrailing) {
+                                        Image(systemName: "xmark.circle.fill").font(.caption).foregroundStyle(Palette.ink, Palette.surface)
+                                    }
+                            }.accessibilityLabel(String(localized: "Remove \(String(item))"))
+                        } else {
+                            Circle().strokeBorder(Palette.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [4]))
+                                .frame(width: 48, height: 48).accessibilityHidden(true)
+                        }
+                    }
+                    Spacer()
+                    Button("Done") { emoji = draftEmoji; page = .overview }
+                        .font(.headline).foregroundStyle(Palette.interactive).frame(minHeight: 44)
+                        .disabled(draftEmoji.isEmpty).accessibilityIdentifier("applyGroupIcons")
+                }.sensoryFeedback(.selection, trigger: draftEmoji)
+            }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 10) {
                 ForEach(Array(emojis.dropFirst(min(emojiPage, emojiPageCount - 1) * emojiPageSize).prefix(emojiPageSize)), id: \.self) { value in
-                    Button { emoji = value; page = .overview } label: {
+                    let chosen = draftEmoji.contains(value)
+                    Button {
+                        if !allowsMultiple { emoji = value; page = .overview }
+                        else if chosen { draftEmoji.removeAll { String($0) == value } }
+                        else if draftEmoji.count < 3 { draftEmoji += value }
+                    } label: {
                         Text(value).font(.title).frame(maxWidth: .infinity, minHeight: 54)
-                            .background(emoji == value ? Palette.yellow : Palette.surface.opacity(0.7), in: .rect(cornerRadius: 18))
-                    }.accessibilityLabel(value).accessibilityAddTraits(emoji == value ? .isSelected : [])
+                            .background(chosen ? Palette.yellow : Palette.surface.opacity(0.7), in: .rect(cornerRadius: 18))
+                    }.accessibilityLabel(value).accessibilityAddTraits(chosen ? .isSelected : [])
+                        .disabled(allowsMultiple && !chosen && draftEmoji.count == 3)
                 }
             }
             SocialPageControls(page: $emojiPage, count: emojiPageCount)
             if allowsCustomEmoji {
                 Button { customEmoji = ""; page = .customEmoji } label: {
-                    SocialDialogRow(title: "Type Emoji", symbol: "face.smiling")
-                }.accessibilityIdentifier("enterCustomGroupEmoji")
+                    SocialDialogRow(title: "More emoji", symbol: "face.smiling")
+                }.disabled(allowsMultiple && draftEmoji.count == 3).accessibilityIdentifier("enterCustomGroupEmoji")
             }
         }
     }
@@ -192,6 +238,32 @@ struct CreateGroupView: View {
     }
 }
 
+struct GroupIcon: View {
+    let emoji: String
+    let size: CGFloat
+
+    var body: some View {
+        let marks = Array(emoji.prefix(3))
+        ZStack {
+            ForEach(marks.indices, id: \.self) { index in
+                let point = position(index, count: marks.count)
+                Text(String(marks[index]))
+                    .font(.system(size: size * (marks.count == 1 ? 0.53 : 0.36)))
+                    .offset(x: point.x * size, y: point.y * size)
+            }
+        }.frame(width: size, height: size)
+            .accessibilityElement(children: .ignore).accessibilityLabel(emoji)
+    }
+
+    private func position(_ index: Int, count: Int) -> CGPoint {
+        switch count {
+        case 3: [CGPoint(x: 0, y: -0.2), CGPoint(x: -0.19, y: 0.15), CGPoint(x: 0.19, y: 0.15)][index]
+        case 2: index == 0 ? CGPoint(x: -0.17, y: -0.13) : CGPoint(x: 0.17, y: 0.13)
+        default: .zero
+        }
+    }
+}
+
 // Local history only; inferred subjects never cross the social boundary.
 enum GroupEmojiChoices {
     static let compatible = ["🌱", "📚", "☀️", "🎨", "🚀", "🎧"]
@@ -204,8 +276,9 @@ enum GroupEmojiChoices {
             case .social: "🌏"; case .programming: "💻"; case .creative: "🎨"; case .other, .unknown: nil
             }
             if let value, !result.contains(value) { result.append(value) }
+            if result.count == 3 { break }
         }
-        for value in ["📚", "✏️", "🫶", "🎧", "🐈", "🐶", "🍀", "🌙", "🧋", "🎮", "🌷", "🦋"] + compatible where !result.contains(value) {
+        for value in ["🎧", "🪩", "🧃", "🌙", "📚", "📐", "💻", "🎨"] where !result.contains(value) {
             result.append(value)
         }
         return result
@@ -249,7 +322,7 @@ struct GroupDetailView: View {
                 VStack(alignment: .leading, spacing: Space.xl) {
                     StageCard(padding: Space.lg) {
                         HStack(spacing: Space.md) {
-                            Text(group.emoji).font(.system(size: 44)).frame(width: 80, height: 80).background(Palette.butter, in: .rect(cornerRadius: Radius.lg))
+                            GroupIcon(emoji: group.emoji, size: 80).background(Palette.butter, in: .rect(cornerRadius: Radius.lg))
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(group.name).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
                                 if loaded { Text("Group of \(members.count)").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.75)) }
