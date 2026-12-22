@@ -1387,19 +1387,19 @@
         }
       }
     },
-    "Camera AI works on a physical iPhone. Only the timer is available in Simulator.": {
+    "Camera AI works on a physical device. Only the timer is available in Simulator.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Camera AI works on a physical iPhone. Only the timer is available in Simulator."
+            "value": "Camera AI works on a physical device. Only the timer is available in Simulator."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画像AIは実機のiPhoneで使えます。シミュレーターではタイマーだけ使えます。"
+            "value": "画像AIは実機で使えます。シミュレーターではタイマーだけ使えます。"
           }
         }
       }
@@ -2577,19 +2577,19 @@
         }
       }
     },
-    "Couldn't set up notifications. Check iPhone Settings.": {
+    "Couldn't set up notifications. Check Settings.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't set up notifications. Check iPhone Settings."
+            "value": "Couldn't set up notifications. Check Settings."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "通知を準備できませんでした。iPhoneの設定を確認してください。"
+            "value": "通知を準備できませんでした。設定を確認してください。"
           }
         }
       }
@@ -3134,6 +3134,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "くわしく"
+          }
+        }
+      }
+    },
+    "Device is warm, so camera and AI are paused. Your time is still recording.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device is warm, so camera and AI are paused. Your time is still recording."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本体が熱いため、カメラとAIを休ませています。時間の記録は続いています。"
           }
         }
       }
@@ -4022,19 +4039,19 @@
         }
       }
     },
-    "Friends isn't available yet. Your own logs work on this iPhone.": {
+    "Friends isn't available yet. Your own logs work on this device.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Friends isn't available yet. Your own logs work on this iPhone."
+            "value": "Friends isn't available yet. Your own logs work on this device."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "友だち機能はまだ使えません。自分のログはこのiPhoneで使えます。"
+            "value": "友だち機能はまだ使えません。自分のログはこの端末で使えます。"
           }
         }
       }
@@ -4969,19 +4986,19 @@
         }
       }
     },
-    "Live Activities are off. You can enable them in iPhone Settings.": {
+    "Live Activities are off. You can enable them in Settings.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live Activities are off. You can enable them in iPhone Settings."
+            "value": "Live Activities are off. You can enable them in Settings."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ライブアクティビティはオフです。iPhoneの設定から許可できます。"
+            "value": "ライブアクティビティはオフです。設定から許可できます。"
           }
         }
       }
@@ -5768,19 +5785,19 @@
         }
       }
     },
-    "Notifications are off. You can allow them in iPhone Settings.": {
+    "Notifications are off. You can allow them in Settings.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notifications are off. You can allow them in iPhone Settings."
+            "value": "Notifications are off. You can allow them in Settings."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "通知がオフです。iPhoneの設定から通知を許可できます。"
+            "value": "通知がオフです。設定から通知を許可できます。"
           }
         }
       }
@@ -6006,6 +6023,23 @@
         }
       }
     },
+    "Open Notification Settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Notification Settings"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知設定を開く"
+          }
+        }
+      }
+    },
     "Open Settings": {
       "extractionState": "manual",
       "localizations": {
@@ -6019,23 +6053,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "設定を開く"
-          }
-        }
-      }
-    },
-    "Open iPhone Notification Settings": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open iPhone Notification Settings"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iPhoneの通知設定を開く"
           }
         }
       }
@@ -6907,19 +6924,19 @@
         }
       }
     },
-    "Return reminders are off. You can enable them in iPhone Settings.": {
+    "Return reminders are off. You can enable them in Settings.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Return reminders are off. You can enable them in iPhone Settings."
+            "value": "Return reminders are off. You can enable them in Settings."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "戻る通知はオフです。iPhoneの設定から許可できます。"
+            "value": "戻る通知はオフです。設定から許可できます。"
           }
         }
       }
@@ -7502,19 +7519,19 @@
         }
       }
     },
-    "Set a timer and point your iPhone at your desk.": {
+    "Set a timer and point your device at your desk.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Set a timer and point your iPhone at your desk."
+            "value": "Set a timer and point your device at your desk."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "時間を決めてスマホを机に向けるだけです"
+            "value": "タイマーを合わせて、机に端末を向けるだけ。"
           }
         }
       }
@@ -9214,19 +9231,19 @@
         }
       }
     },
-    "When you allow sharing, FoLog checks other apps' screens on your iPhone. Images are never saved or uploaded. You'll get reminders if non-study use continues.": {
+    "When you allow sharing, FoLog checks other apps' screens on your device. Images are never saved or uploaded. You'll get reminders if non-study use continues.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When you allow sharing, FoLog checks other apps' screens on your iPhone. Images are never saved or uploaded. You'll get reminders if non-study use continues."
+            "value": "When you allow sharing, FoLog checks other apps' screens on your device. Images are never saved or uploaded. You'll get reminders if non-study use continues."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "共有を許可すると、ほかのアプリの画面をiPhone内で確認します。画像は保存も送信もしません。勉強以外の利用が続くと通知します。"
+            "value": "共有を許可すると、ほかのアプリの画面をこの端末内で確認します。画像は保存も送信もしません。勉強以外の利用が続くと通知します。"
           }
         }
       }
@@ -9532,36 +9549,36 @@
         }
       }
     },
-    "Your logs on this iPhone will stay saved.": {
+    "Your logs on this device will stay saved.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your logs on this iPhone will stay saved."
+            "value": "Your logs on this device will stay saved."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このiPhoneのログは残ります。"
+            "value": "この端末のログは残ります。"
           }
         }
       }
     },
-    "Your personal logs on this iPhone will stay saved": {
+    "Your personal logs on this device will stay saved": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your personal logs on this iPhone will stay saved"
+            "value": "Your personal logs on this device will stay saved"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このiPhoneの自分のログは残ります"
+            "value": "この端末の自分のログは残ります"
           }
         }
       }
@@ -9664,23 +9681,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "時間"
-          }
-        }
-      }
-    },
-    "iPhone is warm, so camera and AI are paused. Your time is still recording.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iPhone is warm, so camera and AI are paused. Your time is still recording."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iPhoneが熱いため撮影とAIを休んでいます。時間は記録しています。"
           }
         }
       }
@@ -9816,7 +9816,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「オフ」のときは画面を確認せず、勉強に戻る通知も送りません。「やさしい」「しっかり」では、対応機種で集中開始時に画面共有の許可を求めます。共有中はiPhoneに収録中の表示が出ます。ほかのアプリの使用中に、iPhone内のAIが画面を確認します。画面の画像は保存も送信もしません。残るのは判定結果と時刻だけです。一時停止、休憩、終了で共有が止まります。集中画面の「共有を停止」でも止められます。"
+            "value": "「オフ」のときは画面を確認せず、勉強に戻る通知も送りません。「やさしい」「しっかり」では、対応機種で集中開始時に画面共有の許可を求めます。共有中は画面に収録中の表示が出ます。ほかのアプリの使用中に、端末内のAIが画面を確認します。画面の画像は保存も送信もしません。残るのは判定結果と時刻だけです。一時停止、休憩、終了で共有が止まります。集中画面の「共有を停止」でも止められます。"
           }
         }
       }
@@ -9878,13 +9878,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Camera and notification permissions can be changed in iPhone Settings. Tapping a notification never starts the camera automatically. Opening setup or logs from Siri or Shortcuts still confirms starting inside the app. Reading today's logs requires unlocking your iPhone. Siri availability depends on your device and language settings."
+            "value": "Camera and notification permissions can be changed in Settings. Tapping a notification never starts the camera automatically. Opening setup or logs from Siri or Shortcuts still confirms starting inside the app. Reading today's logs requires unlocking your device. Siri availability depends on your device and language settings."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "カメラと通知の許可は、iPhoneの設定から変更できます。通知をタップしただけでカメラが起動することはありません。Siriやショートカットから集中の設定や記録を開く場合も、集中の開始はアプリ内で確認します。記録の読み上げには端末のロック解除が必要です。Siriの利用には、端末と言語の設定が必要です。"
+            "value": "カメラと通知の許可は、設定から変更できます。通知をタップしただけでカメラが起動することはありません。Siriやショートカットから集中の設定や記録を開く場合も、集中の開始はアプリ内で確認します。記録の読み上げには端末のロック解除が必要です。Siriの利用には、端末と言語の設定が必要です。"
           }
         }
       }
@@ -9895,13 +9895,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "If non-study use continues, FoLog sends reminders based on your chosen level. No reminders are sent during breaks or manual pauses. Timing and display may vary with iPhone notification settings and Focus modes."
+            "value": "If non-study use continues, FoLog sends reminders based on your chosen level. No reminders are sent during breaks or manual pauses. Timing and display may vary with device notification settings and Focus modes."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "勉強以外の利用が続くと、選んだ段階に応じて通知します。休憩中や自分で一時停止したときは通知しません。iPhoneの通知設定や集中モードによって、通知の時刻や表示は変わります。"
+            "value": "勉強以外の利用が続くと、選んだ段階に応じて通知します。休憩中や自分で一時停止したときは通知しません。端末の通知設定や集中モードによって、通知の時刻や表示は変わります。"
           }
         }
       }
@@ -9912,13 +9912,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sharing a log with FoLog friends shows them only the duration, subject, and completion time. Share on the video screen sends the video and note only to the person or app you pick in the iPhone share sheet. Saving a video never publishes it. Self-ratings and detailed AI checks are never shared."
+            "value": "Sharing a log with FoLog friends shows them only the duration, subject, and completion time. Share on the video screen sends the video and note only to the person or app you pick in the system share sheet. Saving a video never publishes it. Self-ratings and detailed AI checks are never shared."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "記録をFoLogの友だちに共有すると、時間・教科・終了日時が相手に表示されます。動画画面の「共有」では、iPhoneの共有画面で選んだ相手やアプリに動画とメモを渡します。動画を保存しただけで公開することはありません。自己評価やAIの詳しい判定は共有しません。"
+            "value": "記録をFoLogの友だちに共有すると、時間・教科・終了日時が相手に表示されます。動画画面の「共有」では、共有画面で選んだ相手やアプリに動画とメモを渡します。動画を保存しただけで公開することはありません。自己評価やAIの詳しい判定は共有しません。"
           }
         }
       }
@@ -9929,7 +9929,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Signing out removes your sign-in credentials and unsent share jobs from this device while keeping your personal logs. Choosing Delete Account and verifying your identity deletes your cloud account, profile, friendships, and shared data. This can't be undone. Your personal logs remain on this iPhone."
+            "value": "Signing out removes your sign-in credentials and unsent share jobs from this device while keeping your personal logs. Choosing Delete Account and verifying your identity deletes your cloud account, profile, friendships, and shared data. This can't be undone. Your personal logs remain on this device."
           }
         },
         "ja": {
@@ -9963,13 +9963,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When Save Video is on, your desk clips and thumbnails are stored on this iPhone. Camera frames are also used on your iPhone to estimate subjects and activities. Analysis frames are not saved. Videos are never uploaded until you choose to share them."
+            "value": "When Save Video is on, your desk clips and thumbnails are stored on this device. Camera frames are also used on your device to estimate subjects and activities. Analysis frames are not saved. Videos are never uploaded until you choose to share them."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「動画を残す」をオンにすると、手元の動画と表紙をこのiPhoneに保存します。撮影中の画像は、iPhone内で教科や活動を推定するためにも使います。判定用の画像は保存しません。動画は共有を選ぶまで送信しません。"
+            "value": "「動画を残す」をオンにすると、手元の動画と表紙をこの端末に保存します。撮影中の画像は、端末内で教科や活動を推定するためにも使います。判定用の画像は保存しません。動画は共有を選ぶまで送信しません。"
           }
         }
       }

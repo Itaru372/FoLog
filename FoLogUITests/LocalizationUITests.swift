@@ -7,7 +7,7 @@ final class LocalizationUITests: XCTestCase {
         "Wi-Fi", "Hugging Face", "Dynamic Island", "MLX Swift LM", "MLX Swift", "LFM3-VL-2B", "llama.cpp",
     ]
     private static let allowedJapaneseWords: Set<String> = [
-        "FoLog", "iPhone", "iOS", "Siri", "AI", "QR", "Wi", "Fi", "BGM",
+        "FoLog", "iPhone", "iPad", "iOS", "iPadOS", "Siri", "AI", "QR", "Wi", "Fi", "BGM",
         "Supabase", "Vercel", "Hugging", "Face", "Dynamic", "Island",
         "IP", "SDK", "GB", "MB", "KB", "LFM", "VL", "llama", "cpp", "MLX", "Swift", "LM", "MIT",
         // Numeric / clock / system accessibility tokens
@@ -28,12 +28,16 @@ final class LocalizationUITests: XCTestCase {
     }
 
     private func assertScreenLanguage(in app: XCUIApplication, isJapanese: Bool, screen: String, checkTechnicalTerms: Bool = false) {
-        let query = app.descendants(matching: .any)
-        let snapshot = query.allElementsBoundByIndex
+        guard let root = try? app.snapshot() else {
+            XCTFail("Couldn't capture accessibility snapshot on \(screen)")
+            return
+        }
         var violations: [String] = []
         var techLeaks: [String] = []
         let forbiddenTech = ["on-device", "LFM3-VL-2B", "MLX", "GGUF"]
-        for element in snapshot {
+        var stack: [XCUIElementSnapshot] = [root]
+        while let element = stack.popLast() {
+            stack.append(contentsOf: element.children)
             // Skip Apple system SF Symbol internal accessibility descriptions inside buttons that already carry localized labels.
             if element.elementType == .image, element.label == "Facetimeビデオ通話" { continue }
             let values = [element.label, element.title, (element.value as? String) ?? ""]
@@ -93,10 +97,10 @@ final class LocalizationUITests: XCTestCase {
         assertScreenLanguage(in: home, isJapanese: false, screen: "ai-en")
         home.navigationBars.buttons.element(boundBy: 0).tap()
         home.buttons["Close"].tap()
-        home.tabBars.buttons["Logs"].tap()
+        home.tabButton("Logs").tap()
         XCTAssertTrue(home.navigationBars["Logs"].waitForExistence(timeout: 5))
         assertScreenLanguage(in: home, isJapanese: false, screen: "logs-en", checkTechnicalTerms: true)
-        home.tabBars.buttons["Friends"].tap()
+        home.tabButton("Friends").tap()
         XCTAssertTrue(home.buttons["addFriend"].waitForExistence(timeout: 5))
         assertScreenLanguage(in: home, isJapanese: false, screen: "friends-en")
         home.buttons["createGroup"].tap()
@@ -108,9 +112,9 @@ final class LocalizationUITests: XCTestCase {
         let app = launch(language: "fr", locale: "fr_FR", extra: ["--ui-test", "--design-preview", "--reset-controls"])
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["startFocus"].label.contains("Record"), "Expected English fallback, got: \(app.buttons["startFocus"].label)")
-        XCTAssertTrue(app.tabBars.buttons["Home"].exists)
-        XCTAssertTrue(app.tabBars.buttons["Logs"].exists)
-        XCTAssertTrue(app.tabBars.buttons["Friends"].exists)
+        XCTAssertTrue(app.tabButton("Home").exists)
+        XCTAssertTrue(app.tabButton("Logs").exists)
+        XCTAssertTrue(app.tabButton("Friends").exists)
         assertScreenLanguage(in: app, isJapanese: false, screen: "home-fr-fallback")
     }
 
@@ -127,14 +131,22 @@ final class LocalizationUITests: XCTestCase {
         assertScreenLanguage(in: app, isJapanese: true, screen: "focus-support-ja")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         app.buttons["閉じる"].tap()
-        app.tabBars.buttons["ログ"].tap()
+        app.tabButton("ログ").tap()
         XCTAssertTrue(app.navigationBars["ログ"].waitForExistence(timeout: 5))
         assertScreenLanguage(in: app, isJapanese: true, screen: "logs-ja")
-        app.tabBars.buttons["友だち"].tap()
+        app.tabButton("友だち").tap()
         XCTAssertTrue(app.buttons["addFriend"].waitForExistence(timeout: 5))
         assertScreenLanguage(in: app, isJapanese: true, screen: "friends-ja")
         app.buttons["createGroup"].tap()
         XCTAssertTrue(app.buttons["chooseGroupFriends"].waitForExistence(timeout: 5))
         assertScreenLanguage(in: app, isJapanese: true, screen: "group-dialog-ja")
+    }
+}
+
+extension XCUIApplication {
+    // On iPadOS 26+, TabView's floating top tab bar exposes items as regular buttons instead of UITabBar children.
+    func tabButton(_ title: String) -> XCUIElement {
+        let inTabBar = tabBars.buttons[title]
+        return inTabBar.exists ? inTabBar : buttons[title].firstMatch
     }
 }

@@ -57,7 +57,7 @@ final class FoLogUITests: XCTestCase {
         let save = app.buttons["完了"]
         XCTAssertTrue(save.waitForExistence(timeout: 5))
         scrollTo(save, in: app); save.tap()
-        app.tabBars.buttons["ログ"].tap()
+        app.tabButton("ログ").tap()
         let record = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "英語、")).firstMatch
         XCTAssertTrue(record.waitForExistence(timeout: 5))
         scrollTo(record, in: app)
@@ -227,7 +227,7 @@ final class FoLogUITests: XCTestCase {
         app.launch()
         let welcome = app.buttons["finishOnboarding"]
         XCTAssertTrue(welcome.waitForExistence(timeout: 10)); welcome.tap(); skipOptionalSetup(in: app)
-        let logs = app.tabBars.buttons["ログ"]
+        let logs = app.tabButton("ログ")
         XCTAssertTrue(logs.waitForExistence(timeout: 5))
         XCTAssertTrue(logs.isSelected)
     }
@@ -240,7 +240,7 @@ final class FoLogUITests: XCTestCase {
         let welcome = app.buttons["finishOnboarding"]
         XCTAssertTrue(welcome.waitForExistence(timeout: 10)); welcome.tap(); skipOptionalSetup(in: app)
         XCTAssertFalse(welcome.waitForExistence(timeout: 3))
-        app.tabBars.buttons["ホーム"].tap()
+        app.tabButton("ホーム").tap()
         let today = XCTAttachment(screenshot: app.screenshot()); today.name = "today"; today.lifetime = .keepAlways; add(today)
         app.buttons["50分"].tap()
         app.buttons["startFocus"].tap()
@@ -261,7 +261,7 @@ final class FoLogUITests: XCTestCase {
         XCTAssertTrue(rating.waitForExistence(timeout: 5)); scrollTo(rating, in: app); rating.tap()
         let reflection = XCTAttachment(screenshot: app.screenshot()); reflection.name = "reflection"; reflection.lifetime = .keepAlways; add(reflection)
         scrollTo(app.buttons["完了"], in: app); app.buttons["完了"].tap()
-        app.tabBars.buttons["ログ"].tap()
+        app.tabButton("ログ").tap()
         XCTAssertTrue(app.staticTexts["いい感じ"].waitForExistence(timeout: 5))
     }
     func testLeavingReturnsToPausedStudyAndKeepsIntentionalBreak() {
@@ -315,13 +315,13 @@ final class FoLogUITests: XCTestCase {
         let off = app.buttons["supportLevel-off"], gentle = app.buttons["supportLevel-gentle"], firm = app.buttons["supportLevel-firm"]
         XCTAssertTrue(firm.waitForExistence(timeout: 5))
         XCTAssertEqual(FocusSupportLevelNames.all.filter { app.buttons["supportLevel-" + $0].exists }.count, 3)
-        XCTAssertTrue(app.buttons["iPhoneの通知設定を開く"].exists)
+        XCTAssertTrue(app.buttons["通知設定を開く"].exists)
         gentle.tap()
         XCTAssertTrue(gentle.isSelected)
         capture("focus-support-settings", app)
         off.tap()
         XCTAssertTrue(off.isSelected)
-        XCTAssertFalse(app.buttons["iPhoneの通知設定を開く"].exists)
+        XCTAssertFalse(app.buttons["通知設定を開く"].exists)
         XCTAssertFalse(app.switches["focusLiveActivity"].exists)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertEqual(support.value as? String, "オフ")
@@ -366,7 +366,7 @@ final class FoLogUITests: XCTestCase {
         scrollTo(rating, in: app); rating.tap()
         let save = app.buttons["完了"]
         scrollTo(save, in: app); save.tap()
-        app.tabBars.buttons["ログ"].tap()
+        app.tabButton("ログ").tap()
         XCTAssertTrue(app.staticTexts["いい感じ"].waitForExistence(timeout: 5))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "largest-text-log"; screenshot.lifetime = .keepAlways; add(screenshot)
@@ -399,23 +399,23 @@ final class FoLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 10))
         app.buttons["25分"].tap()
         capture("home", app)
-        app.tabBars.buttons["ログ"].tap()
+        app.tabButton("ログ").tap()
         XCTAssertTrue(app.staticTexts["45分"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["英語"].exists)
         capture("logs", app)
-        app.tabBars.buttons["友だち"].tap()
+        app.tabButton("友だち").tap()
         XCTAssertTrue(app.staticTexts["あお"].waitForExistence(timeout: 5))
         capture("friends", app)
-        app.tabBars.buttons["ホーム"].tap()
+        app.tabButton("ホーム").tap()
         app.buttons["15分"].tap()
-        app.tabBars.buttons["ログ"].tap()
-        app.tabBars.buttons["ホーム"].tap()
+        app.tabButton("ログ").tap()
+        app.tabButton("ホーム").tap()
         XCTAssertTrue(app.buttons["15分"].isSelected)
     }
     func testLongPressDeletesALogAfterConfirming() {
         let app = XCUIApplication(); app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP", "--ui-test", "--design-preview", "--reset-controls"]; app.launch()
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 15))
-        app.tabBars.buttons["ログ"].tap()
+        app.tabButton("ログ").tap()
         XCTAssertTrue(app.staticTexts["45分"].waitForExistence(timeout: 5))
         let english = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "英語、")).firstMatch
         scrollTo(english, in: app)
@@ -431,7 +431,7 @@ final class FoLogUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["20分"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "数学、")).firstMatch.exists)
         // The tab bar folds away while the list is scrolled down.
-        let home = app.tabBars.buttons["ホーム"]
+        let home = app.tabButton("ホーム")
         for _ in 0..<3 where !home.exists { app.swipeDown() }
         home.tap()
         XCTAssertEqual(app.descendants(matching: .any)["todayFocusProgress"].value as? String, "20分、目標 60分")
@@ -480,7 +480,7 @@ final class FoLogUITests: XCTestCase {
         XCTAssertTrue(group.waitForExistence(timeout: 5)); group.tap()
         XCTAssertTrue(app.staticTexts["3人のグループ"].exists)
         capture("group", app)
-        app.tabBars.buttons["ホーム"].tap()
+        app.tabButton("ホーム").tap()
         app.buttons["設定"].tap()
         let modelSettings = app.buttons["AI自動分類"]
         XCTAssertTrue(modelSettings.waitForExistence(timeout: 5))
@@ -503,7 +503,7 @@ final class FoLogUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["focusScore"].label, "81")
         capture("focus-report-rated", app)
         app.buttons["完了"].tap()
-        app.tabBars.buttons["ログ"].tap()
+        app.tabButton("ログ").tap()
         XCTAssertTrue(app.staticTexts["いい感じ"].waitForExistence(timeout: 5))
     }
 
@@ -591,8 +591,8 @@ final class FoLogUITests: XCTestCase {
             XCTAssertTrue(choice.isSelected)
             XCTAssertTrue(app.buttons["startFocus"].label.contains("\(minutes)分"))
         }
-        app.tabBars.buttons["ログ"].tap()
-        app.tabBars.buttons["ホーム"].tap()
+        app.tabButton("ログ").tap()
+        app.tabButton("ホーム").tap()
         XCTAssertTrue(picker.buttons["25分"].isSelected)
         capture(large ? "native-duration-largest-text" : "native-duration", app)
     }

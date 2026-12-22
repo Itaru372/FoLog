@@ -23,6 +23,7 @@ struct SchedulesView: View {
             List {
                 if schedules.isEmpty {
                     EmptyCard(title: "No schedules yet", symbol: "calendar")
+                        .readableContent()
                         .listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
                 ForEach(schedules) { schedule in
@@ -38,6 +39,7 @@ struct SchedulesView: View {
                         Toggle("Enable \(schedule.title)", isOn: Binding(get: { schedule.enabled }, set: { value in schedule.enabled = value; persistAndNotify() })).labelsHidden()
                     }
                     .padding(Space.md).background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
+                    .readableContent()
                     .listRowSeparator(.hidden).listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 6, leading: Space.lg, bottom: 6, trailing: Space.lg))
                     .swipeActions { Button("Delete", role: .destructive) { context.delete(schedule); persistAndNotify() } }
@@ -135,6 +137,7 @@ private extension View {
         // Leave their background and corner shape to the system.
         presentationDetents([.fraction(0.75)])
             .presentationDragIndicator(.visible)
+            .presentationSizing(.page)
             .presentationContentInteraction(.scrolls)
     }
 }

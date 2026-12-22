@@ -9,7 +9,7 @@ final class LocalizationTests: XCTestCase {
         "Wi-Fi", "Hugging Face", "Dynamic Island", "MLX Swift LM", "MLX Swift", "LFM3-VL-2B", "llama.cpp",
     ]
     private static let allowedJapaneseWords: Set<String> = [
-        "FoLog", "iPhone", "iOS", "Siri", "AI", "QR", "Wi", "Fi", "BGM",
+        "FoLog", "iPhone", "iPad", "iOS", "iPadOS", "Siri", "AI", "QR", "Wi", "Fi", "BGM",
         "Supabase", "Vercel", "Hugging", "Face", "Dynamic", "Island",
         "IP", "SDK", "GB", "MB", "KB", "LFM", "VL", "llama", "cpp", "MLX", "Swift", "LM", "MIT",
     ]

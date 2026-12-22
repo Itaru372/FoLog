@@ -57,8 +57,8 @@ enum FocusNotificationPermission { case notDetermined, allowed, denied }
             case .notDetermined: permitted = try await client.requestPermission()
             case .denied: break
             }
-            if !permitted { notice = String(localized: "Return reminders are off. You can enable them in iPhone Settings.") }
-        } catch { notice = String(localized: "Couldn't set up notifications. Check iPhone Settings.") }
+            if !permitted { notice = String(localized: "Return reminders are off. You can enable them in Settings.") }
+        } catch { notice = String(localized: "Couldn't set up notifications. Check Settings.") }
     }
 
     // Remove only this feature's requests. Recurring study schedules stay intact.

@@ -41,7 +41,7 @@ struct FriendCard: Codable, Identifiable {
 enum SocialError: LocalizedError {
     case unavailable, expired, nameRejected, reportAlreadyOpen, failed(Int)
     var errorDescription: String? { switch self {
-    case .unavailable: String(localized: "Friends isn't available yet. Your own logs work on this iPhone.")
+    case .unavailable: String(localized: "Friends isn't available yet. Your own logs work on this device.")
     case .expired: String(localized: "Please sign in again.")
     case .nameRejected: String(localized: "That name can't be used. Please try another.")
     case .reportAlreadyOpen: String(localized: "This group name has already been reported.")

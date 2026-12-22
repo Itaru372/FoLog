@@ -58,7 +58,7 @@ enum LFMError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .simulatorUnsupported: String(localized: "Camera AI works on a physical iPhone. Only the timer is available in Simulator.")
+        case .simulatorUnsupported: String(localized: "Camera AI works on a physical device. Only the timer is available in Simulator.")
         case .downloadRequired: String(localized: "Download AI Auto-Tag in Settings first.")
         case .setupRequired: String(localized: "AI Auto-Tag setup is required.")
         }

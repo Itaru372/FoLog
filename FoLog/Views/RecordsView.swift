@@ -43,41 +43,52 @@ struct RecordsView: View {
     @State private var deleting: FocusSession?
     @State private var removing = false
     @State private var deleteError: String?
+    @State private var containerWidth: CGFloat = 0
     @Namespace private var zoom
 
     var body: some View {
         let summary = RecordsSummary(sessions: sessions)
+        let wide = containerWidth >= 840
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 28) {
-                    weeklySummary(summary.week)
-                    if !summary.clipDays.isEmpty { clipStrip(summary.clipDays) }
+                AdaptiveColumns(width: containerWidth, minimumWidth: 840) {
+                    VStack(alignment: .leading, spacing: 28) {
+                        weeklySummary(summary.week)
+                        if !summary.clipDays.isEmpty { clipStrip(summary.clipDays) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
                     VStack(alignment: .leading, spacing: Space.sm) {
                         Text("Past Logs").font(.title3.bold()).accessibilityAddTraits(.isHeader)
                         if summary.finished.isEmpty {
                             EmptyCard(title: "No past logs yet", symbol: "film.stack")
                         } else {
-                            ForEach(summary.finished) { session in
-                                NavigationLink(value: RecordRoute.session(session.id)) {
-                                    SessionRow(session: session)
-                                        .padding(.horizontal, 14).padding(.vertical, Space.xs)
-                                        .background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
-                                }.buttonStyle(TactileSelection())
-                                    .matchedTransitionSource(id: RecordRoute.session(session.id), in: zoom)
-                                    .contextMenu {
-                                        Button("Delete Log", systemImage: "trash", role: .destructive) { deleting = session }
-                                    }
-                                    .disabled(removing)
-                                    // Asked from the row itself, so the question points at the log it is about.
-                                    .confirmationDialog("Delete this log?", isPresented: Binding(get: { deleting?.id == session.id }, set: { if !$0 { deleting = nil } }),
-                                                        titleVisibility: .visible) {
-                                        Button("Delete Log", role: .destructive) { delete(session) }
-                                    } message: { Text("The video and log will be removed. This can't be undone.") }
+                            LazyVStack(alignment: .leading, spacing: Space.sm) {
+                                ForEach(summary.finished) { session in
+                                    NavigationLink(value: RecordRoute.session(session.id)) {
+                                        SessionRow(session: session)
+                                            .padding(.horizontal, 14).padding(.vertical, Space.xs)
+                                            .background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
+                                    }.buttonStyle(TactileSelection())
+                                        .matchedTransitionSource(id: RecordRoute.session(session.id), in: zoom)
+                                        .contextMenu {
+                                            Button("Delete Log", systemImage: "trash", role: .destructive) { deleting = session }
+                                        }
+                                        .disabled(removing)
+                                        // Asked from the row itself, so the question points at the log it is about.
+                                        .confirmationDialog("Delete this log?", isPresented: Binding(get: { deleting?.id == session.id }, set: { if !$0 { deleting = nil } }),
+                                                            titleVisibility: .visible) {
+                                            Button("Delete Log", role: .destructive) { delete(session) }
+                                        } message: { Text("The video and log will be removed. This can't be undone.") }
+                                }
                             }
                         }
                     }
-                }.padding(.horizontal, Space.lg).padding(.top, Space.xs).padding(.bottom, Space.xl).readableContent()
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                }
+                .padding(.horizontal, Space.lg).padding(.top, Space.xs).padding(.bottom, Space.xl)
+                .readableContent(maxWidth: wide ? 1080 : 680)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { containerWidth = $0 }
             .background(Palette.background)
             .navigationTitle("Logs")
             .toolbarVisibility(.visible, for: .tabBar)
@@ -140,6 +151,7 @@ struct RecordsView: View {
                 ForEach(week, id: \.date) { date, value in
                     VStack(spacing: 6) {
                         Capsule().fill(value == 0 ? Color.white.opacity(0.26) : Palette.yellow)
+                            .frame(maxWidth: 28)
                             .frame(height: value == 0 ? 6 : max(10, value / maximum * 64))
                         Text(date, format: .dateTime.weekday(.narrow))
                             .font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.65)
@@ -196,6 +208,7 @@ struct SessionDetailView: View {
     var showsClip: Bool
     @State private var selected: DeskObservation?
     @State private var errorMessage: String?
+    @State private var containerWidth: CGFloat = 0
     @Namespace private var zoom
 
     init(session: FocusSession, showsClip: Bool = true) {
@@ -204,56 +217,67 @@ struct SessionDetailView: View {
     }
 
     var body: some View {
+        let hasObservations = !session.observations.isEmpty
+        let split = hasObservations && containerWidth >= 860
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: Space.lg) {
-                if showsClip, session.videoURL != nil {
-                    NavigationLink {
-                        ClipDetailView(sessions: [session]).navigationTransition(.zoom(sourceID: session.id, in: zoom))
-                    } label: {
-                        Color.clear.frame(height: 220)
-                            .overlay { ClipThumbnail(url: session.thumbnailURL) }
-                            .overlay {
-                                Image(systemName: "play.fill").font(.title2.bold()).foregroundStyle(Palette.onYellow)
-                                    .frame(width: 64, height: 64).background(Palette.yellow, in: Circle())
-                            }
-                            .clipShape(.rect(cornerRadius: Radius.xl))
-                            .matchedTransitionSource(id: session.id, in: zoom)
-                    }.buttonStyle(TactileSelection()).accessibilityLabel("Play video")
-                }
-                FocusReportView(session: session, rating: session.selfRating, downloadedHere: downloadedHere)
-                Card {
-                    HStack {
-                        Text("How it felt").font(.headline)
-                        Spacer()
-                        Text(RatingScale.label(session.selfRating) ?? String(localized: "Not yet")).font(.subheadline.weight(.semibold))
-                            .foregroundStyle(session.selfRating == nil ? Palette.secondary : Palette.interactive)
+            AdaptiveColumns(width: hasObservations ? containerWidth : 0, minimumWidth: 860) {
+                VStack(alignment: .leading, spacing: Space.lg) {
+                    if showsClip, session.videoURL != nil {
+                        NavigationLink {
+                            ClipDetailView(sessions: [session]).navigationTransition(.zoom(sourceID: session.id, in: zoom))
+                        } label: {
+                            Color.clear.frame(height: 220)
+                                .overlay { ClipThumbnail(url: session.thumbnailURL) }
+                                .overlay {
+                                    Image(systemName: "play.fill").font(.title2.bold()).foregroundStyle(Palette.onYellow)
+                                        .frame(width: 64, height: 64).background(Palette.yellow, in: Circle())
+                                }
+                                .clipShape(.rect(cornerRadius: Radius.xl))
+                                .matchedTransitionSource(id: session.id, in: zoom)
+                        }.buttonStyle(TactileSelection()).accessibilityLabel("Play video")
                     }
-                    RatingPicker(rating: $session.selfRating, track: Palette.background).padding(.top, Space.xs)
+                    FocusReportView(session: session, rating: session.selfRating, downloadedHere: downloadedHere)
+                    Card {
+                        HStack {
+                            Text("How it felt").font(.headline)
+                            Spacer()
+                            Text(RatingScale.label(session.selfRating) ?? String(localized: "Not yet")).font(.subheadline.weight(.semibold))
+                                .foregroundStyle(session.selfRating == nil ? Palette.secondary : Palette.interactive)
+                        }
+                        RatingPicker(rating: $session.selfRating, track: Palette.background).frame(maxWidth: 460)
+                            .frame(maxWidth: .infinity).padding(.top, Space.xs)
+                    }
+                    if let account = social.userID, social.available {
+                        let identity = ShareIdentity(sessionID: session.id, account: account)
+                        SessionSharingCard(session: session, identity: identity).id(identity)
+                    }
                 }
-                if let account = social.userID, social.available {
-                    let identity = ShareIdentity(sessionID: session.id, account: account)
-                    SessionSharingCard(session: session, identity: identity).id(identity)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                if hasObservations {
+                    LazyVStack(alignment: .leading, spacing: Space.sm) {
+                        Text("AI checks").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                        ForEach(session.observations.sorted { $0.offset < $1.offset }) { observation in
+                            Button { selected = observation } label: {
+                                HStack(spacing: Space.sm) {
+                                    Image(systemName: observation.focusState.symbol).font(.title3).foregroundStyle(observation.focusState.color).frame(width: 36, height: 44)
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        Text("\(timeLabel(observation.offset))–\(timeLabel(observation.coveredUntil))").font(.caption).monospacedDigit().foregroundStyle(Palette.secondary)
+                                        Text(observation.focusState.label + " · " + (Subject(rawValue: observation.subject) ?? .unknown).inferredLabel).font(.subheadline.bold())
+                                        Text(observation.focusReason.label).font(.caption).foregroundStyle(Palette.secondary)
+                                    }
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "pencil").font(.caption).foregroundStyle(Palette.secondary).accessibilityHidden(true)
+                                }.padding(Space.md).frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
+                            }.buttonStyle(.plain).accessibilityHint("Edit check")
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
-                if !session.observations.isEmpty {
-                    Text("AI checks").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-                }
-                ForEach(session.observations.sorted { $0.offset < $1.offset }) { observation in
-                    Button { selected = observation } label: {
-                        HStack(spacing: Space.sm) {
-                            Image(systemName: observation.focusState.symbol).font(.title3).foregroundStyle(observation.focusState.color).frame(width: 36, height: 44)
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text("\(timeLabel(observation.offset))–\(timeLabel(observation.coveredUntil))").font(.caption).monospacedDigit().foregroundStyle(Palette.secondary)
-                                Text(observation.focusState.label + " · " + (Subject(rawValue: observation.subject) ?? .unknown).inferredLabel).font(.subheadline.bold())
-                                Text(observation.focusReason.label).font(.caption).foregroundStyle(Palette.secondary)
-                            }
-                            Spacer(minLength: 0)
-                            Image(systemName: "pencil").font(.caption).foregroundStyle(Palette.secondary).accessibilityHidden(true)
-                        }.padding(Space.md).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
-                    }.buttonStyle(.plain).accessibilityHint("Edit check")
-                }
-            }.padding(Space.lg).readableContent()
-        }.background(Palette.background).navigationTitle(session.title).navigationBarTitleDisplayMode(.inline)
+            }.padding(Space.lg).readableContent(maxWidth: split ? 1080 : 680)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { containerWidth = $0 }
+        .background(Palette.background).navigationTitle(session.title).navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.visible, for: .tabBar)
         .onChange(of: installer.installed) { _, installed in downloadedHere = installed }
         .onChange(of: session.selfRating) { _, _ in do { try context.save() } catch { errorMessage = String(localized: "Couldn't save.") } }
@@ -342,6 +366,7 @@ struct CorrectionView: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationSizing(.form)
         .onAppear { focusState = observation.focusState; activity = Activity(rawValue: observation.activity) ?? .unknown; subject = Subject(rawValue: observation.subject) ?? .unknown }
         .messageAlert("Notice", message: $errorMessage)
     }

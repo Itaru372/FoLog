@@ -259,18 +259,18 @@ struct FriendListView: View {
                         } label: { Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Palette.secondary).frame(width: 44, height: 44).contentShape(.rect) }
                             .accessibilityLabel("\(friend.display_name) menu").disabled(previewing)
                     }.padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 10)
+                        .confirmationDialog("Block \(friend.display_name)?", isPresented: Binding(get: { blocking?.id == friend.id }, set: { if !$0 { blocking = nil } }), titleVisibility: .visible) {
+                            Button("Block", role: .destructive) { Task { await social.block(friend) } }
+                        } message: { Text("You won't see each other's logs or activity.") }
+                        .confirmationDialog("Report \(friend.display_name)?", isPresented: Binding(get: { reporting?.id == friend.id }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
+                            Button("Report") { Task { await social.report(friend) } }
+                        }
                     if friend.id != social.friends.last?.id { Divider().padding(.leading, 70) }
                 }
             }.background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
                 .padding(.horizontal, Space.lg).padding(.vertical, Space.xs).readableContent()
         }
         .background(Palette.background).navigationTitle("\(social.friends.count) friends").navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Block \(blocking?.display_name ?? "")?", isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), titleVisibility: .visible, presenting: blocking) { friend in
-            Button("Block", role: .destructive) { Task { await social.block(friend) } }
-        } message: { _ in Text("You won't see each other's logs or activity.") }
-        .confirmationDialog("Report \(reporting?.display_name ?? "")?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible, presenting: reporting) { friend in
-            Button("Report") { Task { await social.report(friend) } }
-        }
         .socialAlert()
     }
 }

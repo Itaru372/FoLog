@@ -17,7 +17,7 @@ import Observation
         notice = nil
         guard enabled else { return }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
-            notice = String(localized: "Live Activities are off. You can enable them in iPhone Settings."); return
+            notice = String(localized: "Live Activities are off. You can enable them in Settings."); return
         }
         do {
             activity = try ActivityKit.Activity.request(
