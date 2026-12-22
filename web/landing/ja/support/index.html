@@ -5,24 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="text-scale" content="scale">
   <meta name="theme-color" content="#faf9f5">
-  <title>サポート｜FoLog</title>
-  <meta name="description" content="iPhoneアプリ FoLog の動作要件、よくあるトラブルシューティング、アカウント削除手順、お問い合わせ窓口。">
+  <title>サポート・お問い合わせ｜FoLog</title>
+  <meta name="description" content="FoLog（iPhone・iPad向け）のお問い合わせフォーム、対応端末、よくあるトラブルと対処方法をまとめています。">
   <link rel="canonical" href="https://folog.vercel.app/ja/support">
   <link rel="alternate" hreflang="ja" href="https://folog.vercel.app/ja/support">
   <link rel="alternate" hreflang="en" href="https://folog.vercel.app/support">
   <link rel="alternate" hreflang="x-default" href="https://folog.vercel.app/support">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="FoLog">
-  <meta property="og:title" content="サポート｜FoLog">
-  <meta property="og:description" content="iPhoneアプリ FoLog の動作要件、よくあるトラブルシューティング、アカウント削除手順、お問い合わせ窓口。">
+  <meta property="og:title" content="サポート・お問い合わせ｜FoLog">
+  <meta property="og:description" content="FoLogのお問い合わせフォーム、対応環境（iOS 26以降のiPhone・iPad）、よくあるトラブルと対処法。">
   <meta property="og:url" content="https://folog.vercel.app/ja/support">
   <meta property="og:image" content="https://folog.vercel.app/assets/og-ja.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:locale" content="ja_JP">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="サポート｜FoLog">
-  <meta name="twitter:description" content="iPhoneアプリ FoLog の動作要件、よくあるトラブルシューティング、アカウント削除手順、お問い合わせ窓口。">
+  <meta name="twitter:title" content="サポート・お問い合わせ｜FoLog">
+  <meta name="twitter:description" content="FoLogのお問い合わせフォームとよくあるトラブルの対処方法。">
   <meta name="twitter:image" content="https://folog.vercel.app/assets/og-ja.png">
   <link rel="icon" href="/icon.png">
   <link rel="stylesheet" href="/style.css">
@@ -51,38 +51,106 @@
 
   <main id="main-content" class="doc-page" tabindex="-1">
     <div class="wrap doc-wrap">
-      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>サポート・動作要件</p>
+      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>サポート・お問い合わせ</p>
       <h1>サポート</h1>
-      <p class="doc-meta">FoLog（iPhone向け）・リリース準備中（バージョン 0.1.0）</p>
+      <p class="doc-meta"><span class="ib">FoLog（iPhone・iPad向け）</span> ／ <span class="ib">お問い合わせ窓口とトラブル対処</span></p>
 
-      <div class="support-card">
-        <h2>不具合の報告・お問い合わせ</h2>
-        <p>不具合の報告、使い方の質問、改善のご要望は GitHub のお問い合わせ窓口から受け付けています。</p>
-        <a class="btn btn-primary" href="https://github.com/Itaru372/FoLog/issues" rel="noopener noreferrer">GitHub で報告・質問する →</a>
-      </div>
+      <section class="support-card" aria-labelledby="contact-heading">
+        <h2 id="contact-heading">お問い合わせフォーム</h2>
+        <p>不具合の報告、使い方の質問、アカウントやプライバシーに関するご相談はこちらから直接送信できます。内容を確認のうえ、ご入力いただいたメールアドレスへ返信します。</p>
 
-      <section class="doc-section">
-        <h2>動作要件</h2>
-        <ul>
-          <li><strong>対応端末・iOS：</strong>iOS 26.0 以降の iPhone（iPad・Android は非対応）。</li>
-          <li><strong>他アプリの画面確認（集中サポート）：</strong>iOS 27.0 以降、メモリ 4.5 GB 以上（6 GB 以上の機種が目安）の iPhone、および LFM3-VL-2B モデルのダウンロードが必要です。</li>
-          <li><strong>端末内AIモデル（任意）：</strong>メモリ 4.5 GB 以上の機種では約 1.43 GB（LFM3-VL-2B）、それ未満の機種では約 382 MB（LFM2.5-VL-450M）。初回取得は Wi-Fi 環境を推奨します。</li>
-        </ul>
+        <form id="support-form" class="support-form" novalidate>
+          <div class="hp-field" aria-hidden="true">
+            <label for="support-website">Website</label>
+            <input id="support-website" name="website" type="text" tabindex="-1" autocomplete="off">
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="support-category">相談の種類<span class="field-req">必須</span></label>
+              <select id="support-category" name="category" required>
+                <option value="bug">不具合の報告</option>
+                <option value="usage">使い方の質問</option>
+                <option value="account">アカウント・削除について</option>
+                <option value="privacy">プライバシー・データについて</option>
+                <option value="feedback">改善のアイデア・ご要望</option>
+                <option value="other">その他</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="support-email">返信先メールアドレス<span class="field-req">必須</span></label>
+              <input id="support-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="support-device">お使いの機種・iOSバージョン<span class="field-opt">任意</span></label>
+            <input id="support-device" name="deviceInfo" type="text" maxlength="200" placeholder="例：iPhone 16 / iOS 26">
+          </div>
+
+          <div class="field">
+            <label for="support-message">お問い合わせ内容<span class="field-req">必須</span></label>
+            <textarea id="support-message" name="message" minlength="10" maxlength="4000" placeholder="起きた状況やご質問の内容をできるだけ具体的にご記入ください。" required></textarea>
+            <p class="field-hint">10文字以上で入力してください。パスワードなどの秘密情報は書かないでください。</p>
+          </div>
+
+          <div id="support-status" class="form-status" role="status" aria-live="polite" hidden></div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">お問い合わせを送信</button>
+            <p class="form-note">送信された情報は<a href="/ja/privacy">プライバシーポリシー</a>に基づき対応のみに利用します。</p>
+          </div>
+        </form>
+      </section>
+
+      <section class="doc-section" aria-labelledby="req-heading">
+        <h2 id="req-heading">対応環境</h2>
+        <p>FoLog は以下の端末でご利用いただけます。</p>
+        <div class="req-pill-row">
+          <span class="req-pill">iOS 26 以降の iPhone</span>
+          <span class="req-pill">iOS 26 以降の iPad</span>
+        </div>
+      </section>
+
+      <section class="doc-section" aria-labelledby="trouble-heading">
+        <h2 id="trouble-heading">よくあるトラブルと対処</h2>
+        <div class="trouble-list">
+          <details>
+            <summary>カメラが映らない・録画が始まらない</summary>
+            <p>iPhone・iPad の「設定 → FoLog → カメラ」がオンになっているか確認してください。また、アプリ内で「タイマーだけ（カメラオフ）」が選ばれている場合は動画が撮られないため、開始前の設定でカメラをオンに切り替えてください。</p>
+          </details>
+
+          <details>
+            <summary>途中でカメラや自動判定が止まってしまう</summary>
+            <p>端末が熱くなると保護のためにカメラ撮影やAI確認を一時停止することがあります（勉強時間のタイマー自体は止まらず記録が続きます）。少し涼しい場所に置くと自動で再開します。また、端末の空き容量が極端に少ないと動画を保存できない場合があります。</p>
+          </details>
+
+          <details>
+            <summary>勉強が終わったのに集中スコアが表示されない</summary>
+            <p>スコアを表示するには、設定の「AI自動タグ」が利用可能になっていることと、終了後のふりかえり画面で5段階の実感を選ぶこと（スキップしないこと）が必要です。また、記録時間がとても短い場合はスコアが出ないことがあります。</p>
+          </details>
+
+          <details>
+            <summary>ほかのアプリを開いたときの通知が届かない</summary>
+            <p>端末の「設定 → 通知 → FoLog」が許可されているか、集中モードで通知がブロックされていないか確認してください。あわせてアプリ内の「設定 → 集中サポート」が「オフ」になっていないか確認します。なお、休憩中や一時停止中は通知されません。</p>
+          </details>
+
+          <details>
+            <summary>撮った動画や学習ログを消したい</summary>
+            <p>動画だけ消したいときは、動画画面のメニューから「動画を削除」を選びます。記録ごと消したいときは、ログ一覧で長押しして「ログを削除」を選びます。友だちに共有済みの記録も同時に取り消されます。</p>
+          </details>
+
+          <details>
+            <summary>友だち機能のログアウト・アカウント削除をしたい</summary>
+            <p>設定からログアウトしても、端末に保存されている自分の学習ログと動画は消えません。アカウントを完全に消したいときは、設定の「アカウントを削除」から本人確認を行うと、クラウド上のプロフィール・友だち関係・共有データが削除されます（端末内の個人ログは残ります）。</p>
+          </details>
+        </div>
       </section>
 
       <section class="doc-section">
-        <h2>よくあるトラブルと対処</h2>
-        <ul>
-          <li><strong>カメラやAI確認が自動で一時停止する：</strong>iPhone 本体が熱くなると、タイマーの記録を続けながらカメラとAIを一時停止します。温度が下がると自動で再開します。</li>
-          <li><strong>集中スコアが表示されない：</strong>（1）設定 → AI自動分類 から端末内AIモデルをダウンロード済みであること、（2）判定済みの区間が30秒以上かつ全体の50%以上あること、（3）ふり返り画面で5段階の手応えを選んでいること（スキップしていないこと）の3点が必要です。</li>
-          <li><strong>一時停止や休憩後に画面確認が止まる：</strong>iOS の仕様上、一時停止・休憩・画面ロック後に画面確認を再開する際は、もう一度システムの共有確認を許可する必要があります。</li>
-          <li><strong>友だちアカウントの削除：</strong>設定 → アカウントを削除 → 本人確認して削除 を実行すると、クラウド上のプロフィール・友だち関係・共有ログが完全に削除されます（端末内の個人ログは残ります）。</li>
-        </ul>
-      </section>
-
-      <section class="doc-section">
-        <h2>プライバシー・リポジトリ</h2>
-        <p><a class="link-arrow link-arrow-dark" href="/ja/privacy">プライバシーポリシー</a>の確認や、<a class="link-arrow link-arrow-dark" href="https://github.com/Itaru372/FoLog" rel="noopener noreferrer">GitHub リポジトリ</a>の閲覧ができます。</p>
+        <h2>プライバシー・開発情報</h2>
+        <p>個人情報の取り扱いについては<a class="link-arrow link-arrow-dark" href="/ja/privacy">プライバシーポリシー</a>をご確認ください。公開リポジトリでの確認をご希望の場合は <a class="link-arrow link-arrow-dark" href="https://github.com/Itaru372/FoLog" rel="noopener noreferrer">GitHub</a> もご覧いただけます。</p>
       </section>
     </div>
   </main>

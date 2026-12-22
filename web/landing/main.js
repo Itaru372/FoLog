@@ -1,6 +1,7 @@
-// FoLog Web — Kinetic Scroll Choreography + Ambient Clip Loop + Accessible Modal Gallery
+// FoLog Web — Kinetic Scroll Choreography + Modal Gallery + Live Support Form
 
 const STORAGE_KEY = 'folog_lang_choice';
+const SUPPORT_ENDPOINT = 'https://ddqlwppzooxegasphucm.supabase.co/functions/v1/submit-support';
 
 // Remember explicit language choice without forcing redirects
 document.querySelectorAll('a[data-lang-choice]').forEach((link) => {
@@ -73,16 +74,15 @@ if (tour && film && review && together) {
     const blueIn = smoothstep(t, 1.12, 1.74);
     const index = t < 0.5 ? 0 : t < 1.5 ? 1 : 2;
 
-    // Crossfade the 3 screens cleanly at each beat
     const s1 = smoothstep(t, 0.44, 0.72) * (1 - smoothstep(t, 1.32, 1.62));
     const s2 = smoothstep(t, 1.32, 1.62);
     const s0 = clamp01(1 - s1 - s2);
 
     const isPortrait = portrait.matches;
-    const travelPct = isPortrait ? 0 : -92 * cross;
+    const travelPct = isPortrait ? 0 : -106 * cross;
     const yawDeg = -10 * (1 - fold) + (isPortrait ? 0 : 22 * Math.sin(cross * Math.PI));
     const rollDeg = 5 * (1 - fold) - 4 * cross;
-    const sizeVal = 1 + fold * 0.07 + Math.sin(cross * Math.PI) * (isPortrait ? 0.04 : 0.19);
+    const sizeVal = 1 + fold * 0.07 + Math.sin(cross * Math.PI) * (isPortrait ? 0.04 : 0.18);
 
     tour.style.setProperty('--p', (t / 2).toFixed(4));
     tour.style.setProperty('--fold', fold.toFixed(4));
@@ -212,7 +212,7 @@ if (tour && film && review && together) {
   updateProgressFallback();
 }
 
-// Native modal dialog: interactive app screen gallery (accessible tablist + keyboard arrows)
+// Native modal dialog: interactive app screen gallery
 const galleryDialog = document.getElementById('screen-gallery');
 
 if (galleryDialog) {
@@ -271,6 +271,114 @@ if (galleryDialog) {
   galleryDialog.addEventListener('click', (event) => {
     if (event.target === galleryDialog) {
       galleryDialog.close();
+    }
+  });
+}
+
+// Live Support Form (posts to Supabase submit-support Edge Function)
+const supportForm = document.getElementById('support-form');
+
+if (supportForm) {
+  const statusEl = document.getElementById('support-status');
+  const submitBtn = supportForm.querySelector('button[type="submit"]');
+  const isJa = document.documentElement.lang === 'ja';
+
+  const copy = isJa
+    ? {
+        sending: '送信しています…',
+        send: 'お問い合わせを送信',
+        invalidEmail: '返信先のメールアドレスを正しく入力してください。',
+        invalidMessage: 'お問い合わせ内容は10文字以上で入力してください。',
+        rateLimited: '短時間に送信が集中しています。少し時間をおいてから再度お試しください。',
+        genericError: '送信できませんでした。通信環境をご確認のうえ、もう一度お試しください。',
+        successTitle: 'お問い合わせを受け付けました。内容を確認のうえ、ご入力のメールアドレスへご連絡します。',
+        refLabel: '受付番号：',
+      }
+    : {
+        sending: 'Sending…',
+        send: 'Send message',
+        invalidEmail: 'Please enter a valid email address so we can reply.',
+        invalidMessage: 'Please write at least 10 characters describing your question or issue.',
+        rateLimited: 'Too many requests in a short time. Please wait a few minutes and try again.',
+        genericError: 'Could not send your message. Please check your connection and try again.',
+        successTitle: 'Message received. We will review it and reply to your email address.',
+        refLabel: 'Reference: ',
+      };
+
+  function showStatus(kind, text, refCode = '') {
+    if (!statusEl) return;
+    statusEl.hidden = false;
+    statusEl.className = `form-status ${kind === 'success' ? 'is-success' : 'is-error'}`;
+    statusEl.textContent = '';
+    const msg = document.createElement('div');
+    msg.textContent = text;
+    statusEl.appendChild(msg);
+    if (refCode) {
+      const ref = document.createElement('span');
+      ref.className = 'form-ref';
+      ref.textContent = `${copy.refLabel}${refCode}`;
+      statusEl.appendChild(ref);
+    }
+  }
+
+  supportForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const formData = new FormData(supportForm);
+    const category = String(formData.get('category') || '').trim();
+    const email = String(formData.get('email') || '').trim();
+    const message = String(formData.get('message') || '').trim();
+    const deviceInfo = String(formData.get('deviceInfo') || '').trim();
+    const website = String(formData.get('website') || '').trim();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      showStatus('error', copy.invalidEmail);
+      supportForm.querySelector('[name="email"]')?.focus();
+      return;
+    }
+    if (message.length < 10) {
+      showStatus('error', copy.invalidMessage);
+      supportForm.querySelector('[name="message"]')?.focus();
+      return;
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = copy.sending;
+    }
+
+    try {
+      const response = await fetch(SUPPORT_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          category,
+          email,
+          message,
+          deviceInfo,
+          website,
+          locale: isJa ? 'ja' : 'en',
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.ok && result.ok) {
+        showStatus('success', copy.successTitle, result.referenceCode || '');
+        supportForm.reset();
+      } else if (response.status === 429 || result.error === 'rate_limited') {
+        showStatus('error', copy.rateLimited);
+      } else if (result.error === 'invalid_email') {
+        showStatus('error', copy.invalidEmail);
+      } else if (result.error === 'invalid_message') {
+        showStatus('error', copy.invalidMessage);
+      } else {
+        showStatus('error', copy.genericError);
+      }
+    } catch {
+      showStatus('error', copy.genericError);
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = copy.send;
+      }
     }
   });
 }
