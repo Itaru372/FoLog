@@ -78,6 +78,8 @@ struct SettingsView: View {
                         settingsGroup {
                             Button { showingWelcome = true } label: { settingsRow("View Guide", symbol: "play.circle.fill") }
                             rowDivider
+                            NavigationLink { SupportDetailsView() } label: { settingsRow("Support", symbol: "questionmark.circle.fill") }
+                            rowDivider
                             NavigationLink { PrivacyDetailsView() } label: { settingsRow("Privacy", symbol: "hand.raised.fill") }
                             rowDivider
                             NavigationLink { LicenseView() } label: { settingsRow("Licenses", symbol: "doc.text.fill") }
@@ -295,10 +297,94 @@ enum GoalPeriod: Hashable {
         return Array(Set(choices)).filter { bounds.contains(hour * 60 + $0) }.sorted()
     }
 }
+private enum FoLogWebURL {
+    private static var isJapanese: Bool {
+        Locale.current.language.languageCode?.identifier == "ja"
+    }
+    static var privacy: URL {
+        URL(string: isJapanese ? "https://folog.vercel.app/ja/privacy" : "https://folog.vercel.app/privacy")!
+    }
+    static var support: URL {
+        URL(string: isJapanese ? "https://folog.vercel.app/ja/support" : "https://folog.vercel.app/support")!
+    }
+}
+
+struct SupportDetailsView: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.xl) {
+                VStack(alignment: .leading, spacing: Space.md) {
+                    Text("support.contactTitle").font(.headline).accessibilityAddTraits(.isHeader)
+                    Text("support.contactSummary").font(.subheadline).foregroundStyle(Palette.supportingText).lineSpacing(4)
+                    Link(destination: FoLogWebURL.support) {
+                        Label("Open Contact Form", systemImage: "envelope.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(PrimaryButton())
+                    .accessibilityIdentifier("openSupportForm")
+                }
+                .padding(Space.lg)
+                .background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
+
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text("Supported Devices").font(.headline).padding(.horizontal, 4).accessibilityAddTraits(.isHeader)
+                    HStack(spacing: Space.sm) {
+                        Image(systemName: "iphone.and.ipad").font(.body.bold()).foregroundStyle(Palette.interactive)
+                            .frame(width: 32, height: 32).background(Palette.background, in: .rect(cornerRadius: 10))
+                            .accessibilityHidden(true)
+                        Text("support.requirements").font(.body.weight(.medium)).foregroundStyle(Palette.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(Space.md)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
+                }
+
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text("Common Troubleshooting").font(.headline).padding(.horizontal, 4).accessibilityAddTraits(.isHeader)
+                    VStack(spacing: 0) {
+                        troubleRow("support.faqCameraTitle", body: "support.faqCameraBody")
+                        Divider().padding(.horizontal, Space.md)
+                        troubleRow("support.faqThermalTitle", body: "support.faqThermalBody")
+                        Divider().padding(.horizontal, Space.md)
+                        troubleRow("support.faqScoreTitle", body: "support.faqScoreBody")
+                        Divider().padding(.horizontal, Space.md)
+                        troubleRow("support.faqReminderTitle", body: "support.faqReminderBody")
+                        Divider().padding(.horizontal, Space.md)
+                        troubleRow("support.faqDeleteTitle", body: "support.faqDeleteBody")
+                        Divider().padding(.horizontal, Space.md)
+                        troubleRow("support.faqAccountTitle", body: "support.faqAccountBody")
+                    }
+                    .background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
+                }
+            }
+            .padding(.horizontal, Space.lg).padding(.top, Space.md).padding(.bottom, 28)
+            .readableContent()
+        }
+        .background(Palette.background)
+        .navigationTitle("Support").navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func troubleRow(_ title: LocalizedStringKey, body: LocalizedStringKey) -> some View {
+        DisclosureGroup {
+            Text(body)
+                .font(.subheadline).foregroundStyle(Palette.supportingText).lineSpacing(5)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 6).padding(.bottom, 4)
+        } label: {
+            Text(title).font(.body.weight(.medium)).foregroundStyle(Palette.ink).multilineTextAlignment(.leading)
+        }
+        .tint(Palette.interactive)
+        .padding(.horizontal, Space.md).padding(.vertical, 12)
+    }
+}
+
 struct PrivacyDetailsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
+                Text("privacy.preamble")
+                    .font(.subheadline).foregroundStyle(Palette.supportingText).lineSpacing(5)
                 privacySection("Video & Camera", text: "privacy.videoCamera")
                 privacySection("Deleting Videos & Logs", text: "privacy.deleting")
                 privacySection("Data Stored on Device", text: "privacy.localData")
@@ -313,6 +399,14 @@ struct PrivacyDetailsView: View {
                 privacySection("When Screen Check Isn't Active", text: "privacy.noScreenCheck")
                 privacySection("Lock Screen & Dynamic Island", text: "privacy.lockScreen")
                 privacySection("Permissions & Siri", text: "privacy.permissions")
+                privacySection("Support & Inquiries", text: "privacy.supportInquiries")
+                privacySection("Minors & User Rights", text: "privacy.rightsAndMinors")
+                Link(destination: FoLogWebURL.privacy) {
+                    Label("Open Full Privacy Policy", systemImage: "safari.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(SecondaryButton())
+                .accessibilityIdentifier("openFullPrivacyPolicy")
             }
             .font(.body).foregroundStyle(Palette.ink).lineSpacing(6)
             .textSelection(.enabled).padding(24).readableContent()

@@ -3365,13 +3365,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Drifting off?"
+            "value": "Ready to get back?"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "脱線してない？"
+            "value": "そろそろ戻ろう"
           }
         }
       }
@@ -9793,13 +9793,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vercel hosts the sign-in page, Supabase handles authentication and Friends, and Hugging Face hosts AI model downloads. Normal connection data such as IP address is sent when connecting. Camera images and personal logs are never sent when downloading AI models, and image checks run on device. FoLog includes no advertising or tracking SDKs."
+            "value": "Vercel hosts our website and sign-in page, Supabase handles optional Friends and Support inquiries, and Hugging Face hosts optional AI model downloads. Normal connection data such as IP address is sent when connecting. Camera images and personal logs are never sent when downloading AI models, and image checks run on device."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ログイン画面の提供にはVercel、認証と友だち機能にはSupabase、AIモデルのダウンロードにはHugging Faceを利用します。通信時には、接続先にIPアドレスなど通常の通信情報が渡ります。AIモデルの取得時にカメラ画像や個人のログを送信することはなく、取得後の画像の判定は端末内で実行します。FoLogには広告やトラッキングのためのSDKを組み込んでいません。"
+            "value": "公式サイトとログイン画面の提供にはVercel、友だち機能とお問い合わせ受付にはSupabase、任意のAIモデル取得にはHugging Faceを利用します。通信時にはIPアドレスなど通常の接続情報が渡ります。AIモデルの取得時にカメラ画像や個人のログを送信することはなく、取得後の判定は端末内で完結します。"
           }
         }
       }
@@ -9987,6 +9987,431 @@
           "stringUnit": {
             "state": "translated",
             "value": "秒"
+          }
+        }
+      }
+    },
+    "privacy.preamble": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FoLog is designed so your study logs, clips, and on-device AI checks stay on your iPhone or iPad. Networked features such as optional Friends and Support only handle the minimum data you choose to send. No advertising or tracking SDKs are included."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FoLogは、学習記録や動画、AIの判定をすべてiPhone・iPadの中で完結して使えるよう設計しています。友だち機能やお問い合わせなど通信を伴う機能のみ、利用者が選んだ最小限の情報を取り扱います。広告や追跡用のSDKは含みません。"
+          }
+        }
+      }
+    },
+    "Support & Inquiries": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support & Inquiries"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サポートとお問い合わせ"
+          }
+        }
+      }
+    },
+    "privacy.supportInquiries": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When you submit the Support form on our website, we receive your topic, reply email address, message, optional device info, and language setting, along with a one-way hash for abuse prevention. This data is used solely to respond to your inquiry and is deleted once no longer needed or upon request."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サポートページのお問い合わせフォームから送信された相談の種類、返信先メールアドレス、内容、任意入力の機種情報および言語設定、ならびに不正送信防止用のハッシュ値は、お問い合わせへの対応と品質改善のみに利用します。対応完了後または削除のご要望があった場合は速やかに削除します。"
+          }
+        }
+      }
+    },
+    "Minors & User Rights": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minors & User Rights"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未成年者の利用と権利"
+          }
+        }
+      }
+    },
+    "privacy.rightsAndMinors": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minors should create optional Friends accounts or submit inquiries with parent or guardian guidance where required. You may request access to, correction of, or deletion of your account or support data at any time through Settings or the Support page."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未成年の方が友だち機能のアカウント作成やお問い合わせを行う場合は、必要に応じて保護者の同意を得てご利用ください。アカウント情報やお問い合わせ情報の開示・訂正・削除は、設定画面またはサポートページからいつでもご請求いただけます。"
+          }
+        }
+      }
+    },
+    "Open Full Privacy Policy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Full Privacy Policy"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プライバシーポリシー全文を見る"
+          }
+        }
+      }
+    },
+    "Support": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サポート"
+          }
+        }
+      }
+    },
+    "support.contactTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact Support"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "お問い合わせ"
+          }
+        }
+      }
+    },
+    "support.contactSummary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report a bug, ask how to use FoLog, or contact us about accounts and privacy from our support form."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不具合の報告、使い方の質問、アカウントやプライバシーに関するご相談はサポートページのフォームから送れます。"
+          }
+        }
+      }
+    },
+    "Open Contact Form": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Contact Form"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "お問い合わせフォームを開く"
+          }
+        }
+      }
+    },
+    "Supported Devices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supported Devices"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "対応環境"
+          }
+        }
+      }
+    },
+    "support.requirements": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone and iPad with iOS 26 or later"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS 26 以降の iPhone・iPad"
+          }
+        }
+      }
+    },
+    "Common Troubleshooting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Common Troubleshooting"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "よくあるトラブルと対処"
+          }
+        }
+      }
+    },
+    "support.faqCameraTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera preview won't appear"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラが映らない・録画が始まらない"
+          }
+        }
+      }
+    },
+    "support.faqCameraBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check that Camera access is allowed in Settings > FoLog > Camera, and make sure Timer-only mode isn't selected before starting."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端末の「設定 → FoLog → カメラ」の許可を確認してください。また、開始前に「タイマーだけ（カメラオフ）」が選ばれていないかも確認します。"
+          }
+        }
+      }
+    },
+    "support.faqThermalTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera or AI checks paused mid-session"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "途中でカメラや自動判定が止まる"
+          }
+        }
+      }
+    },
+    "support.faqThermalBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If your device gets warm, FoLog pauses camera capture and AI checks while keeping your timer running. They resume once it cools down. Low free storage can also prevent saving video."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端末が熱くなると保護のためカメラ撮影やAI確認を一時停止することがあります（勉強時間のタイマーは止まりません）。冷めると自動で再開します。空き容量が少ないと動画を保存できない場合があります。"
+          }
+        }
+      }
+    },
+    "support.faqScoreTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No focus score appeared"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "集中スコアが表示されない"
+          }
+        }
+      }
+    },
+    "support.faqScoreBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make sure Settings > AI Auto-Tag is ready and select a 5-step feeling rating on the reflection screen instead of skipping. Very short sessions may not produce a score."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定の「AI自動タグ」が利用可能になっていることと、終了後のふりかえり画面で5段階の実感を選ぶこと（スキップしないこと）が必要です。極端に短い記録では表示されない場合があります。"
+          }
+        }
+      }
+    },
+    "support.faqReminderTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Return reminders aren't arriving"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかのアプリを開いたときの通知が届かない"
+          }
+        }
+      }
+    },
+    "support.faqReminderBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check iOS Settings > Notifications > FoLog, Focus mode permissions, and Settings > Focus Support inside FoLog. No reminders are sent during breaks or manual pauses."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端末の「設定 → 通知 → FoLog」と集中モードの許可、およびアプリ内の「設定 → 集中サポート」がオフになっていないか確認してください。休憩中や一時停止中は通知されません。"
+          }
+        }
+      }
+    },
+    "support.faqDeleteTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete a video or study log"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画や学習ログを消したい"
+          }
+        }
+      }
+    },
+    "support.faqDeleteBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Delete Video from the video menu to remove only the clip, or press and hold a log in the list and choose Delete Log to delete both and stop sharing."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画だけ消すには動画画面のメニューから「動画を削除」、記録ごと消すにはログ一覧で長押しして「ログを削除」を選びます。友だちへの共有も同時に取り消されます。"
+          }
+        }
+      }
+    },
+    "support.faqAccountTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out or delete Friends account"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログアウト・アカウント削除をしたい"
+          }
+        }
+      }
+    },
+    "support.faqAccountBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing out keeps your local logs. To permanently delete your cloud account, profile, friendships, and shared logs, choose Settings > Delete Account and verify your identity."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログアウトしても端末内の個人ログは残ります。アカウントを完全に消すには「設定 → アカウントを削除」から本人確認を行うと、クラウド上のプロフィール・友だち関係・共有データが削除されます。"
           }
         }
       }

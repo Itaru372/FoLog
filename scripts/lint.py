@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "scripts" / "lint-baseline.json"
 COPY_LIMIT = 40
 EN_COPY_LIMIT = 90
+LONG_COPY_PREFIXES = ("privacy.", "support.")
 APP_SOURCES = ("FoLog", "FoLogWidgets")
 CATALOGS = (
     "FoLog/Resources/Localizable.xcstrings",
@@ -39,7 +40,7 @@ PLACEHOLDER_STRIP = re.compile(r"\$\{[A-Za-z0-9_]+\}|%(?:\d+\$)?(?:lld|ld|d|u|f|
 
 # Approved proper nouns and common abbreviations allowed inside Japanese UI strings.
 ALLOWED_JA_LATIN = {
-    "FoLog", "iPhone", "iOS", "Siri", "AI", "QR", "Wi", "Fi", "BGM",
+    "FoLog", "iPhone", "iPad", "iOS", "Siri", "AI", "QR", "Wi", "Fi", "BGM",
     "Supabase", "Vercel", "Hugging", "Face", "Dynamic", "Island",
     "IP", "SDK", "GB", "MB", "KB", "LFM", "VL", "llama", "cpp", "MLX", "Swift", "LM", "MIT",
 }
@@ -163,19 +164,20 @@ def copy_findings():
             continue
         data = json.loads(path.read_text(encoding="utf-8"))
         for key, entry in sorted(data.get("strings", {}).items()):
+            is_long_doc = key.startswith(LONG_COPY_PREFIXES)
             for variant, value, _ in iter_localized_values(entry, "ja"):
                 if "!" in value or "！" in value:
                     found.append(("copy", rel, f"exclamation mark ({variant})", key))
                 if EMOJI.search(value):
                     found.append(("copy", rel, f"emoji ({variant})", key))
-                if len(value) > COPY_LIMIT:
+                if not is_long_doc and len(value) > COPY_LIMIT:
                     found.append(("copy", rel, f"longer than {COPY_LIMIT} characters ({variant})", key))
             for variant, value, _ in iter_localized_values(entry, "en"):
                 if "!" in value or "！" in value:
                     found.append(("copy", rel, f"exclamation mark ({variant})", key))
                 if EMOJI.search(value):
                     found.append(("copy", rel, f"emoji ({variant})", key))
-                if len(value) > EN_COPY_LIMIT:
+                if not is_long_doc and len(value) > EN_COPY_LIMIT:
                     found.append(("copy", rel, f"longer than {EN_COPY_LIMIT} characters ({variant})", key))
     return found
 
