@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="text-scale" content="scale">
+  <meta name="theme-color" content="#faf9f5">
+  <title>Support — FoLog</title>
+  <meta name="description" content="System requirements, troubleshooting, account deletion help, and contact channels for FoLog for iPhone.">
+  <link rel="canonical" href="https://folog.vercel.app/support">
+  <link rel="alternate" hreflang="en" href="https://folog.vercel.app/support">
+  <link rel="alternate" hreflang="ja" href="https://folog.vercel.app/ja/support">
+  <link rel="alternate" hreflang="x-default" href="https://folog.vercel.app/support">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="FoLog">
+  <meta property="og:title" content="Support — FoLog">
+  <meta property="og:description" content="System requirements, troubleshooting, account deletion help, and contact channels for FoLog for iPhone.">
+  <meta property="og:url" content="https://folog.vercel.app/support">
+  <meta property="og:image" content="https://folog.vercel.app/assets/og-en.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Support — FoLog">
+  <meta name="twitter:description" content="System requirements, troubleshooting, account deletion help, and contact channels for FoLog for iPhone.">
+  <meta name="twitter:image" content="https://folog.vercel.app/assets/og-en.png">
+  <link rel="icon" href="/icon.png">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/main.js"></script>
+</head>
+<body id="top">
+  <a class="skip-link visually-hidden" href="#main-content">Skip to main content</a>
+  <div class="scroll-progress" aria-hidden="true"><div class="scroll-progress-bar"></div></div>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/">
+        <img src="/icon.png" width="32" height="32" alt="">
+        <span>FoLog</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <ul>
+          <li><a href="/">Home</a></li>
+          <li class="nav-desktop-only"><a href="/privacy">Privacy</a></li>
+          <li class="nav-desktop-only"><a href="/support" aria-current="page">Support</a></li>
+          <li><a class="lang-switch" href="/ja/support" hreflang="ja" lang="ja" data-lang-choice="ja">日本語</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="doc-page" tabindex="-1">
+    <div class="wrap doc-wrap">
+      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Support &amp; Requirements</p>
+      <h1>Support</h1>
+      <p class="doc-meta">FoLog for iPhone · Pre-release (version 0.1.0)</p>
+
+      <div class="support-card">
+        <h2>Report a bug or ask a question</h2>
+        <p>FoLog is developed openly on GitHub. Open an issue for bug reports, feature feedback, or account support questions.</p>
+        <a class="btn btn-primary" href="https://github.com/Itaru372/FoLog/issues" rel="noopener noreferrer">Open GitHub Issues →</a>
+      </div>
+
+      <section class="doc-section">
+        <h2>System Requirements</h2>
+        <ul>
+          <li><strong>Device &amp; OS:</strong> iPhone running iOS 26.0 or later (iPad and Android are not supported).</li>
+          <li><strong>Cross-app screen focus support:</strong> Requires iOS 27.0 or later, an iPhone with 4.5 GB+ RAM (typically 6 GB+ models), and the LFM3-VL-2B on-device AI model downloaded.</li>
+          <li><strong>On-device AI model (optional):</strong> ~1.43 GB (LFM3-VL-2B) on 4.5 GB+ RAM iPhones, or ~382 MB (LFM2.5-VL-450M) on lower-memory devices. Wi-Fi recommended for initial download.</li>
+        </ul>
+      </section>
+
+      <section class="doc-section">
+        <h2>Common Troubleshooting</h2>
+        <ul>
+          <li><strong>Camera or AI paused automatically:</strong> When iPhone gets warm, FoLog pauses camera capture and AI checks while keeping your focus timer running. They resume automatically once the device cools down.</li>
+          <li><strong>No focus score shown:</strong> Focus scores require (1) downloading the optional AI model in Settings → AI Auto-Tag, (2) recording enough judged intervals (at least 30 seconds and 50% coverage), and (3) selecting a 5-step feeling rating on the reflection screen rather than skipping.</li>
+          <li><strong>Screen check stops after a pause or break:</strong> iOS requires fresh confirmation in the system screen-sharing picker when resuming after a pause, break, or screen lock.</li>
+          <li><strong>Deleting your Friends account:</strong> Open Settings → Delete Account → Verify &amp; Delete. Your cloud profile, friendships, and shared logs are permanently removed while personal logs stay on your iPhone.</li>
+        </ul>
+      </section>
+
+      <section class="doc-section">
+        <h2>Privacy &amp; Source</h2>
+        <p>Read the <a class="link-arrow link-arrow-dark" href="/privacy">Privacy Policy</a> or inspect the repository on <a class="link-arrow link-arrow-dark" href="https://github.com/Itaru372/FoLog" rel="noopener noreferrer">GitHub</a>.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span>© FoLog</span>
+      <ul class="footer-links">
+        <li><a href="/">Home</a></li>
+        <li><a href="/privacy">Privacy Policy</a></li>
+        <li><a href="https://github.com/Itaru372/FoLog" rel="noopener noreferrer">GitHub</a></li>
+        <li><a class="lang-switch" href="/ja/support" hreflang="ja" lang="ja" data-lang-choice="ja">日本語</a></li>
+        <li><a href="#top">Back to top ↑</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>
