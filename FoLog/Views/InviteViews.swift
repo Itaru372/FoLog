@@ -37,6 +37,7 @@ struct SocialDialogFrame<Content: View>: View {
     var back: (() -> Void)? = nil
     @ViewBuilder let content: Content
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var visible = false
 
@@ -61,7 +62,7 @@ struct SocialDialogFrame<Content: View>: View {
             }
             .buttonStyle(.plain)
             .padding(22)
-            .frame(maxWidth: 390)
+            .frame(maxWidth: horizontalSizeClass == .regular ? 420 : 390)
             .glass(in: RoundedRectangle(cornerRadius: Radius.xl))
             .padding(20)
             .opacity(visible ? 1 : 0)

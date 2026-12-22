@@ -141,7 +141,7 @@ extension View {
     }
 
     func fologSheet() -> some View {
-        presentationDetents([.large]).presentationDragIndicator(.visible)
+        presentationDetents([.large]).presentationDragIndicator(.visible).presentationSizing(.page)
     }
 
     func tapTarget() -> some View {
@@ -161,14 +161,15 @@ extension View {
 // AnyLayout keeps view identity (and local selections) when the columns change.
 struct AdaptiveColumns<Content: View>: View {
     let width: CGFloat
+    var minimumWidth: CGFloat? = nil
     var spacing: CGFloat = 28
     @ViewBuilder let content: Content
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {
-        let minimumWidth: CGFloat = horizontalSizeClass == .regular ? 600 : 700
-        let layout = width >= minimumWidth && !typeSize.isAccessibilitySize
+        let threshold = minimumWidth ?? (horizontalSizeClass == .regular ? 680 : 700)
+        let layout = width >= threshold && !typeSize.isAccessibilitySize
             ? AnyLayout(HStackLayout(alignment: .top, spacing: spacing))
             : AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
         layout { content }
@@ -536,6 +537,7 @@ enum DurationDragPosition {
 // A glass track on the stage with a yellow lens that follows the finger.
 struct FocusDurationPicker: View {
     @Binding var minutes: Int
+    var height: CGFloat = 56
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @GestureState private var dragOffset: CGFloat? = nil
     @State private var customMinutes: Int?
@@ -554,15 +556,16 @@ struct FocusDurationPicker: View {
             // must not apply the final translation again from the newly selected stop.
             let offset = dragOffset ?? CGFloat(selected) * width
             let preview = DurationDragPosition.index(offset: offset, segmentWidth: width, count: choices.count)
+            let pillHeight = max(40, height - 8)
             ZStack(alignment: .leading) {
-                Capsule().fill(Palette.yellow).frame(width: width, height: 48)
+                Capsule().fill(Palette.yellow).frame(width: width, height: pillHeight)
                     .offset(x: offset).accessibilityHidden(true)
                 HStack(spacing: 0) {
                     ForEach(choices, id: \.self) { value in
                         Button {
                             withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85)) { minutes = value }
                         } label: {
-                            durationLabel(value, width: width)
+                            durationLabel(value, width: width, height: pillHeight)
                                 .foregroundStyle(.white.opacity(0.82))
                                 .contentShape(Capsule())
                         }.buttonStyle(.plain)
@@ -574,11 +577,11 @@ struct FocusDurationPicker: View {
                 // only changes the portion highlighted underneath, never the text itself.
                 HStack(spacing: 0) {
                     ForEach(choices, id: \.self) { value in
-                        durationLabel(value, width: width).foregroundStyle(Palette.onYellow)
+                        durationLabel(value, width: width, height: pillHeight).foregroundStyle(Palette.onYellow)
                     }
                 }
                 .mask(alignment: .leading) {
-                    Capsule().frame(width: width, height: 48).offset(x: offset)
+                    Capsule().frame(width: width, height: pillHeight).offset(x: offset)
                 }
                 .allowsHitTesting(false).accessibilityHidden(true)
             }.padding(4).glass()
@@ -600,15 +603,15 @@ struct FocusDurationPicker: View {
                     })
                 .animation(dragOffset == nil && !reduceMotion ? .spring(response: 0.28, dampingFraction: 0.85) : nil, value: offset)
                 .sensoryFeedback(.selection, trigger: preview)
-        }.frame(height: 56)
+        }.frame(height: height)
             .onChange(of: minutes, initial: true) {
                 if !presets.contains(minutes) { customMinutes = minutes }
             }
     }
-    private func durationLabel(_ value: Int, width: CGFloat) -> some View {
+    private func durationLabel(_ value: Int, width: CGFloat, height: CGFloat) -> some View {
         Text(DurationCopy.minutes(value)).font(.system(.body, design: .rounded, weight: .bold))
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge).lineLimit(1).minimumScaleFactor(0.7)
-            .frame(width: width, height: 48)
+            .frame(width: width, height: height)
     }
 }
 

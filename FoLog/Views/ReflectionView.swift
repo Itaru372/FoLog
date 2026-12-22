@@ -86,7 +86,7 @@ struct ReflectionView: View {
             Text("How did it go?").font(.title.bold()).accessibilityAddTraits(.isHeader)
             // At the largest sizes the track must stay on screen, so the big face gives way to a word.
             if !typeSize.isAccessibilitySize { RatingFace(rating: rating) }
-            RatingPicker(rating: $rating)
+            RatingPicker(rating: $rating).frame(maxWidth: 460)
             if typeSize.isAccessibilitySize, let label = RatingScale.label(rating) {
                 Text(label).font(.headline).accessibilityHidden(true)
             }

@@ -39,7 +39,7 @@ PLACEHOLDER_STRIP = re.compile(r"\$\{[A-Za-z0-9_]+\}|%(?:\d+\$)?(?:lld|ld|d|u|f|
 
 # Approved proper nouns and common abbreviations allowed inside Japanese UI strings.
 ALLOWED_JA_LATIN = {
-    "FoLog", "iPhone", "iOS", "Siri", "AI", "QR", "Wi", "Fi", "BGM",
+    "FoLog", "iPhone", "iPad", "iOS", "iPadOS", "Siri", "AI", "QR", "Wi", "Fi", "BGM",
     "Supabase", "Vercel", "Hugging", "Face", "Dynamic", "Island",
     "IP", "SDK", "GB", "MB", "KB", "LFM", "VL", "llama", "cpp", "MLX", "Swift", "LM", "MIT",
 }
