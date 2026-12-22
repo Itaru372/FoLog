@@ -101,10 +101,10 @@ final class DesignCaptureUITests: XCTestCase {
         rating.tap(); sleep(1); shot("large-3-reflection-rated")
         app.buttons["showFocusScore"].tap(); sleep(2); shot("large-4-score")
         app.buttons["完了"].firstMatch.tap(); sleep(1)
-        app.tabBars.buttons["ログ"].tap(); sleep(1); shot("large-5-logs")
+        app.tabButton("ログ").tap(); sleep(1); shot("large-5-logs")
         app.swipeUp(); sleep(1); shot("large-6-logs-lower")
         app.swipeDown(); sleep(1)
-        app.tabBars.buttons["友だち"].tap(); sleep(1); shot("large-7-friends")
+        app.tabButton("友だち").tap(); sleep(1); shot("large-7-friends")
         app.terminate()
         app = launch(["--ui-test", "--design-preview", "--reset-controls"] + large)
         XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 15))
@@ -194,7 +194,7 @@ final class DesignCaptureUITests: XCTestCase {
         if app.buttons["finishOnboarding"].waitForExistence(timeout: 8) {
             for step in ["finishOnboarding", "onboardingSkip", "onboardingSkip", "onboardingNext", "onboardingNext", "onboardingStart"] { app.buttons[step].tap() }
         }
-        app.tabBars.buttons["友だち"].tap()
+        app.tabButton("友だち").tap()
         sleep(2); shot("signin-1")
     }
 
@@ -386,8 +386,8 @@ final class DesignCaptureUITests: XCTestCase {
 
             app = launch(preview)
             XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 15))
-            app.tabBars.buttons[isJa ? "ログ" : "Logs"].tap(); sleep(1); shot("loc-\(lang)-6-logs")
-            app.tabBars.buttons[isJa ? "ホーム" : "Home"].tap()
+            app.tabButton(isJa ? "ログ" : "Logs").tap(); sleep(1); shot("loc-\(lang)-6-logs")
+            app.tabButton(isJa ? "ホーム" : "Home").tap()
             if app.buttons["dailyClip"].waitForExistence(timeout: 5) {
                 app.buttons["dailyClip"].tap()
                 XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
@@ -398,8 +398,96 @@ final class DesignCaptureUITests: XCTestCase {
             app = launch(preview + ["--design-friends", "--design-cards"])
             XCTAssertTrue(app.buttons["addFriend"].waitForExistence(timeout: 15))
             sleep(1); shot("loc-\(lang)-7-friends")
-            app.tabBars.buttons[isJa ? "ホーム" : "Home"].tap()
+            app.tabButton(isJa ? "ホーム" : "Home").tap()
             app.buttons[isJa ? "設定" : "Settings"].tap(); sleep(1); shot("loc-\(lang)-8-settings")
+            app.terminate()
+        }
+    }
+
+    func testIPadScreens() {
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let preview = ["--ui-test", "--design-preview", "--reset-controls"]
+
+        func tapTab(_ title: String, in app: XCUIApplication) {
+            let button = app.tabButton(title)
+            if button.waitForExistence(timeout: 3) { button.tap() }
+        }
+
+        for (tag, orientation) in [("portrait", UIDeviceOrientation.portrait), ("landscape", UIDeviceOrientation.landscapeLeft)] {
+            XCUIDevice.shared.orientation = orientation
+
+            // 1. Home + Clip + Logs + Settings + Schedules
+            var app = launch(preview)
+            XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 15))
+            sleep(1); shot("ipad-\(tag)-01-home")
+
+            if app.buttons["dailyClip"].waitForExistence(timeout: 5) {
+                app.buttons["dailyClip"].tap()
+                XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
+                sleep(1); shot("ipad-\(tag)-02-clip")
+                app.navigationBars.buttons.element(boundBy: 0).tap()
+                XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 5))
+            }
+
+            tapTab("ログ", in: app)
+            sleep(1); shot("ipad-\(tag)-03-logs")
+
+            tapTab("ホーム", in: app)
+            XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 5))
+            app.buttons["設定"].tap()
+            sleep(1); shot("ipad-\(tag)-04-settings")
+            app.buttons["閉じる"].firstMatch.tap()
+            sleep(1)
+
+            if app.buttons["予定"].waitForExistence(timeout: 5) {
+                app.buttons["予定"].tap()
+                sleep(1); shot("ipad-\(tag)-05-schedules")
+                app.buttons["閉じる"].firstMatch.tap()
+            }
+            app.terminate()
+
+            // 2. Focus Room + End confirmation popover
+            app = launch(preview + ["--design-focus"])
+            XCTAssertTrue(app.staticTexts["focusTimer"].waitForExistence(timeout: 15))
+            sleep(1); shot("ipad-\(tag)-06-focus")
+            app.buttons["finishFocus"].tap()
+            sleep(1); shot("ipad-\(tag)-07-focus-end-popover")
+            app.terminate()
+
+            // 3. Reflection (Rating -> Score -> Clip)
+            app = launch(preview + ["--design-reflection"])
+            let rating = app.buttons["集中の実感 4、5段階中"]
+            XCTAssertTrue(rating.waitForExistence(timeout: 15))
+            rating.tap()
+            sleep(1); shot("ipad-\(tag)-08-reflection-rating")
+            app.buttons["showFocusScore"].tap()
+            sleep(2); shot("ipad-\(tag)-09-reflection-score")
+            app.buttons["editReflectionClip"].tap()
+            XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
+            sleep(1); shot("ipad-\(tag)-10-reflection-clip")
+            app.terminate()
+
+            // 4. Friends + Dialog
+            app = launch(preview + ["--design-friends", "--design-cards"])
+            XCTAssertTrue(app.buttons["addFriend"].waitForExistence(timeout: 15))
+            sleep(1); shot("ipad-\(tag)-11-friends")
+            app.buttons["addFriend"].tap()
+            XCTAssertTrue(app.buttons["showFriendQR"].waitForExistence(timeout: 5))
+            sleep(1); shot("ipad-\(tag)-12-friends-dialog")
+            app.terminate()
+
+            // 5. Onboarding (Intro + Goal + Ready)
+            app = launch(["--ui-test", "--reset-controls"])
+            XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 15))
+            app.buttons["welcomeMotion"].tap()
+            sleep(1); shot("ipad-\(tag)-13-onboarding-intro")
+            app.terminate()
+
+            app = launch(["--ui-test", "--onboarding-step", "goal"])
+            XCTAssertTrue(app.buttons["onboardingNext"].waitForExistence(timeout: 15))
+            sleep(1); shot("ipad-\(tag)-14-onboarding-goal")
+            app.buttons["onboardingNext"].tap()
+            sleep(2); shot("ipad-\(tag)-15-onboarding-ready")
             app.terminate()
         }
     }

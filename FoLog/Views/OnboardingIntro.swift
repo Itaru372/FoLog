@@ -16,7 +16,7 @@ enum IntroBeat: Int, CaseIterable {
     }
     var detail: String {
         switch self {
-        case .shoot: String(localized: "Set a timer and point your iPhone at your desk.")
+        case .shoot: String(localized: "Set a timer and point your device at your desk.")
         case .keep: String(localized: "Watch each session or your whole day back.")
         case .friends: String(localized: "Friends only see \"Studying.\" Videos stay private unless you share them.")
         }
@@ -66,13 +66,14 @@ struct OnboardingIntro: View {
     // Where the film is: 0 is the first beat, 2 the last, anything between is mid-pull.
     @State private var position = 0.0
     @State private var grab: Double?
-    @State private var width: CGFloat = 1
+    @State private var containerSize = CGSize(width: 1, height: 1)
     // The room left for the sample above the words.
     @State private var zone = CGRect.zero
     @State private var touches = 0
     @State private var shown = false
 
     private static let space = "intro"
+    private var width: CGFloat { max(1, containerSize.width) }
 
     private struct Playback: Hashable {
         let beat: IntroBeat
@@ -82,7 +83,9 @@ struct OnboardingIntro: View {
     // The beats keep taking turns unless held. With Reduce Motion they still do, but nothing inside them moves.
     private var playing: Bool { !paused && scenePhase == .active && grab == nil }
     private var moving: Bool { playing && !reduceMotion }
-    private var side: Bool { verticalSizeClass == .compact && !typeSize.isAccessibilitySize }
+    private var side: Bool {
+        !typeSize.isAccessibilitySize && (verticalSizeClass == .compact || (containerSize.width >= 860 && containerSize.width > containerSize.height))
+    }
 
     var body: some View {
         ViewThatFits(in: .vertical) {
@@ -93,11 +96,11 @@ struct OnboardingIntro: View {
             column(room: 0, detail: false)
         }
         .padding(.horizontal, Space.xl)
-        .readableContent(maxWidth: side ? 1080 : 640)
+        .readableContent(maxWidth: side ? 1040 : 640)
         .frame(maxHeight: .infinity)
         .background { film }
         .coordinateSpace(.named(Self.space))
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = max(1, $0) }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { containerSize = $0 }
         .contentShape(.rect)
         // The left edge goes back, like a story.
         .gesture(SpatialTapGesture().onEnded { tap in
@@ -498,7 +501,7 @@ private struct IntroFilm: View {
     }
 
     private var friends: some View {
-        let unit = min(zone.width, zone.height * 0.85)
+        let unit = min(zone.width, zone.height * 0.85, 460)
         let speaking = beat == .friends && leaving > 0.85
         // Scattered where there is height for it, side by side where there is not.
         let spots: [UnitPoint] = side

@@ -5,24 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="text-scale" content="scale">
   <meta name="theme-color" content="#faf9f5">
-  <title>Support — FoLog</title>
-  <meta name="description" content="System requirements, troubleshooting, account deletion help, and contact channels for FoLog for iPhone.">
+  <title>Support &amp; Contact — FoLog</title>
+  <meta name="description" content="Contact FoLog support, check supported devices (iPhone & iPad with iOS 26 or later), and browse common troubleshooting guides.">
   <link rel="canonical" href="https://folog.vercel.app/support">
   <link rel="alternate" hreflang="en" href="https://folog.vercel.app/support">
   <link rel="alternate" hreflang="ja" href="https://folog.vercel.app/ja/support">
   <link rel="alternate" hreflang="x-default" href="https://folog.vercel.app/support">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="FoLog">
-  <meta property="og:title" content="Support — FoLog">
-  <meta property="og:description" content="System requirements, troubleshooting, account deletion help, and contact channels for FoLog for iPhone.">
+  <meta property="og:title" content="Support &amp; Contact — FoLog">
+  <meta property="og:description" content="Contact FoLog support directly, check supported devices, and find quick answers to common issues.">
   <meta property="og:url" content="https://folog.vercel.app/support">
   <meta property="og:image" content="https://folog.vercel.app/assets/og-en.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:locale" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Support — FoLog">
-  <meta name="twitter:description" content="System requirements, troubleshooting, account deletion help, and contact channels for FoLog for iPhone.">
+  <meta name="twitter:title" content="Support &amp; Contact — FoLog">
+  <meta name="twitter:description" content="Contact FoLog support directly and troubleshoot common issues.">
   <meta name="twitter:image" content="https://folog.vercel.app/assets/og-en.png">
   <link rel="icon" href="/icon.png">
   <link rel="stylesheet" href="/style.css">
@@ -51,38 +51,106 @@
 
   <main id="main-content" class="doc-page" tabindex="-1">
     <div class="wrap doc-wrap">
-      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Support &amp; Requirements</p>
+      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Support &amp; Contact</p>
       <h1>Support</h1>
-      <p class="doc-meta">FoLog for iPhone · Pre-release (version 0.1.0)</p>
+      <p class="doc-meta">FoLog for iPhone &amp; iPad · Direct contact &amp; troubleshooting</p>
 
-      <div class="support-card">
-        <h2>Report a bug or ask a question</h2>
-        <p>FoLog is developed openly on GitHub. Open an issue for bug reports, feature feedback, or account support questions.</p>
-        <a class="btn btn-primary" href="https://github.com/Itaru372/FoLog/issues" rel="noopener noreferrer">Open GitHub Issues →</a>
-      </div>
+      <section class="support-card" aria-labelledby="contact-heading">
+        <h2 id="contact-heading">Contact Support</h2>
+        <p>Report a bug, ask a question, or reach out about accounts and privacy directly from this form. We will reply to the email address you enter below.</p>
 
-      <section class="doc-section">
-        <h2>System Requirements</h2>
-        <ul>
-          <li><strong>Device &amp; OS:</strong> iPhone running iOS 26.0 or later (iPad and Android are not supported).</li>
-          <li><strong>Cross-app screen focus support:</strong> Requires iOS 27.0 or later, an iPhone with 4.5 GB+ RAM (typically 6 GB+ models), and the LFM3-VL-2B on-device AI model downloaded.</li>
-          <li><strong>On-device AI model (optional):</strong> ~1.43 GB (LFM3-VL-2B) on 4.5 GB+ RAM iPhones, or ~382 MB (LFM2.5-VL-450M) on lower-memory devices. Wi-Fi recommended for initial download.</li>
-        </ul>
+        <form id="support-form" class="support-form" novalidate>
+          <div class="hp-field" aria-hidden="true">
+            <label for="support-website">Website</label>
+            <input id="support-website" name="website" type="text" tabindex="-1" autocomplete="off">
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="support-category">Topic<span class="field-req">Required</span></label>
+              <select id="support-category" name="category" required>
+                <option value="bug">Bug report</option>
+                <option value="usage">How to use FoLog</option>
+                <option value="account">Account &amp; deletion</option>
+                <option value="privacy">Privacy &amp; data</option>
+                <option value="feedback">Feature feedback</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="support-email">Reply email<span class="field-req">Required</span></label>
+              <input id="support-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="support-device">Device &amp; iOS version<span class="field-opt">Optional</span></label>
+            <input id="support-device" name="deviceInfo" type="text" maxlength="200" placeholder="e.g., iPhone 16 / iOS 26">
+          </div>
+
+          <div class="field">
+            <label for="support-message">Message<span class="field-req">Required</span></label>
+            <textarea id="support-message" name="message" minlength="10" maxlength="4000" placeholder="Tell us what happened or how we can help." required></textarea>
+            <p class="field-hint">At least 10 characters. Please do not include passwords or sensitive secrets.</p>
+          </div>
+
+          <div id="support-status" class="form-status" role="status" aria-live="polite" hidden></div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Send message</button>
+            <p class="form-note">Handled solely to reply to your request under our <a href="/privacy">Privacy Policy</a>.</p>
+          </div>
+        </form>
       </section>
 
-      <section class="doc-section">
-        <h2>Common Troubleshooting</h2>
-        <ul>
-          <li><strong>Camera or AI paused automatically:</strong> When iPhone gets warm, FoLog pauses camera capture and AI checks while keeping your focus timer running. They resume automatically once the device cools down.</li>
-          <li><strong>No focus score shown:</strong> Focus scores require (1) downloading the optional AI model in Settings → AI Auto-Tag, (2) recording enough judged intervals (at least 30 seconds and 50% coverage), and (3) selecting a 5-step feeling rating on the reflection screen rather than skipping.</li>
-          <li><strong>Screen check stops after a pause or break:</strong> iOS requires fresh confirmation in the system screen-sharing picker when resuming after a pause, break, or screen lock.</li>
-          <li><strong>Deleting your Friends account:</strong> Open Settings → Delete Account → Verify &amp; Delete. Your cloud profile, friendships, and shared logs are permanently removed while personal logs stay on your iPhone.</li>
-        </ul>
+      <section class="doc-section" aria-labelledby="req-heading">
+        <h2 id="req-heading">Supported Devices</h2>
+        <p>FoLog is designed for the following Apple devices:</p>
+        <div class="req-pill-row">
+          <span class="req-pill">iPhone with iOS 26 or later</span>
+          <span class="req-pill">iPad with iOS 26 or later</span>
+        </div>
+      </section>
+
+      <section class="doc-section" aria-labelledby="trouble-heading">
+        <h2 id="trouble-heading">Common Troubleshooting</h2>
+        <div class="trouble-list">
+          <details>
+            <summary>Camera preview won't appear or video isn't recording</summary>
+            <p>Check that Camera access is enabled under iOS Settings → FoLog → Camera. Also make sure your session isn't set to Timer-only mode before tapping Start.</p>
+          </details>
+
+          <details>
+            <summary>Camera or AI checks paused during a session</summary>
+            <p>If your device gets warm, FoLog automatically pauses camera capture and on-device AI checks while keeping your focus timer running. They resume automatically once the device cools down. Very low free storage can also prevent saving video.</p>
+          </details>
+
+          <details>
+            <summary>No focus score appeared after finishing</summary>
+            <p>To show a focus score, make sure Settings → AI Auto-Tag is ready and pick a 5-step feeling rating on the reflection screen instead of tapping Skip. Very short sessions may not produce a score.</p>
+          </details>
+
+          <details>
+            <summary>Return reminders aren't arriving</summary>
+            <p>Verify that notifications are enabled in iOS Settings → Notifications → FoLog and allowed by any active Focus mode. Also check that Settings → Focus Support isn't turned Off. Reminders are paused during breaks and manual pauses.</p>
+          </details>
+
+          <details>
+            <summary>How to delete a video or an entire study log</summary>
+            <p>To delete only the clip, open the video menu and tap Delete Video. To remove the entire session, press and hold the log in the list and choose Delete Log. Any shared copy sent to friends is also removed.</p>
+          </details>
+
+          <details>
+            <summary>How to sign out or delete my Friends account</summary>
+            <p>Signing out keeps all personal logs and clips on your device. To permanently delete your Friends account, open Settings → Delete Account and verify your identity—this removes your cloud profile, friendships, and shared logs while leaving local personal logs intact.</p>
+          </details>
+        </div>
       </section>
 
       <section class="doc-section">
         <h2>Privacy &amp; Source</h2>
-        <p>Read the <a class="link-arrow link-arrow-dark" href="/privacy">Privacy Policy</a> or inspect the repository on <a class="link-arrow link-arrow-dark" href="https://github.com/Itaru372/FoLog" rel="noopener noreferrer">GitHub</a>.</p>
+        <p>Read the full <a class="link-arrow link-arrow-dark" href="/privacy">Privacy Policy</a> or view the open-source repository on <a class="link-arrow link-arrow-dark" href="https://github.com/Itaru372/FoLog" rel="noopener noreferrer">GitHub</a>.</p>
       </section>
     </div>
   </main>

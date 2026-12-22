@@ -90,6 +90,9 @@ struct SettingsView: View {
                     if social.userID != nil {
                         settingsGroup {
                             Button { signingOut = true } label: { settingsRow("Sign Out", symbol: "rectangle.portrait.and.arrow.right", chevron: false) }
+                                .confirmationDialog("Sign out?", isPresented: $signingOut, titleVisibility: .visible) {
+                                    Button("Sign Out") { Task { await social.signOut(context: context) } }
+                                } message: { Text("Your logs on this device will stay saved.") }
                             rowDivider
                             Button(role: .destructive) { deleting = true } label: {
                                 settingsRow("Delete Account", symbol: "trash.fill", chevron: false, destructive: true)
@@ -112,9 +115,6 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $editingProfile, onDismiss: { profile = .load(userID: social.userID) }) { ProfileEditorView().fologSheet() }
         .fullScreenCover(isPresented: $showingWelcome) { OnboardingView { showingWelcome = false } }
-        .confirmationDialog("Sign out?", isPresented: $signingOut, titleVisibility: .visible) {
-            Button("Sign Out") { Task { await social.signOut(context: context) } }
-        } message: { Text("Your logs on this iPhone will stay saved.") }
         .sheet(isPresented: $deleting) { AccountDeletionView().fologSheet() }
         .socialAlert(when: !editingProfile && !deleting)
     }
@@ -499,7 +499,7 @@ struct AccountDeletionView: View {
                     Card {
                         deletionPoint("person.2.slash", "Your friends and group connections will be removed")
                         deletionPoint("tray", "Your shared logs will be deleted")
-                        deletionPoint("iphone", "Your personal logs on this iPhone will stay saved")
+                        deletionPoint(UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone", "Your personal logs on this device will stay saved")
                     }
                     Text("This can't be undone.").font(.headline)
                     Button(deleting ? String(localized: "Verifying…") : String(localized: "Verify & Delete")) {

@@ -49,6 +49,7 @@ struct ClipDetailView: View {
     @State private var audioImport: Task<Void, Never>?
     @State private var previewRequest = UUID()
     @State private var heartFeedback = 0
+    @State private var containerSize = CGSize.zero
     private var clips: [FocusSession] { sessions.filter { $0.videoURL != nil }.sorted { $0.startedAt < $1.startedAt } }
     private var seconds: Double { sessions.reduce(0) { $0 + $1.activeSeconds } }
     private var likeAnchor: FocusSession? { sessions.min { $0.startedAt < $1.startedAt } }
@@ -63,56 +64,40 @@ struct ClipDetailView: View {
         isDay ? likeAnchor?.dayCaption ?? ClipCaption.day(subjects: sessions.map(\.clipSubject)) : sessions.first?.displayCaption ?? ""
     }
 
+    private var isWideStudio: Bool {
+        containerSize.width >= 820 && containerSize.width > containerSize.height && !typeSize.isAccessibilitySize
+    }
+    private var playerMaxHeight: CGFloat {
+        guard containerSize.height > 0 else { return 620 }
+        if isWideStudio { return min(640, max(360, containerSize.height - 56)) }
+        return min(600, max(320, containerSize.height * 0.58))
+    }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.sm) {
-                let headerLayout = layout(stacked: stackHeader)
-                headerLayout {
-                    Text(clipDuration(seconds)).font(.display(44)).tracking(-1)
-                        .lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1)
-                    if !clips.isEmpty {
-                        if isDay { dayClips }
-                        else {
-                            if !stackHeader { Spacer(minLength: 0) }
-                            subjectMenu
+            Group {
+                if isWideStudio {
+                    HStack(alignment: .top, spacing: Space.xl) {
+                        playerPane.frame(maxWidth: .infinity)
+                        VStack(alignment: .leading, spacing: Space.md) {
+                            headerSection
+                            detailsPane
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                }
-                if let previewSource {
-                    ClipPlayerSurface(source: previewSource, liked: liked, title: isDay ? "" : caption,
-                                      pauseToken: pauseToken, onLike: { setLiked(true) }) { rail }
+                    .frame(maxWidth: .infinity, minHeight: max(0, containerSize.height - Space.xl * 2), alignment: .center)
                 } else {
-                    ZStack {
-                        ClipThumbnail(url: clips.first?.thumbnailURL)
-                        if working || creationState == "creating" {
-                            VStack(spacing: Space.sm) {
-                                ProgressView().tint(.white)
-                                Text("Creating video").font(.subheadline.bold()).foregroundStyle(.white)
-                            }.padding(Space.lg).glass(in: RoundedRectangle(cornerRadius: Radius.lg)).environment(\.colorScheme, .dark)
-                        } else {
-                            Text(!clips.isEmpty ? String(localized: "Couldn't open the video") : creationState == "failed" ? String(localized: "Couldn't save the video") : String(localized: "No video"))
-                                .font(.subheadline.bold()).padding(.horizontal, Space.md).frame(minHeight: 44).glass()
-                        }
-                    }.frame(height: 320).clipShape(.rect(cornerRadius: Radius.xl))
-                        .overlay(alignment: .bottomTrailing) { if !clips.isEmpty { rail.padding(Space.sm) } }
-                }
-                if !clips.isEmpty {
-                    captionField
-                    let actionLayout = layout(stacked: typeSize >= .xxLarge)
-                    actionLayout {
-                        if music != nil { soundtrackRow }
-                        Button { prepareShare() } label: {
-                            Label(working ? String(localized: "Preparing…") : String(localized: "Share"), systemImage: "square.and.arrow.up")
-                        }.buttonStyle(PrimaryButton()).disabled(working || previewSource == nil).accessibilityIdentifier("shareClip")
+                    VStack(alignment: .leading, spacing: Space.sm) {
+                        headerSection
+                        playerPane
+                        detailsPane
                     }
                 }
-                if let error {
-                    Text(error).font(.footnote).foregroundStyle(Palette.secondary)
-                    if !clips.isEmpty { Button("Try Again") { preparePreview() }.font(.subheadline.bold()).tapTarget() }
-                }
-                if !isDay, let session = sessions.first { recordStrip(session) }
-            }.padding(.horizontal, Space.lg).padding(.bottom, Space.xl).readableContent()
+            }
+            .padding(.horizontal, Space.lg).padding(.bottom, Space.xl)
+            .readableContent(maxWidth: isWideStudio ? 1040 : 640)
         }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { containerSize = $0 }
         .scrollDismissesKeyboard(.interactively)
         .toolbarVisibility(.hidden, for: .tabBar)
         .background(Palette.background).navigationTitle(title)
@@ -122,6 +107,9 @@ struct ClipDetailView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu { Button("Delete Video", role: .destructive) { confirmDelete = true } } label: { Image(systemName: "ellipsis") }
                         .accessibilityLabel("Video menu")
+                        .confirmationDialog("Delete video?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                            Button("Delete Video", role: .destructive) { deleteClip() }
+                        } message: { Text("Your time and subject log will stay saved.") }
                 }
             }
         }
@@ -167,10 +155,10 @@ struct ClipDetailView: View {
             case .failure: self.error = String(localized: "Couldn't load the audio file.")
             }
         }
-        .sheet(item: $share) { item in ClipShareSheet(url: item.url, caption: caption) }
-        .confirmationDialog("Delete video?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete Video", role: .destructive) { deleteClip() }
-        } message: { Text("Your time and subject log will stay saved.") }
+        .sheet(item: $share) { item in
+            ClipShareSheet(url: item.url, caption: caption)
+                .presentationDetents([.medium, .large])
+        }
         .onDisappear {
             if captionSave != nil { persist(); captionSave = nil }
             preparation?.cancel()
@@ -181,6 +169,57 @@ struct ClipDetailView: View {
     }
 
     private var stackHeader: Bool { typeSize >= .xxLarge || clipDuration(seconds).count > 6 }
+    private var headerSection: some View {
+        let headerLayout = layout(stacked: stackHeader)
+        return headerLayout {
+            Text(clipDuration(seconds)).font(.display(44)).tracking(-1)
+                .lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1)
+            if !clips.isEmpty {
+                if isDay { dayClips }
+                else {
+                    if !stackHeader { Spacer(minLength: 0) }
+                    subjectMenu
+                }
+            }
+        }
+    }
+    @ViewBuilder private var playerPane: some View {
+        if let previewSource {
+            ClipPlayerSurface(source: previewSource, liked: liked, title: isDay ? "" : caption,
+                              pauseToken: pauseToken, maxHeight: playerMaxHeight, onLike: { setLiked(true) }) { rail }
+        } else {
+            ZStack {
+                ClipThumbnail(url: clips.first?.thumbnailURL)
+                if working || creationState == "creating" {
+                    VStack(spacing: Space.sm) {
+                        ProgressView().tint(.white)
+                        Text("Creating video").font(.subheadline.bold()).foregroundStyle(.white)
+                    }.padding(Space.lg).glass(in: RoundedRectangle(cornerRadius: Radius.lg)).environment(\.colorScheme, .dark)
+                } else {
+                    Text(!clips.isEmpty ? String(localized: "Couldn't open the video") : creationState == "failed" ? String(localized: "Couldn't save the video") : String(localized: "No video"))
+                        .font(.subheadline.bold()).padding(.horizontal, Space.md).frame(minHeight: 44).glass()
+                }
+            }.frame(height: 320).clipShape(.rect(cornerRadius: Radius.xl))
+                .overlay(alignment: .bottomTrailing) { if !clips.isEmpty { rail.padding(Space.sm) } }
+        }
+    }
+    @ViewBuilder private var detailsPane: some View {
+        if !clips.isEmpty {
+            captionField
+            let actionLayout = layout(stacked: typeSize >= .xxLarge)
+            actionLayout {
+                if music != nil { soundtrackRow }
+                Button { prepareShare() } label: {
+                    Label(working ? String(localized: "Preparing…") : String(localized: "Share"), systemImage: "square.and.arrow.up")
+                }.buttonStyle(PrimaryButton()).disabled(working || previewSource == nil).accessibilityIdentifier("shareClip")
+            }
+        }
+        if let error {
+            Text(error).font(.footnote).foregroundStyle(Palette.secondary)
+            if !clips.isEmpty { Button("Try Again") { preparePreview() }.font(.subheadline.bold()).tapTarget() }
+        }
+        if !isDay, let session = sessions.first { recordStrip(session) }
+    }
     private func layout(stacked: Bool) -> AnyLayout {
         stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.sm))

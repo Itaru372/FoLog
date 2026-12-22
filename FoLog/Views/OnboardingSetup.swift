@@ -13,23 +13,26 @@ struct OnboardingStepLayout<Hero: View, Note: View>: View {
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 36
     @State private var shown = false
 
-    private var side: Bool { verticalSizeClass == .compact && !typeSize.isAccessibilitySize }
-    private var centered: Bool { finale && !side }
+    private func isSide(in size: CGSize) -> Bool {
+        !typeSize.isAccessibilitySize && (verticalSizeClass == .compact || (size.width >= 860 && size.width > size.height))
+    }
 
     var body: some View {
         GeometryReader { proxy in
+            let side = isSide(in: proxy.size)
+            let centered = finale && !side
             ScrollView {
                 let layout = side
                     ? AnyLayout(HStackLayout(alignment: .center, spacing: Space.xl))
                     : AnyLayout(VStackLayout(alignment: centered ? .center : .leading, spacing: Space.xl))
                 layout {
-                    if centered { stage }
-                    words
-                    if !centered { stage }
+                    if centered { stage(side: side) }
+                    words(centered: centered)
+                    if !centered { stage(side: side) }
                 }
                 .padding(.horizontal, Space.xl).padding(.vertical, Space.md)
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: side ? .center : .top)
-                .readableContent(maxWidth: side ? 1080 : 640)
+                .readableContent(maxWidth: side ? 1040 : 640)
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
@@ -47,7 +50,7 @@ struct OnboardingStepLayout<Hero: View, Note: View>: View {
         .onAppear { shown = true }
     }
 
-    private var words: some View {
+    private func words(centered: Bool) -> some View {
         VStack(alignment: centered ? .center : .leading, spacing: Space.xs) {
             Text(title).font(.system(size: titleSize, weight: .black, design: .rounded)).tracking(-1)
                 .lineLimit(1).minimumScaleFactor(0.6)
@@ -62,7 +65,7 @@ struct OnboardingStepLayout<Hero: View, Note: View>: View {
         .rise(shown, finale ? 1 : 0)
     }
 
-    private var stage: some View {
+    private func stage(side: Bool) -> some View {
         hero.frame(maxWidth: .infinity, maxHeight: side ? nil : .infinity)
             .rise(shown, finale ? 0 : 1)
     }

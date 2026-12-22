@@ -94,6 +94,7 @@ struct ClipPlayerSurface<Rail: View>: View {
     var liked = false
     var title = ""
     var pauseToken: UUID?
+    var maxHeight: CGFloat = 620
     var onLike: () -> Bool = { true }
     // Actions that float on the video's trailing edge.
     @ViewBuilder let rail: Rail
@@ -121,7 +122,7 @@ struct ClipPlayerSurface<Rail: View>: View {
                 transport
             }
             .overlay(alignment: .bottomTrailing) { rail.padding(.trailing, Space.sm).padding(.bottom, 76) }
-            .frame(maxWidth: .infinity).aspectRatio(0.7, contentMode: .fit).frame(maxHeight: 620)
+            .frame(maxWidth: .infinity).aspectRatio(0.7, contentMode: .fit).frame(maxHeight: maxHeight)
             if let playbackError { Text(playbackError).font(.footnote).foregroundStyle(Palette.secondary) }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: likeFeedback)

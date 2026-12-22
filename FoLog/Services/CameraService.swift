@@ -117,6 +117,9 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
                         let input = try AVCaptureDeviceInput(device: device)
                         self.session.beginConfiguration()
                         self.session.sessionPreset = .medium
+                        if self.session.isMultitaskingCameraAccessSupported {
+                            self.session.isMultitaskingCameraAccessEnabled = true
+                        }
                         guard self.session.canAddInput(input) else { self.session.commitConfiguration(); continuation.resume(returning: false); return }
                         self.session.addInput(input)
                         let output = AVCaptureVideoDataOutput()
@@ -195,24 +198,33 @@ struct CameraPreview: UIViewRepresentable {
         let view = PreviewView()
         view.preview.session = camera.session
         view.preview.videoGravity = .resizeAspectFill
-        if let device = camera.device { view.trackRotation(of: device) }
+        if let device = camera.device { view.trackRotationIfNeeded(of: device) }
         return view
     }
-    func updateUIView(_ uiView: PreviewView, context: Context) {}
+    func updateUIView(_ uiView: PreviewView, context: Context) {
+        if let device = camera.device { uiView.trackRotationIfNeeded(of: device) }
+    }
 }
 final class PreviewView: UIView {
     override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
     var preview: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+    private var trackedDeviceID: String?
     private var rotation: AVCaptureDevice.RotationCoordinator?
     private var observation: NSKeyValueObservation?
 
-    func trackRotation(of device: AVCaptureDevice) {
+    func trackRotationIfNeeded(of device: AVCaptureDevice) {
+        guard trackedDeviceID != device.uniqueID else { return }
+        trackedDeviceID = device.uniqueID
         let rotation = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: preview)
         self.rotation = rotation
-        observation = rotation.observe(\.videoRotationAngleForHorizonLevelPreview, options: [.new]) { [weak self] _, _ in
+        observation = rotation.observe(\.videoRotationAngleForHorizonLevelPreview, options: [.initial, .new]) { [weak self] _, _ in
             // AVFoundation delivers preview-angle changes on the main queue.
             MainActor.assumeIsolated { self?.applyRotation() }
         }
+    }
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        applyRotation()
     }
     override func layoutSubviews() {
         super.layoutSubviews()

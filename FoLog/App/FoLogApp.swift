@@ -153,7 +153,7 @@ struct RootView: View {
             guard let invite = SocialInvite.parse(url.absoluteString) else { return }
             tab = 2; social.incomingInvite = invite
         }
-        .sheet(item: Binding(get: { onboarded && focus.active == nil && focus.completed == nil && incomingSchedule == nil && !focus.showSetup ? social.incomingInvite : nil }, set: { social.incomingInvite = $0 })) { invite in InviteAcceptView(invite: invite).presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationBackground(Palette.background) }
+        .sheet(item: Binding(get: { onboarded && focus.active == nil && focus.completed == nil && incomingSchedule == nil && !focus.showSetup ? social.incomingInvite : nil }, set: { social.incomingInvite = $0 })) { invite in InviteAcceptView(invite: invite).presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationSizing(.form).presentationBackground(Palette.background) }
         .onChange(of: focus.sharedActivity) { _, activity in Task { await social.presence(activity: activity) } }
         .onChange(of: social.sharePresence) { _, _ in Task { await social.presence(activity: focus.sharedActivity) } }
         .onChange(of: phase) { _, phase in

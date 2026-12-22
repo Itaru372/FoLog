@@ -88,7 +88,7 @@ struct FocusSupportView: View {
     private var explanation: String {
         if level == .off { return String(localized: "Leaving FoLog pauses your session.") }
         if focus.screenCheckSupported {
-            return String(localized: "When you allow sharing, FoLog checks other apps' screens on your iPhone. Images are never saved or uploaded. You'll get reminders if non-study use continues.")
+            return String(localized: "When you allow sharing, FoLog checks other apps' screens on your device. Images are never saved or uploaded. You'll get reminders if non-study use continues.")
         }
         return String(localized: "Screen check isn't available here. Leaving FoLog pauses your session and sends reminders.")
     }
@@ -107,7 +107,7 @@ struct FocusSupportView: View {
                         if let notice = focus.reminders.notice {
                             Text(notice).font(.footnote).foregroundStyle(Palette.supportingText)
                         }
-                        Button("Open iPhone Notification Settings") {
+                        Button("Open Notification Settings") {
                             if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                         }.buttonStyle(SecondaryButton())
                     }
