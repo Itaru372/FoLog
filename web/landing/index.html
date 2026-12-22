@@ -5,68 +5,43 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="text-scale" content="scale">
   <meta name="theme-color" content="#faf9f5">
-  <title>FoLog — Study timer, time-lapse &amp; on-device focus AI for iPhone</title>
-  <meta name="description" content="Turn study sessions into 150x desk time-lapses with private on-device AI focus scores, cross-app focus support, and invite-only friends. For iPhone (iOS 26+).">
+  <title>FoLog — Your study time, in 10 seconds.</title>
+  <meta name="description" content="Set your iPhone on your desk and hit start. FoLog turns study sessions into 10-second time-lapse clips with private on-device focus scores.">
   <link rel="canonical" href="https://folog.vercel.app/">
   <link rel="alternate" hreflang="en" href="https://folog.vercel.app/">
   <link rel="alternate" hreflang="ja" href="https://folog.vercel.app/ja">
   <link rel="alternate" hreflang="x-default" href="https://folog.vercel.app/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="FoLog">
-  <meta property="og:title" content="FoLog — Study time, on film">
-  <meta property="og:description" content="150x desk time-lapses, private on-device AI focus scores, and invite-only study presence on iPhone.">
+  <meta property="og:title" content="FoLog — Your study time, in 10 seconds.">
+  <meta property="og:description" content="Turn 25 minutes of studying into a 10-second desk time-lapse with private on-device AI focus scores and Lock Screen tracking.">
   <meta property="og:url" content="https://folog.vercel.app/">
   <meta property="og:image" content="https://folog.vercel.app/assets/og-en.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ja_JP">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="FoLog — Study time, on film">
-  <meta name="twitter:description" content="150x desk time-lapses, private on-device AI focus scores, and invite-only study presence on iPhone.">
+  <meta name="twitter:title" content="FoLog — Your study time, in 10 seconds.">
+  <meta name="twitter:description" content="Turn 25 minutes of studying into a 10-second desk time-lapse with private on-device focus scores.">
   <meta name="twitter:image" content="https://folog.vercel.app/assets/og-en.png">
   <link rel="icon" href="/icon.png">
-  <script>
-    (function () {
-      var params = new URLSearchParams(location.search);
-      if (params.has('ja')) {
-        try { localStorage.setItem('folog_lang', 'ja'); } catch (e) {}
-        params.delete('ja');
-        var qJa = params.toString();
-        location.replace('/ja' + (qJa ? '?' + qJa : '') + location.hash);
-        return;
-      }
-      if (params.has('en')) {
-        try { localStorage.setItem('folog_lang', 'en'); } catch (e) {}
-        params.delete('en');
-        var qEn = params.toString();
-        try { history.replaceState(null, '', location.pathname + (qEn ? '?' + qEn : '') + location.hash); } catch (e) {}
-        return;
-      }
-      try {
-        var saved = localStorage.getItem('folog_lang');
-        if (!saved && navigator.language && navigator.language.toLowerCase().startsWith('ja')) {
-          location.replace('/ja' + location.search + location.hash);
-        }
-      } catch (e) {}
-    })();
-  </script>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/main.js"></script>
 </head>
-<body id="top">
+<body id="top" class="landing">
   <a class="skip-link visually-hidden" href="#main-content">Skip to main content</a>
   <div class="scroll-progress" aria-hidden="true"><div class="scroll-progress-bar"></div></div>
 
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="/">
-        <img src="/icon.png" width="32" height="32" alt="">
+      <a class="brand" href="#top">
+        <img src="/icon.png" width="40" height="40" alt="">
         <span>FoLog</span>
       </a>
       <nav class="site-nav" aria-label="Primary">
         <ul>
-          <li class="nav-desktop-only"><a href="#features">Features</a></li>
-          <li class="nav-desktop-only"><a href="#privacy">Privacy</a></li>
+          <li class="nav-desktop-only"><a href="#story">How it works</a></li>
           <li class="nav-desktop-only"><a href="#faq">FAQ</a></li>
           <li><a class="lang-switch" href="/ja" hreflang="ja" lang="ja" data-lang-choice="ja">日本語</a></li>
         </ul>
@@ -75,431 +50,343 @@
   </header>
 
   <main id="main-content" tabindex="-1">
-    <section class="hero">
-      <div class="wrap hero-grid">
-        <div>
-          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>iPhone · iOS 26+ · Pre-release</p>
-          <h1>Study time,<br><span class="hl">on film</span></h1>
-          <p class="lead">
-            Set your iPhone on your desk and start the timer. FoLog turns focus sessions into 150x desk time-lapses while optional on-device AI tracks your subject and focus score—with every video and frame kept private on your iPhone.
-          </p>
-          <div class="actions">
-            <a class="btn btn-primary" href="#features">See how it works</a>
-            <button type="button" class="btn btn-secondary" command="show-modal" commandfor="gallery-dialog" data-open-screen="home">Inspect app screens</button>
-          </div>
-          <ul class="hero-facts">
-            <li>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              <span>On-device AI, no video uploads</span>
-            </li>
-            <li>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-              <span>Works camera-free as a timer</span>
-            </li>
-            <li>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-              <span>No sign-in required for personal logs</span>
-            </li>
-          </ul>
+    <!-- ACT 1: Kinetic 3D Phone Stack -> Live Camera Focus -> 10-sec Timelapse Clip -->
+    <section id="tour" class="tour" aria-label="Product overview">
+      <div class="stage">
+        <div class="tour-copy">
+          <article class="beat beat-1">
+            <h1>Your study time,<br><em class="mark">in 10 seconds.</em></h1>
+            <p>Set your iPhone on your desk and hit start.<br>Desk time-lapses and focus logs, saved automatically.</p>
+            <div class="hero-actions">
+              <button type="button" class="btn btn-primary" data-open-gallery="clip">
+                <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M5.5 3.8A1.2 1.2 0 0 1 7.3 2.75l9.4 5.95a1.5 1.5 0 0 1 0 2.6l-9.4 5.95A1.2 1.2 0 0 1 5.5 16.2Z"/></svg>
+                <span>Preview all 5 screens</span>
+              </button>
+              <span class="hero-meta"><span class="hero-meta-dot" aria-hidden="true"></span>For iPhone · Coming soon</span>
+            </div>
+          </article>
+
+          <article class="beat beat-2" inert>
+            <h2>Set it down.<br>Hit start.</h2>
+            <p>Pick 15, 25, or 50 minutes to capture your desk in time-lapse. Turn the camera off anytime for timer-only mode.</p>
+          </article>
+
+          <article class="beat beat-3" inert>
+            <h2>Your whole day,<br>in one reel.</h2>
+            <p>Pack 25 minutes into a 10-second clip, or stitch your day with music. Your videos and logs stay right on your iPhone.</p>
+          </article>
         </div>
 
-        <div class="hero-visual">
-          <button type="button" class="device-trigger" command="show-modal" commandfor="gallery-dialog" data-open-screen="home" aria-label="Enlarge Home screen screenshot">
-            <div class="phone-frame">
-              <picture>
-                <source type="image/webp" srcset="/assets/en-home.webp">
-                <img src="/assets/en-home.jpg" width="640" height="1392" fetchpriority="high" decoding="async" alt="FoLog Home screen showing 45 minutes logged today toward a 60 minute goal, 2 saved study clips, and a 25 minute Record button">
+        <div class="tour-art" aria-hidden="true">
+          <div class="device-shell side-phone left">
+            <picture>
+              <source srcset="/assets/en-score.webp" type="image/webp">
+              <img src="/assets/en-score.jpg" width="640" height="1392" alt="" fetchpriority="high">
+            </picture>
+          </div>
+          <div class="device-shell side-phone right">
+            <picture>
+              <source srcset="/assets/en-clip.webp" type="image/webp">
+              <img src="/assets/en-clip.jpg" width="640" height="1392" alt="" fetchpriority="high">
+            </picture>
+          </div>
+          <div class="device-shell main-phone">
+            <div class="main-screen">
+              <!-- Beat 1: Today -->
+              <picture class="screen-layer layer-0">
+                <source srcset="/assets/en-home.webp" type="image/webp">
+                <img src="/assets/en-home.jpg" width="640" height="1392" alt="" fetchpriority="high">
               </picture>
+
+              <!-- Beat 2: Live camera recording screen -->
+              <div class="screen-layer layer-1 live-rec-screen">
+                <video class="live-rec-video" src="/assets/desk-loop.mp4" poster="/assets/desk-poster.webp" muted loop playsinline preload="metadata"></video>
+                <div class="live-rec-scrim"></div>
+                <div class="live-rec-top">
+                  <span class="live-rec-pill"><span class="live-rec-dot"></span>Recording · English</span>
+                  <span class="live-rec-badge">10s clip</span>
+                </div>
+                <div class="live-rec-bottom">
+                  <div class="live-rec-time">21:30</div>
+                  <div class="live-rec-ticks">
+                    <span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span>
+                    <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+                  </div>
+                  <div class="live-rec-controls">
+                    <span class="live-rec-btn">Break</span>
+                    <span class="live-rec-btn">Pause</span>
+                    <span class="live-rec-btn">End</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Beat 3: Live clip playback screen -->
+              <div class="screen-layer layer-2 live-clip-screen">
+                <picture>
+                  <source srcset="/assets/en-clip.webp" type="image/webp">
+                  <img class="live-clip-base" src="/assets/en-clip.jpg" width="640" height="1392" alt="" decoding="async">
+                </picture>
+                <div class="live-clip-window">
+                  <video class="live-clip-video" src="/assets/desk-loop.mp4" poster="/assets/desk-poster.webp" muted loop playsinline preload="metadata"></video>
+                  <span class="live-clip-sticker">English time</span>
+                  <span class="live-clip-speed">25m → 0:10</span>
+                  <span class="live-clip-bgm">♪ BGM</span>
+                  <div class="live-clip-bar">
+                    <span>▶</span>
+                    <div class="live-clip-track"><div class="live-clip-progress"></div></div>
+                    <span>0:10</span>
+                  </div>
+                </div>
+              </div>
             </div>
-            <p class="phone-caption">Home screen · Tap to inspect all 5 screens</p>
+          </div>
+        </div>
+
+        <a class="scroll-cue" href="#story">
+          <svg width="18" height="24" viewBox="0 0 18 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 2V20M3 14L9 20L15 14" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Scroll</span>
+        </a>
+
+        <div class="meter" aria-hidden="true">
+          <div class="meter-layer meter-light"><div class="meter-fill"></div></div>
+          <div class="meter-layer meter-blue"><div class="meter-fill"></div></div>
+        </div>
+      </div>
+      <div id="story" class="tour-anchor" aria-hidden="true"></div>
+    </section>
+
+    <!-- ACT 2: Full-bleed Cinema Timer -> Lock Screen & Focus Support -->
+    <section id="cinema-section" class="film" aria-label="Focus timer and gentle return support">
+      <div class="cinema">
+        <div class="cinema-frame">
+          <div class="cinema-clock" aria-hidden="true">
+            <span class="rec-pill"><span class="rec-dot"></span>FOCUS SESSION</span>
+            <strong class="clock-readout">00:00</strong>
+            <div class="clock-ticks"><div class="clock-ticks-fill"></div></div>
+            <p class="clock-sub">25 minutes of focus, packed into a 10-second time-lapse</p>
+          </div>
+
+          <div class="cinema-payoff" inert>
+            <div class="lock-preview" aria-hidden="true">
+              <div class="lock-clock-header">
+                <span class="lock-date">Tuesday, Dec 22</span>
+                <span class="lock-time">21:42</span>
+              </div>
+              <div class="nudge-pill">
+                <img class="nudge-icon" src="/icon.png" width="32" height="32" alt="">
+                <div class="nudge-text">
+                  <div class="nudge-row">
+                    <span class="nudge-title">Drifting off?</span>
+                    <span class="nudge-now">now</span>
+                  </div>
+                  <span class="nudge-body">Tap to jump right back to FoLog</span>
+                </div>
+              </div>
+              <div class="island-card">
+                <div class="island-top">
+                  <div class="island-id">
+                    <span class="island-badge-circle">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                    </span>
+                    <div class="island-titles">
+                      <span class="island-state">Recording · English</span>
+                      <span class="island-sub">Remaining</span>
+                    </div>
+                  </div>
+                  <span class="island-timer">04:15</span>
+                </div>
+                <div class="island-ticks">
+                  <span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span>
+                  <span></span><span></span><span></span><span></span><span></span>
+                </div>
+              </div>
+            </div>
+            <h2>Drift off,<br><em class="mark mark-dark">bounce right back.</em></h2>
+            <p>Open another app and on-device AI gently nudges you back.<br>Check your timer right from the Lock Screen.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT 3: 3-Phone 3D Fan Spread -->
+    <section id="review-section" class="review" aria-labelledby="review-heading">
+      <div class="gallery">
+        <h2 id="review-heading">Your day, at a glance.</h2>
+        <p class="gallery-sub">Study time, focus scores, and desk clips together in one place.</p>
+        <div class="devices">
+          <button type="button" class="device-btn device-first" data-open-gallery="home" aria-label="View Today screen">
+            <span class="device-shell">
+              <picture>
+                <source srcset="/assets/en-home.webp" type="image/webp">
+                <img src="/assets/en-home.jpg" width="640" height="1392" alt="FoLog Today screen with daily study time, goal ticks, and quick start buttons" loading="lazy" decoding="async">
+              </picture>
+            </span>
+            <span class="device-label">Today</span>
+          </button>
+
+          <button type="button" class="device-btn device-middle" data-open-gallery="score" aria-label="View Score screen">
+            <span class="device-shell">
+              <picture>
+                <source srcset="/assets/en-score.webp" type="image/webp">
+                <img src="/assets/en-score.jpg" width="640" height="1392" alt="FoLog Focus Score screen showing 82 out of 100 and a session focus timeline" loading="lazy" decoding="async">
+              </picture>
+            </span>
+            <span class="device-label">Score</span>
+          </button>
+
+          <button type="button" class="device-btn device-last" data-open-gallery="clip" aria-label="View Clips screen">
+            <span class="device-shell">
+              <picture>
+                <source srcset="/assets/en-clip.webp" type="image/webp">
+                <img src="/assets/en-clip.jpg" width="640" height="1392" alt="FoLog clip playback screen with desk time-lapse, music picker, and share button" loading="lazy" decoding="async">
+              </picture>
+            </span>
+            <span class="device-label">Clips</span>
           </button>
         </div>
       </div>
     </section>
 
-    <section class="band band-tinted" id="features" aria-labelledby="features-heading">
-      <div class="wrap">
-        <div class="section-head">
-          <p class="section-label">How FoLog works</p>
-          <h2 id="features-heading">Built for real desk study, not streaks or noise</h2>
-          <p class="section-desc">Start in one tap from Home, keep your phone out of the way, and review both your footage and your focus flow when you finish.</p>
+    <!-- ACT 4: Night Study Room — Friends -->
+    <section id="friends-section" class="together" aria-labelledby="friends-heading">
+      <div class="together-inner">
+        <div class="friends-stage">
+          <div class="device-shell friends-phone">
+            <picture>
+              <source srcset="/assets/en-friends.webp" type="image/webp">
+              <img src="/assets/en-friends.jpg" width="640" height="1392" alt="FoLog Friends screen showing Ao and Haru studying now along with shared study logs" loading="lazy" decoding="async">
+            </picture>
+          </div>
         </div>
 
-        <div class="feature-stack">
-          <!-- Pillar 1: Wide horizontal showcase -->
-          <article class="feature-row">
-            <div class="feature-body">
-              <span class="feature-tag">01 · Timer &amp; 150x Time-Lapse</span>
-              <h3>25 minutes becomes a 10-second clip</h3>
-              <p>
-                Pick 15, 25, or 50 minutes directly on Home—or customize any duration from 5 to 180 minutes in Settings, Schedules, or Siri. As recorded time passes, the yellow exposure-meter ticks fill across your screen.
-              </p>
-              <ul class="feature-points">
-                <li>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 8-6 4 6 4V8Z"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>
-                  <span>Captures 1 frame every 5 seconds at 150x speed; pauses and breaks never dilute the clip</span>
-                </li>
-                <li>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-                  <span>Combine a full day of sessions into one recap video and optionally add BGM from Files</span>
-                </li>
-                <li>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.66 6H14a2 2 0 0 1 2 2v2.34l1 1L22 8v8"/><path d="M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
-                  <span>Turn off Save video anytime to track sessions with timer-only mode</span>
-                </li>
-              </ul>
-            </div>
-            <div class="feature-media">
-              <button type="button" class="device-trigger" command="show-modal" commandfor="gallery-dialog" data-open-screen="records" aria-label="Enlarge Logs and Clips screen screenshot">
-                <div class="phone-frame phone-crop">
-                  <picture>
-                    <source type="image/webp" srcset="/assets/en-records.webp">
-                    <img src="/assets/en-records.jpg" width="640" height="1392" loading="lazy" decoding="async" alt="FoLog Logs screen showing Last 7 Days 45 min goal progress chart and saved Clips filmstrip thumbnail">
-                  </picture>
-                </div>
-                <p class="phone-caption">Logs &amp; daily clips · Tap to enlarge</p>
-              </button>
-            </div>
-          </article>
-
-          <!-- Pillars 2 & 3: Asymmetric pair for varied rhythm & tighter vertical height -->
-          <div class="feature-pair">
-            <article class="feature-card">
-              <div class="feature-body">
-                <span class="feature-tag">02 · On-Device AI &amp; Reflection</span>
-                <h3>Subject tags and focus score, offline</h3>
-                <p>
-                  Download the optional on-device vision model (LFM3-VL-2B or LFM2.5-VL-450M) to classify your subject and estimate focused, idle, off-task, and away intervals locally on iPhone.
-                </p>
-                <ul class="feature-points">
-                  <li>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
-                    <span>Pairs AI intervals with your 5-step reflection to compute a focus score and timeline</span>
-                  </li>
-                  <li>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
-                    <span>Every AI estimate is editable—fix reading or thinking pauses in one tap</span>
-                  </li>
-                  <li>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
-                    <span>Runs offline after download; analysis frames are discarded immediately</span>
-                  </li>
-                </ul>
-              </div>
-              <div class="feature-media">
-                <button type="button" class="device-trigger" command="show-modal" commandfor="gallery-dialog" data-open-screen="reflection" aria-label="Enlarge Reflection screen screenshot">
-                  <div class="phone-frame phone-crop">
-                    <picture>
-                      <source type="image/webp" srcset="/assets/en-reflection.webp">
-                      <img src="/assets/en-reflection.jpg" width="640" height="1392" loading="lazy" decoding="async" alt="FoLog reflection screen after a 20 minute Math session with a 5-step feeling picker">
-                    </picture>
-                  </div>
-                </button>
-              </div>
-            </article>
-
-            <article class="feature-card">
-              <div class="feature-body">
-                <span class="feature-tag">03 · Focus Support &amp; Live Activity</span>
-                <h3>Gentle nudges back when you switch apps</h3>
-                <p>
-                  Stay on track when you leave FoLog. On iOS 27+ (4.5 GB+ RAM) with screen sharing allowed, on-device AI checks other apps and nudges only on non-study use. Without screen sharing (including iOS 26), leaving pauses the timer and schedules return reminders.
-                </p>
-                <ul class="feature-points">
-                  <li>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                    <span>Schedule recurring study blocks, and open the session setup screen or check today's total via Siri &amp; Shortcuts</span>
-                  </li>
-                </ul>
-              </div>
-              <div class="instrument-panel" aria-label="Live Activity widget preview and Focus Support levels">
-                <div class="island-card">
-                  <div class="island-top">
-                    <div class="island-id">
-                      <span class="island-badge-circle" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/></svg>
-                      </span>
-                      <span class="island-titles">
-                        <span class="island-state">Focusing</span>
-                        <span class="island-brand">FoLog</span>
-                      </span>
-                    </div>
-                    <div class="island-time-wrap">
-                      <span class="island-time">12:09</span>
-                      <span class="island-sub">remaining</span>
-                    </div>
-                  </div>
-                  <div class="island-ticks" aria-hidden="true">
-                    <span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span>
-                    <span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span>
-                    <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-                    <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-                  </div>
-                  <p class="island-note">Lock Screen &amp; Dynamic Island Live Activity</p>
-                </div>
-                <div class="levels-list">
-                  <div class="level-row">
-                    <span class="level-name">Off</span>
-                    <span class="level-desc">No screen check or reminders. Leaving FoLog pauses your session.</span>
-                  </div>
-                  <div class="level-row">
-                    <span class="level-name">Gentle</span>
-                    <span class="level-desc">Screen check (iOS 27+): 30s &amp; 180s (max 2). Pause reminders (iOS 26 / off): 30, 90, 180s.</span>
-                  </div>
-                  <div class="level-row active">
-                    <span class="level-name">Firm</span>
-                    <span class="level-desc">Screen check (iOS 27+): 20, 60, 120s then every 2 min (max 10). Pause reminders: 10–300s (6x).</span>
-                  </div>
-                </div>
-              </div>
-            </article>
+        <div class="together-copy">
+          <h2 id="friends-heading">Study together,<br>even apart.</h2>
+          <p>Study alongside friends you invite by QR.<br>Your desk and clips stay private on your iPhone.</p>
+          <div class="privacy-badge-row" aria-label="What is shared">
+            <span class="privacy-pill privacy-pill-yes">Shared: Time &amp; subject</span>
+            <span class="privacy-pill">Private: Clips &amp; scores</span>
           </div>
-
-          <!-- Pillar 4: Wide horizontal showcase -->
-          <article class="feature-row reverse">
-            <div class="feature-body">
-              <span class="feature-tag">04 · Invite-Only Friends</span>
-              <h3>Study together, without oversharing</h3>
-              <p>
-                Add close friends by QR code or 1-use invite code and form small study groups. See who is at their desk right now and send quick emoji reactions—without public profiles, rankings, or open feeds.
-              </p>
-              <ul class="feature-points">
-                <li>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                  <span>Friends see only the duration, subject, and completion time of sessions you explicitly share</span>
-                </li>
-                <li>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-                  <span>Live "Studying" / "Reading" presence is optional and expires automatically when you stop</span>
-                </li>
-                <li>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>
-                  <span>Videos, focus scores, and AI check details are never sent to friends</span>
-                </li>
-              </ul>
-            </div>
-            <div class="feature-media">
-              <button type="button" class="device-trigger" command="show-modal" commandfor="gallery-dialog" data-open-screen="friends" aria-label="Enlarge Friends screen screenshot">
-                <div class="phone-frame phone-crop">
-                  <picture>
-                    <source type="image/webp" srcset="/assets/en-friends.webp">
-                    <img src="/assets/en-friends.jpg" width="640" height="1392" loading="lazy" decoding="async" alt="FoLog Friends screen showing 2 active friends Ao Studying and Haru Reading, plus the After-School Crew group">
-                  </picture>
-                </div>
-                <p class="phone-caption">Friends &amp; groups · Tap to enlarge</p>
-              </button>
-            </div>
-          </article>
         </div>
       </div>
     </section>
 
-    <section class="band dark-band" id="privacy" aria-labelledby="privacy-heading">
-      <div class="wrap">
-        <div class="section-head">
-          <p class="section-label">Privacy by architecture</p>
-          <h2 id="privacy-heading">Your desk and screen stay on your iPhone</h2>
-          <p class="section-desc">A study camera and screen checker require a strict boundary. Here is exactly what stays local versus what touches a server.</p>
-        </div>
-
-        <div class="boundary-grid">
-          <div class="boundary-card local">
-            <h3>Stays on your iPhone</h3>
-            <p class="boundary-sub">Stored locally in app storage. Never uploaded automatically.</p>
-            <ul class="boundary-list">
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span>Time-lapse clips, thumbnails, and imported BGM audio</span>
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span>Camera and screen frames used by on-device AI (discarded right after inference)</span>
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span>Focus scores, timeline breakdowns, self-ratings, notes, and schedules</span>
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span>Zero advertising or third-party tracking SDKs</span>
-              </li>
-            </ul>
-          </div>
-
-          <div class="boundary-card">
-            <h3>Only when you opt in to Friends</h3>
-            <p class="boundary-sub">Requires signing in with a passkey or email verification link.</p>
-            <ul class="boundary-list">
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span>Display name, avatar color, invite-only friendships, and group memberships</span>
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span>Duration, subject, and completion time of logs you manually choose to share</span>
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span>Optional live activity code while focusing (expires automatically after 150 seconds)</span>
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span>Stop sharing any log or delete your cloud account anytime; local logs stay on your iPhone</span>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div class="boundary-footer">
-          <span>External services used only when needed: Supabase (Friends auth &amp; sync), Vercel (sign-in page), Hugging Face (one-time AI model download).</span>
-          <a class="link-arrow" href="/privacy">Read the full Privacy Policy →</a>
-        </div>
-      </div>
-    </section>
-
-    <section class="band" id="requirements" aria-labelledby="requirements-heading">
-      <div class="wrap">
-        <div class="section-head">
-          <p class="section-label">Requirements &amp; status</p>
-          <h2 id="requirements-heading">What you need to run FoLog</h2>
-          <p class="section-desc">FoLog is currently in pre-release development for iPhone. Here are the current system requirements and support channels.</p>
-        </div>
-
-        <dl class="specs-grid">
-          <div class="spec-item">
-            <dt>Supported device &amp; OS</dt>
-            <dd>iPhone running iOS 26.0 or later. Cross-app screen focus support requires iOS 27.0 or later on iPhones with 4.5 GB+ RAM (typically 6 GB+ models). iPad and Android are not supported.</dd>
-          </div>
-          <div class="spec-item">
-            <dt>On-device AI model (optional)</dt>
-            <dd>LFM3-VL-2B (~1.43 GB, 4.5 GB+ RAM) or LFM2.5-VL-450M (~382 MB). Download once over Wi-Fi; works offline afterward. The timer and time-lapse work without downloading AI.</dd>
-          </div>
-          <div class="spec-item">
-            <dt>Account &amp; authentication</dt>
-            <dd>No account required for personal study timers, time-lapses, logs, or on-device AI. Friends uses passkey or email verification.</dd>
-          </div>
-          <div class="spec-item">
-            <dt>Release status &amp; support</dt>
-            <dd>Pre-release (version 0.1.0), preparing for App Store submission. Follow development or report issues on <a class="link-arrow link-arrow-dark" href="/support">Support &amp; GitHub</a>.</dd>
-          </div>
-        </dl>
-      </div>
-    </section>
-
-    <section class="band band-tinted" id="faq" aria-labelledby="faq-heading">
-      <div class="wrap">
-        <div class="section-head">
-          <p class="section-label">FAQ</p>
-          <h2 id="faq-heading">Common questions</h2>
-        </div>
-
+    <!-- ACT 5: Electric Cobalt FAQ + Closing CTA + Footer -->
+    <section id="faq" class="faq-band" aria-labelledby="faq-heading">
+      <div class="faq-wrap">
+        <h2 id="faq-heading">Questions</h2>
         <div class="faq-list">
           <details>
-            <summary>Can I study without recording video?</summary>
-            <p class="faq-answer">Yes. Turn off Save video under Settings → Recording to track study time with just the timer. You can switch between camera and timer-only mode anytime.</p>
+            <summary>Can I use just the timer without video?</summary>
+            <p class="faq-answer">Yes. Turn off video recording to track your study time with just the timer.</p>
           </details>
           <details>
-            <summary>Are my videos or screen frames ever uploaded to a server?</summary>
-            <p class="faq-answer">No. Desk time-lapses are saved locally on your iPhone and are only sent if you explicitly export them through the iOS share sheet. Frames analyzed by on-device AI—both from the camera and from cross-app screen check—are never saved or uploaded.</p>
+            <summary>Do my clips or logs leave my iPhone?</summary>
+            <p class="faq-answer">No. Clips and on-device AI analysis stay on your iPhone unless you choose to share a video yourself.</p>
           </details>
           <details>
             <summary>Do I need an account?</summary>
-            <p class="faq-answer">No. You can use the timer, desk time-lapse, personal logs, schedules, and on-device AI focus score without signing in. Sign-in is only needed if you choose to connect with friends.</p>
+            <p class="faq-answer">Not for solo study. Personal logs work right away without signing in. You only need an account if you use Friends.</p>
           </details>
           <details>
-            <summary>What can friends see?</summary>
-            <p class="faq-answer">Only invited friends and members of groups you join can see the duration, subject, and completion time of logs you choose to share—plus an optional "Studying" status while you focus. Videos, focus scores, self-ratings, and detailed AI checks are never shared.</p>
+            <summary>What can my friends see?</summary>
+            <p class="faq-answer">Only the duration, subject, and completion time of sessions you choose to share. Clips and focus scores are never shared.</p>
           </details>
           <details>
-            <summary>Do I have to download the AI model?</summary>
-            <p class="faq-answer">No. Downloading the on-device AI model is optional. Without it, you still get the full timer, 150x time-lapse, daily recap videos, schedules, and Friends. Downloading the model adds automatic subject tagging, focus scores, and cross-app screen checks on supported iPhones.</p>
-          </details>
-          <details>
-            <summary>Which iPhones and iOS versions are supported?</summary>
-            <p class="faq-answer">FoLog targets iPhone on iOS 26.0 or later. Cross-app screen focus support uses iOS 27 ScreenCaptureKit and the LFM3-VL-2B CPU model, so it requires iOS 27.0+ and an iPhone with 4.5 GB+ RAM.</p>
+            <summary>When is it launching? Which iPhones work?</summary>
+            <p class="faq-answer">FoLog is currently in pre-release for iPhone. Check full device requirements and details on the <a href="/support">Support page</a>.</p>
           </details>
         </div>
+
+        <div class="closing-cta">
+          <div class="closing-id">
+            <img class="closing-icon" src="/icon.png" width="56" height="56" alt="">
+            <div class="closing-copy">
+              <p class="closing-title">Set it down. Stay in the zone.</p>
+              <p class="closing-sub">FoLog · For iPhone · Coming soon</p>
+            </div>
+          </div>
+          <button type="button" class="btn btn-yellow" data-open-gallery="clip">
+            <span>Preview all 5 screens</span>
+          </button>
+        </div>
+
+        <footer class="landing-footer">
+          <span>© FoLog</span>
+          <ul class="landing-footer-links">
+            <li><a href="/privacy">Privacy</a></li>
+            <li><a href="/support">Support &amp; Specs</a></li>
+            <li><a href="https://github.com/Itaru372/FoLog" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="/ja" hreflang="ja" lang="ja" data-lang-choice="ja">日本語</a></li>
+            <li><a href="#top">Back to top ↑</a></li>
+          </ul>
+        </footer>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="wrap footer-inner">
-      <span>© FoLog</span>
-      <ul class="footer-links">
-        <li><a href="/privacy">Privacy Policy</a></li>
-        <li><a href="/support">Support</a></li>
-        <li><a href="https://github.com/Itaru372/FoLog" rel="noopener noreferrer">GitHub</a></li>
-        <li><a class="lang-switch" href="/ja" hreflang="ja" lang="ja" data-lang-choice="ja">日本語</a></li>
-        <li><a href="#top">Back to top ↑</a></li>
-      </ul>
-    </div>
-  </footer>
-
-  <dialog id="gallery-dialog" class="gallery-dialog" closedby="any" aria-labelledby="gallery-dialog-title">
+  <!-- Native Modal Dialog: Interactive Screen Gallery -->
+  <dialog id="screen-gallery" class="gallery-dialog" closedby="any" aria-labelledby="gallery-title">
     <div class="dialog-head">
-      <h1 id="gallery-dialog-title">FoLog app screens</h1>
-      <form method="dialog">
-        <button type="submit" class="dialog-close" aria-label="Close" autofocus>×</button>
-      </form>
+      <h2 id="gallery-title">FoLog screens</h2>
+      <button type="button" class="dialog-close" data-dialog-close aria-label="Close">×</button>
     </div>
     <div class="dialog-body">
       <div class="dialog-tabs" role="tablist" aria-label="App screens">
-        <button type="button" class="dialog-tab" role="tab" id="tab-home" aria-controls="panel-home" aria-selected="true" tabindex="0" data-screen-key="home">Home</button>
-        <button type="button" class="dialog-tab" role="tab" id="tab-records" aria-controls="panel-records" aria-selected="false" tabindex="-1" data-screen-key="records">Logs &amp; Clips</button>
-        <button type="button" class="dialog-tab" role="tab" id="tab-reflection" aria-controls="panel-reflection" aria-selected="false" tabindex="-1" data-screen-key="reflection">Reflection</button>
-        <button type="button" class="dialog-tab" role="tab" id="tab-focus" aria-controls="panel-focus" aria-selected="false" tabindex="-1" data-screen-key="focus">Timer only</button>
-        <button type="button" class="dialog-tab" role="tab" id="tab-friends" aria-controls="panel-friends" aria-selected="false" tabindex="-1" data-screen-key="friends">Friends</button>
+        <button type="button" class="dialog-tab" role="tab" id="tab-home" aria-controls="panel-home" aria-selected="false" tabindex="-1" data-screen="home">Today</button>
+        <button type="button" class="dialog-tab" role="tab" id="tab-clip" aria-controls="panel-clip" aria-selected="true" data-screen="clip">Clips</button>
+        <button type="button" class="dialog-tab" role="tab" id="tab-score" aria-controls="panel-score" aria-selected="false" tabindex="-1" data-screen="score">Score</button>
+        <button type="button" class="dialog-tab" role="tab" id="tab-records" aria-controls="panel-records" aria-selected="false" tabindex="-1" data-screen="records">Logs</button>
+        <button type="button" class="dialog-tab" role="tab" id="tab-friends" aria-controls="panel-friends" aria-selected="false" tabindex="-1" data-screen="friends">Friends</button>
       </div>
 
-      <figure class="dialog-panel" role="tabpanel" id="panel-home" aria-labelledby="tab-home" data-screen-panel="home">
+      <figure class="dialog-panel" role="tabpanel" id="panel-home" aria-labelledby="tab-home" data-screen-panel="home" hidden>
         <div class="dialog-stage">
           <picture>
-            <source type="image/webp" srcset="/assets/en-home.webp">
-            <img src="/assets/en-home.jpg" width="640" height="1392" loading="lazy" fetchpriority="low" decoding="async" alt="FoLog Home screen with 45 min today, 2 clips, and 25 min Record button">
+            <source srcset="/assets/en-home.webp" type="image/webp">
+            <img src="/assets/en-home.jpg" width="640" height="1392" alt="FoLog Today screen" loading="lazy">
           </picture>
         </div>
-        <figcaption class="dialog-caption">Home: today's logged time, exposure-meter goal progress, saved clips, and one-tap recording.</figcaption>
+        <figcaption class="dialog-caption">See today's study time and desk clips at a glance, then start a 15, 25, or 50-minute session in one tap.</figcaption>
+      </figure>
+
+      <figure class="dialog-panel" role="tabpanel" id="panel-clip" aria-labelledby="tab-clip" data-screen-panel="clip">
+        <div class="dialog-stage">
+          <picture>
+            <source srcset="/assets/en-clip.webp" type="image/webp">
+            <img src="/assets/en-clip.jpg" width="640" height="1392" alt="FoLog clip playback screen" loading="lazy">
+          </picture>
+        </div>
+        <figcaption class="dialog-caption">Every session turns into a 10-second desk time-lapse ready for music or sharing.</figcaption>
+      </figure>
+
+      <figure class="dialog-panel" role="tabpanel" id="panel-score" aria-labelledby="tab-score" data-screen-panel="score" hidden>
+        <div class="dialog-stage">
+          <picture>
+            <source srcset="/assets/en-score.webp" type="image/webp">
+            <img src="/assets/en-score.jpg" width="640" height="1392" alt="FoLog Focus Score screen" loading="lazy">
+          </picture>
+        </div>
+        <figcaption class="dialog-caption">On-device AI maps your focus timeline into a private 100-point score.</figcaption>
       </figure>
 
       <figure class="dialog-panel" role="tabpanel" id="panel-records" aria-labelledby="tab-records" data-screen-panel="records" hidden>
         <div class="dialog-stage">
           <picture>
-            <source type="image/webp" srcset="/assets/en-records.webp">
-            <img src="/assets/en-records.jpg" width="640" height="1392" loading="lazy" fetchpriority="low" decoding="async" alt="FoLog Logs screen showing Last 7 Days summary and saved daily clip strip">
+            <source srcset="/assets/en-records.webp" type="image/webp">
+            <img src="/assets/en-records.jpg" width="640" height="1392" alt="FoLog Logs screen" loading="lazy">
           </picture>
         </div>
-        <figcaption class="dialog-caption">Logs &amp; Clips: 7-day study chart, daily recap video thumbnails, and session history.</figcaption>
-      </figure>
-
-      <figure class="dialog-panel" role="tabpanel" id="panel-reflection" aria-labelledby="tab-reflection" data-screen-panel="reflection" hidden>
-        <div class="dialog-stage">
-          <picture>
-            <source type="image/webp" srcset="/assets/en-reflection.webp">
-            <img src="/assets/en-reflection.jpg" width="640" height="1392" loading="lazy" fetchpriority="low" decoding="async" alt="FoLog Reflection screen after a 20 minute Math session with a 5-step feeling picker">
-          </picture>
-        </div>
-        <figcaption class="dialog-caption">Reflection: log how the session felt and pair it with your on-device AI focus score.</figcaption>
-      </figure>
-
-      <figure class="dialog-panel" role="tabpanel" id="panel-focus" aria-labelledby="tab-focus" data-screen-panel="focus" hidden>
-        <div class="dialog-stage">
-          <picture>
-            <source type="image/webp" srcset="/assets/en-focus.webp">
-            <img src="/assets/en-focus.jpg" width="640" height="1392" loading="lazy" fetchpriority="low" decoding="async" alt="FoLog active session screen in timer-only mode showing 12:51 elapsed out of 25 minutes with Break, Pause, and End controls">
-          </picture>
-        </div>
-        <figcaption class="dialog-caption">Timer-only mode: track focus without the camera, with elapsed ticks and Break, Pause, and End controls.</figcaption>
+        <figcaption class="dialog-caption">Review your 7-day study chart and replay or stitch your daily desk clips.</figcaption>
       </figure>
 
       <figure class="dialog-panel" role="tabpanel" id="panel-friends" aria-labelledby="tab-friends" data-screen-panel="friends" hidden>
         <div class="dialog-stage">
           <picture>
-            <source type="image/webp" srcset="/assets/en-friends.webp">
-            <img src="/assets/en-friends.jpg" width="640" height="1392" loading="lazy" fetchpriority="low" decoding="async" alt="FoLog Friends screen showing active friends Ao and Haru plus the After-School Crew group">
+            <source srcset="/assets/en-friends.webp" type="image/webp">
+            <img src="/assets/en-friends.jpg" width="640" height="1392" alt="FoLog Friends screen" loading="lazy">
           </picture>
         </div>
-        <figcaption class="dialog-caption">Friends: see who is studying now and connect in small invite-only groups without sharing videos.</figcaption>
+        <figcaption class="dialog-caption">See who is studying now and browse shared logs—only time and subject are ever shared.</figcaption>
       </figure>
     </div>
   </dialog>
