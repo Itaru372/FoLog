@@ -5,492 +5,388 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="text-scale" content="scale">
   <meta name="theme-color" content="#faf9f5">
-  <title>FoLog｜勉強タイマー・タイムラプス・端末内AI集中サポート</title>
-  <meta name="description" content="iPhoneを机に置くだけで150倍速の勉強タイムラプスと端末内AIの集中スコアを記録。動画も画面判定もiPhoneの中だけで完結。iOS 26以降対応。">
+  <title>FoLog｜勉強した時間を、10秒の動画に。</title>
+  <meta name="description" content="机にiPhoneを置いて、タイマーを押すだけ。手元のタイムラプスも集中の記録も、ぜんぶ自動で残るiPhone勉強アプリ。">
   <link rel="canonical" href="https://folog.vercel.app/ja">
-  <link rel="alternate" hreflang="ja" href="https://folog.vercel.app/ja">
   <link rel="alternate" hreflang="en" href="https://folog.vercel.app/">
+  <link rel="alternate" hreflang="ja" href="https://folog.vercel.app/ja">
   <link rel="alternate" hreflang="x-default" href="https://folog.vercel.app/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="FoLog">
-  <meta property="og:title" content="FoLog｜勉強した時間を、動画と記録に">
-  <meta property="og:description" content="手元の150倍速タイムラプスと端末内AIの集中スコア。動画も判定もiPhoneの中だけで完結。">
+  <meta property="og:title" content="FoLog｜勉強した時間を、10秒の動画に。">
+  <meta property="og:description" content="25分の勉強を10秒の手元タイムラプスに。脱線リマインドも集中スコアも、ぜんぶiPhoneの中だけで完結。">
   <meta property="og:url" content="https://folog.vercel.app/ja">
   <meta property="og:image" content="https://folog.vercel.app/assets/og-ja.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:locale" content="ja_JP">
+  <meta property="og:locale:alternate" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="FoLog｜勉強した時間を、動画と記録に">
-  <meta name="twitter:description" content="手元の150倍速タイムラプスと端末内AIの集中スコア。動画も判定もiPhoneの中だけで完結。">
+  <meta name="twitter:title" content="FoLog｜勉強した時間を、10秒の動画に。">
+  <meta name="twitter:description" content="25分の勉強を10秒の手元タイムラプスに。撮った動画も記録もiPhoneの中だけ。">
   <meta name="twitter:image" content="https://folog.vercel.app/assets/og-ja.png">
   <link rel="icon" href="/icon.png">
-  <script>
-    (function () {
-      var params = new URLSearchParams(location.search);
-      if (params.has('en')) {
-        try { localStorage.setItem('folog_lang', 'en'); } catch (e) {}
-        params.delete('en');
-        var q = params.toString();
-        location.replace('/?en' + (q ? '&' + q : '') + location.hash);
-      } else if (params.has('ja')) {
-        try { localStorage.setItem('folog_lang', 'ja'); } catch (e) {}
-        params.delete('ja');
-        var qJa = params.toString();
-        try { history.replaceState(null, '', location.pathname + (qJa ? '?' + qJa : '') + location.hash); } catch (e) {}
-      }
-    })();
-  </script>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/main.js"></script>
 </head>
-<body id="top">
+<body id="top" class="landing">
   <a class="skip-link visually-hidden" href="#main-content">本文へスキップ</a>
   <div class="scroll-progress" aria-hidden="true"><div class="scroll-progress-bar"></div></div>
 
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="/ja">
-        <img src="/icon.png" width="32" height="32" alt="">
+      <a class="brand" href="#top">
+        <img src="/icon.png" width="40" height="40" alt="">
         <span>FoLog</span>
       </a>
       <nav class="site-nav" aria-label="メインナビゲーション">
         <ul>
-          <li class="nav-desktop-only"><a href="#features">機能</a></li>
-          <li class="nav-desktop-only"><a href="#privacy">プライバシー</a></li>
+          <li class="nav-desktop-only"><a href="#story">使い方</a></li>
           <li class="nav-desktop-only"><a href="#faq">よくある質問</a></li>
-          <li><a class="lang-switch" href="/?en" hreflang="en" lang="en" data-lang-choice="en">English</a></li>
+          <li><a class="lang-switch" href="/" hreflang="en" lang="en" data-lang-choice="en">English</a></li>
         </ul>
       </nav>
     </div>
   </header>
 
   <main id="main-content" tabindex="-1">
-    <section class="hero">
-      <div class="wrap hero-grid">
-        <div>
-          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>iPhone・iOS 26以降・リリース準備中</p>
-          <h1>勉強した時間を、<br><span class="hl">動画と記録に</span></h1>
-          <p class="lead">
-            机にiPhoneを置いてタイマーを開始。手元の150倍速タイムラプスを残しながら、端末内AIが教科と集中スコアを整理します。動画も画面判定も、すべてあなたのiPhoneの中だけで完結します。
-          </p>
-          <div class="actions">
-            <a class="btn btn-primary" href="#features">仕組みを見る</a>
-            <button type="button" class="btn btn-secondary" command="show-modal" commandfor="gallery-dialog" data-open-screen="home">アプリ画面を詳しく見る</button>
-          </div>
-          <ul class="hero-facts">
-            <li>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              <span>端末内AI・動画のクラウド送信なし</span>
-            </li>
-            <li>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-              <span>カメラをオフにして時間だけ記録も可</span>
-            </li>
-            <li>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-              <span>個人の記録はログイン不要</span>
-            </li>
-          </ul>
+    <!-- ACT 1: キネティック3D端末 -> 手元撮影中 -> 10秒タイムラプス再生 -->
+    <section id="tour" class="tour" aria-label="アプリ紹介">
+      <div class="stage">
+        <div class="tour-copy">
+          <article class="beat beat-1">
+            <h1>勉強した時間を、<br><em class="mark">10秒の動画に。</em></h1>
+            <p>机にiPhoneを置いて、タイマーを押すだけ。<br><span class="ib">手元のタイムラプスも集中の記録も、</span><span class="ib">ぜんぶ自動で残る。</span></p>
+            <div class="hero-actions">
+              <button type="button" class="btn btn-primary" data-open-gallery="clip">
+                <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M5.5 3.8A1.2 1.2 0 0 1 7.3 2.75l9.4 5.95a1.5 1.5 0 0 1 0 2.6l-9.4 5.95A1.2 1.2 0 0 1 5.5 16.2Z"/></svg>
+                <span>全5画面をのぞく</span>
+              </button>
+              <span class="hero-meta"><span class="hero-meta-dot" aria-hidden="true"></span>iPhone向け・近日公開</span>
+            </div>
+          </article>
+
+          <article class="beat beat-2" inert>
+            <h2>置いて、<br>スタートするだけ。</h2>
+            <p>15・25・50分から選んでスタート。<br><span class="ib">手元を自動でタイムラプス撮影。</span><span class="ib">カメラオフでタイマーだけでも使える。</span></p>
+          </article>
+
+          <article class="beat beat-3" inert>
+            <h2>1日の頑張りが、<br>1本の動画に。</h2>
+            <p>25分を10秒にぎゅっと凝縮。<br><span class="ib">BGMつきのまとめ動画にも。</span><span class="ib">撮った動画も記録も、ずっとiPhoneの中だけ。</span></p>
+          </article>
         </div>
 
-        <div class="hero-visual">
-          <button type="button" class="device-trigger" command="show-modal" commandfor="gallery-dialog" data-open-screen="home" aria-label="ホーム画面のスクリーンショットを拡大表示">
-            <div class="phone-frame">
-              <picture>
-                <source type="image/webp" srcset="/assets/ja-home.webp">
-                <img src="/assets/ja-home.jpg" width="640" height="1392" fetchpriority="high" decoding="async" alt="FoLogのホーム画面。今日の記録45分、目標60分、今日の動画2本、25分の撮影開始ボタンが表示されている">
+        <div class="tour-art" aria-hidden="true">
+          <div class="device-shell side-phone left">
+            <picture>
+              <source srcset="/assets/ja-score.webp" type="image/webp">
+              <img src="/assets/ja-score.jpg" width="640" height="1392" alt="" fetchpriority="high">
+            </picture>
+          </div>
+          <div class="device-shell side-phone right">
+            <picture>
+              <source srcset="/assets/ja-clip.webp" type="image/webp">
+              <img src="/assets/ja-clip.jpg" width="640" height="1392" alt="" fetchpriority="high">
+            </picture>
+          </div>
+          <div class="device-shell main-phone">
+            <div class="main-screen">
+              <!-- Beat 1: ホーム画面 -->
+              <picture class="screen-layer layer-0">
+                <source srcset="/assets/ja-home.webp" type="image/webp">
+                <img src="/assets/ja-home.jpg" width="640" height="1392" alt="" fetchpriority="high">
               </picture>
+
+              <!-- Beat 2: カメラON 手元撮影中の集中画面 -->
+              <div class="screen-layer layer-1 live-rec-screen">
+                <video class="live-rec-video" src="/assets/desk-loop.mp4" poster="/assets/desk-poster.webp" muted loop playsinline preload="metadata"></video>
+                <div class="live-rec-scrim"></div>
+                <div class="live-rec-top">
+                  <span class="live-rec-pill"><span class="live-rec-dot"></span>記録中 · 英語</span>
+                  <span class="live-rec-badge">10秒動画</span>
+                </div>
+                <div class="live-rec-bottom">
+                  <div class="live-rec-time">21:30</div>
+                  <div class="live-rec-ticks">
+                    <span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span>
+                    <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+                  </div>
+                  <div class="live-rec-controls">
+                    <span class="live-rec-btn">休憩</span>
+                    <span class="live-rec-btn">一時停止</span>
+                    <span class="live-rec-btn">終了</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Beat 3: 実際のタイムラプス動画再生画面 -->
+              <div class="screen-layer layer-2 live-clip-screen">
+                <picture>
+                  <source srcset="/assets/ja-clip.webp" type="image/webp">
+                  <img class="live-clip-base" src="/assets/ja-clip.jpg" width="640" height="1392" alt="" decoding="async">
+                </picture>
+                <div class="live-clip-window">
+                  <video class="live-clip-video" src="/assets/desk-loop.mp4" poster="/assets/desk-poster.webp" muted loop playsinline preload="metadata"></video>
+                  <span class="live-clip-sticker">英語タイム</span>
+                  <span class="live-clip-speed">25分 → 0:10</span>
+                  <span class="live-clip-bgm">♪ BGM</span>
+                  <div class="live-clip-bar">
+                    <span>▶</span>
+                    <div class="live-clip-track"><div class="live-clip-progress"></div></div>
+                    <span>0:10</span>
+                  </div>
+                </div>
+              </div>
             </div>
-            <p class="phone-caption">ホーム画面・タップして全5画面を拡大確認</p>
+          </div>
+        </div>
+
+        <a class="scroll-cue" href="#story">
+          <svg width="18" height="24" viewBox="0 0 18 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 2V20M3 14L9 20L15 14" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>スクロール</span>
+        </a>
+
+        <div class="meter" aria-hidden="true">
+          <div class="meter-layer meter-light"><div class="meter-fill"></div></div>
+          <div class="meter-layer meter-blue"><div class="meter-fill"></div></div>
+        </div>
+      </div>
+      <div id="story" class="tour-anchor" aria-hidden="true"></div>
+    </section>
+
+    <!-- ACT 2: フルブリード・タイマー＆露出計 -> 脱線サポート＆ロック画面 -->
+    <section id="cinema-section" class="film" aria-label="集中タイマーと脱線サポート">
+      <div class="cinema">
+        <div class="cinema-frame">
+          <div class="cinema-clock" aria-hidden="true">
+            <span class="rec-pill"><span class="rec-dot"></span>集中タイムラプス</span>
+            <strong class="clock-readout">00:00</strong>
+            <div class="clock-ticks"><div class="clock-ticks-fill"></div></div>
+            <p class="clock-sub">25分の集中が、ぎゅっと10秒のタイムラプスに</p>
+          </div>
+
+          <div class="cinema-payoff" inert>
+            <div class="lock-preview" aria-hidden="true">
+              <div class="lock-clock-header">
+                <span class="lock-date">12月22日 火曜日</span>
+                <span class="lock-time">21:42</span>
+              </div>
+              <div class="nudge-pill">
+                <img class="nudge-icon" src="/icon.png" width="32" height="32" alt="">
+                <div class="nudge-text">
+                  <div class="nudge-row">
+                    <span class="nudge-title">ちょっと脱線中？</span>
+                    <span class="nudge-now">今</span>
+                  </div>
+                  <span class="nudge-body">タップしてFoLogに戻ろう</span>
+                </div>
+              </div>
+              <div class="island-card">
+                <div class="island-top">
+                  <div class="island-id">
+                    <span class="island-badge-circle">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                    </span>
+                    <div class="island-titles">
+                      <span class="island-state">記録中 · 英語</span>
+                      <span class="island-sub">残り時間</span>
+                    </div>
+                  </div>
+                  <span class="island-timer">04:15</span>
+                </div>
+                <div class="island-ticks">
+                  <span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span><span class="lit"></span>
+                  <span></span><span></span><span></span><span></span><span></span>
+                </div>
+              </div>
+            </div>
+            <h2>脱線しても、<br><em class="mark mark-dark">すぐ戻れる。</em></h2>
+            <p><span class="ib">ほかのアプリを開いても、</span><span class="ib">AIがそっとお知らせ。</span><br><span class="ib">ロック画面でも、</span><span class="ib">残り時間がひと目でわかる。</span></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT 3: 3端末の3Dファン展開 -->
+    <section id="review-section" class="review" aria-labelledby="review-heading">
+      <div class="gallery">
+        <h2 id="review-heading"><span class="ib">今日の頑張りが、</span><span class="ib">ひと目で。</span></h2>
+        <p class="gallery-sub"><span class="ib">勉強時間も、集中スコアも、</span><span class="ib">手元の動画もぜんぶひとつに。</span></p>
+        <div class="devices">
+          <button type="button" class="device-btn device-first" data-open-gallery="home" aria-label="ホーム画面を大きく見る">
+            <span class="device-shell">
+              <picture>
+                <source srcset="/assets/ja-home.webp" type="image/webp">
+                <img src="/assets/ja-home.jpg" width="640" height="1392" alt="今日の勉強時間、目標目盛り、動画スタックが並ぶFoLogのホーム画面" loading="lazy" decoding="async">
+              </picture>
+            </span>
+            <span class="device-label">ホーム</span>
+          </button>
+
+          <button type="button" class="device-btn device-middle" data-open-gallery="score" aria-label="スコア画面を大きく見る">
+            <span class="device-shell">
+              <picture>
+                <source srcset="/assets/ja-score.webp" type="image/webp">
+                <img src="/assets/ja-score.jpg" width="640" height="1392" alt="英語の集中スコア82点と集中のながれが表示されたFoLogのスコア画面" loading="lazy" decoding="async">
+              </picture>
+            </span>
+            <span class="device-label">スコア</span>
+          </button>
+
+          <button type="button" class="device-btn device-last" data-open-gallery="clip" aria-label="動画画面を大きく見る">
+            <span class="device-shell">
+              <picture>
+                <source srcset="/assets/ja-clip.webp" type="image/webp">
+                <img src="/assets/ja-clip.jpg" width="640" height="1392" alt="25分の勉強をまとめた手元タイムラプスとBGM・共有ボタンの画面" loading="lazy" decoding="async">
+              </picture>
+            </span>
+            <span class="device-label">動画</span>
           </button>
         </div>
       </div>
     </section>
 
-    <section class="band band-tinted" id="features" aria-labelledby="features-heading">
-      <div class="wrap">
-        <div class="section-head">
-          <p class="section-label">FoLogの仕組み</p>
-          <h2 id="features-heading">机に向かう時間を、あとから見返せる形へ</h2>
-          <p class="section-desc">ホームから1タップで開始して、iPhoneを机に置くだけ。記録した時間も、手元の動画も、集中の波もまとめて振り返れます。</p>
+    <!-- ACT 4: 夜の自習室 — 友だち -->
+    <section id="friends-section" class="together" aria-labelledby="friends-heading">
+      <div class="together-inner">
+        <div class="friends-stage">
+          <div class="device-shell friends-phone">
+            <picture>
+              <source srcset="/assets/ja-friends.webp" type="image/webp">
+              <img src="/assets/ja-friends.jpg" width="640" height="1392" alt="勉強中の友だち2名とグループ、みんなのログが表示されたFoLogの友だち画面" loading="lazy" decoding="async">
+            </picture>
+          </div>
         </div>
 
-        <div class="feature-stack">
-          <!-- Pillar 1: Wide horizontal showcase -->
-          <article class="feature-row">
-            <div class="feature-body">
-              <span class="feature-tag">01・タイマーと150倍速タイムラプス</span>
-              <h3>25分の勉強が、10秒の動画になる</h3>
-              <p>
-                ホーム画面では15分・25分・50分をすぐ選べ、設定や予定・Siriからは5分〜180分まで5分刻みで調整できます。記録時間が進むにつれて、露出計のような黄色い目盛りが増えていきます。
-              </p>
-              <ul class="feature-points">
-                <li>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 8-6 4 6 4V8Z"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>
-                  <span>5秒ごとに1コマ・150倍速で撮影。一時停止や休憩中はカットされ、勉強時間だけが残ります</span>
-                </li>
-                <li>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-                  <span>1日ぶんの動画を1本につなげて見返せ、ファイルからBGMを付けることもできます</span>
-                </li>
-                <li>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.66 6H14a2 2 0 0 1 2 2v2.34l1 1L22 8v8"/><path d="M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
-                  <span>「動画を残す」をオフにすれば、カメラを使わずタイマーだけで記録できます</span>
-                </li>
-              </ul>
-            </div>
-            <div class="feature-media">
-              <button type="button" class="device-trigger" command="show-modal" commandfor="gallery-dialog" data-open-screen="records" aria-label="ログと動画一覧の画面を拡大表示">
-                <div class="phone-frame phone-crop">
-                  <picture>
-                    <source type="image/webp" srcset="/assets/ja-records.webp">
-                    <img src="/assets/ja-records.jpg" width="640" height="1392" loading="lazy" decoding="async" alt="FoLogのログ画面。この7日間の記録45分、目標300分のグラフ、手元のタイムラプス動画一覧が表示されている">
-                  </picture>
-                </div>
-                <p class="phone-caption">ログと1日まとめ動画・タップで拡大</p>
-              </button>
-            </div>
-          </article>
-
-          <!-- Pillars 2 & 3: Side-by-side pair -->
-          <div class="feature-pair">
-            <article class="feature-card">
-              <div class="feature-body">
-                <span class="feature-tag">02・端末内AIとふり返り</span>
-                <h3>教科分類と集中スコアを、オフラインで</h3>
-                <p>
-                  任意の端末内AIモデル（LFM3-VL-2B / LFM2.5-VL-450M）をダウンロードすると、カメラ映像から取り組んだ教科や「集中・停滞・別のこと・離席」の目安をiPhone内で推定します。
-                </p>
-                <ul class="feature-points">
-                  <li>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
-                    <span>終了後の5段階の手応えとAIの推定をあわせて、集中スコアと集中の流れを表示します</span>
-                  </li>
-                  <li>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
-                    <span>考え中や読書が停滞と判定されても、記録の詳細画面から1タップで修正できます</span>
-                  </li>
-                  <li>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
-                    <span>一度ダウンロードすればオフラインで動作し、判定用の画像は保存せずすぐ破棄します</span>
-                  </li>
-                </ul>
-              </div>
-              <div class="feature-media">
-                <button type="button" class="device-trigger" command="show-modal" commandfor="gallery-dialog" data-open-screen="reflection" aria-label="ふり返り画面を拡大表示">
-                  <div class="phone-frame phone-crop">
-                    <picture>
-                      <source type="image/webp" srcset="/assets/ja-reflection.webp">
-                      <img src="/assets/ja-reflection.jpg" width="640" height="1392" loading="lazy" decoding="async" alt="数学20分の終了後のふり返り画面。5段階の手応えスライダーとスコアを見るボタンが表示されている">
-                    </picture>
-                  </div>
-                </button>
-              </div>
-            </article>
-
-            <article class="feature-card">
-              <div class="feature-body">
-                <span class="feature-tag">03・集中サポートとライブアクティビティ</span>
-                <h3>他アプリへ脱線しても、勉強に戻れる</h3>
-                <p>
-                  iOS 27以降（メモリ4.5 GB以上）で画面共有を許可すると、端末内AIが学習か娯楽かを判定し、勉強以外の利用が続いたときだけ通知します。画面共有を使わない場合（iOS 26を含む）は、アプリを離れると一時停止して復帰通知を送ります。
-                </p>
-                <ul class="feature-points">
-                  <li>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                    <span>曜日ごとの勉強予定の通知や、Siri・ショートカットから集中の準備画面を開く操作や合計時間の確認に対応しています</span>
-                  </li>
-                </ul>
-              </div>
-              <div class="instrument-panel" aria-label="ライブアクティビティと集中サポートの3段階">
-                <div class="island-card">
-                  <div class="island-top">
-                    <div class="island-id">
-                      <span class="island-badge-circle" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/></svg>
-                      </span>
-                      <span class="island-titles">
-                        <span class="island-state">集中中</span>
-                        <span class="island-brand">FoLog</span>
-                      </span>
-                    </div>
-                    <div class="island-time-wrap">
-                      <span class="island-time">12:09</span>
-                      <span class="island-sub">残り時間</span>
-                    </div>
-                  </div>
-                  <div class="island-ticks" aria-hidden="true">
-                    <span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span>
-                    <span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span>
-                    <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-                    <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-                  </div>
-                  <p class="island-note">ロック画面・Dynamic Island のライブアクティビティ</p>
-                </div>
-                <div class="levels-list">
-                  <div class="level-row">
-                    <span class="level-name">オフ</span>
-                    <span class="level-desc">画面確認も通知も行いません。アプリを離れると一時停止します。</span>
-                  </div>
-                  <div class="level-row">
-                    <span class="level-name">やさしい</span>
-                    <span class="level-desc">画面確認時（iOS 27以降）：30・180秒で通知（最大2回）。一時停止時（iOS 26等）：30・90・180秒後。</span>
-                  </div>
-                  <div class="level-row active">
-                    <span class="level-name">しっかり</span>
-                    <span class="level-desc">画面確認時（iOS 27以降）：20・60・120秒、以後2分おき（最大10回）。一時停止時：10〜300秒で6回。</span>
-                  </div>
-                </div>
-              </div>
-            </article>
+        <div class="together-copy">
+          <h2 id="friends-heading">友だちも、<br>いま勉強中。</h2>
+          <p><span class="ib">QRで招待したいつメンと、</span><span class="ib">夜の勉強もゆるく並走。</span><br><span class="ib">部屋や手元が映っても、</span><span class="ib">自分の端末だけだから気楽。</span></p>
+          <div class="privacy-badge-row" aria-label="共有される範囲">
+            <span class="privacy-pill privacy-pill-yes">届く：時間と教科</span>
+            <span class="privacy-pill">非公開：動画とスコア</span>
           </div>
-
-          <!-- Pillar 4: Wide horizontal showcase -->
-          <article class="feature-row reverse">
-            <div class="feature-body">
-              <span class="feature-tag">04・招待制の友だち機能</span>
-              <h3>伝わるのは「いま」と、選んだ記録だけ</h3>
-              <p>
-                QRコードや1回限りの招待コードで身近な友だちとつながり、小さなグループを作れます。プロフィールの一般公開やランキングはなく、気楽に励まし合える設計です。
-              </p>
-              <ul class="feature-points">
-                <li>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                  <span>友だちに共有されるのは、自分で選んだログの「時間・教科・終了日時」だけです</span>
-                </li>
-                <li>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-                  <span>「勉強してる」「読書してる」の表示は設定でオンにしたときだけ。終了すると自動で消えます</span>
-                </li>
-                <li>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>
-                  <span>タイムラプス動画・集中スコア・AIの詳しい判定は友だちに送信されません</span>
-                </li>
-              </ul>
-            </div>
-            <div class="feature-media">
-              <button type="button" class="device-trigger" command="show-modal" commandfor="gallery-dialog" data-open-screen="friends" aria-label="友だち画面を拡大表示">
-                <div class="phone-frame phone-crop">
-                  <picture>
-                    <source type="image/webp" srcset="/assets/ja-friends.webp">
-                    <img src="/assets/ja-friends.jpg" width="640" height="1392" loading="lazy" decoding="async" alt="FoLogの友だち画面。いま勉強中の2人（あお・はる）とグループ「放課後のいつメン」が表示されている">
-                  </picture>
-                </div>
-                <p class="phone-caption">友だちとグループ・タップで拡大</p>
-              </button>
-            </div>
-          </article>
         </div>
       </div>
     </section>
 
-    <section class="band dark-band" id="privacy" aria-labelledby="privacy-heading">
-      <div class="wrap">
-        <div class="section-head">
-          <p class="section-label">プライバシー設計</p>
-          <h2 id="privacy-heading">机の映像も他アプリの画面も、iPhoneの外へ出さない</h2>
-          <p class="section-desc">カメラや画面を扱うアプリだからこそ、端末内に留まるデータと任意で通信するデータを明確に分けています。</p>
-        </div>
-
-        <div class="boundary-grid">
-          <div class="boundary-card local">
-            <h3>あなたのiPhoneの中だけ</h3>
-            <p class="boundary-sub">アプリ内に保存され、自動でクラウドへ送信されることはありません。</p>
-            <ul class="boundary-list">
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span>手元のタイムラプス動画・サムネイル・取り込んだBGM</span>
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span>カメラおよび画面確認の判定用フレーム（推論直後にメモリから消去）</span>
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span>集中スコア・集中の流れ・自己評価・メモ・予定</span>
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span>広告SDK・トラッキングSDKは一切組み込んでいません</span>
-              </li>
-            </ul>
-          </div>
-
-          <div class="boundary-card">
-            <h3>友だち機能を使うときだけ（任意）</h3>
-            <p class="boundary-sub">パスキーまたはメール確認でログインした場合のみ通信します。</p>
-            <ul class="boundary-list">
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span>プロフィール名・色・招待制の友だち関係・所属グループ</span>
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span>自分で「友だちに共有」を選んだログの時間・教科・終了日時</span>
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span>オンにしたときだけの活動ステータス（150秒で自動失効）</span>
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <span>共有停止やアカウント削除はいつでも可能（削除しても端末内の個人ログは残ります）</span>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div class="boundary-footer">
-          <span>外部サービスは必要時のみ利用：Supabase（友だち認証・共有）、Vercel（ログイン画面）、Hugging Face（AIモデルの初回ダウンロード）。</span>
-          <a class="link-arrow" href="/ja/privacy">プライバシーポリシー全文を読む →</a>
-        </div>
-      </div>
-    </section>
-
-    <section class="band" id="requirements" aria-labelledby="requirements-heading">
-      <div class="wrap">
-        <div class="section-head">
-          <p class="section-label">動作環境と公開状況</p>
-          <h2 id="requirements-heading">対応機種と現在の状況</h2>
-          <p class="section-desc">現在 iPhone 向けの初回リリースに向けて開発・検証を進めています。動作条件とサポート窓口をまとめています。</p>
-        </div>
-
-        <dl class="specs-grid">
-          <div class="spec-item">
-            <dt>対応端末・iOS</dt>
-            <dd>iOS 26.0 以降の iPhone。他アプリの画面を確認する集中サポートは、iOS 27.0 以降かつメモリ 4.5 GB 以上（6 GB 以上の機種が目安）の iPhone が必要です（iPad・Android 非対応）。</dd>
-          </div>
-          <div class="spec-item">
-            <dt>端末内AIモデル（任意）</dt>
-            <dd>LFM3-VL-2B（約 1.43 GB・メモリ 4.5 GB 以上）または LFM2.5-VL-450M（約 382 MB）。Wi-Fi での初回取得後はオフラインで動作。AIなしでもタイマーと動画撮影は使えます。</dd>
-          </div>
-          <div class="spec-item">
-            <dt>アカウント・ログイン</dt>
-            <dd>個人のタイマー・タイムラプス・記録・端末内AIはログイン不要。友だち機能のみパスキーまたはメール確認でログインします。</dd>
-          </div>
-          <div class="spec-item">
-            <dt>公開状況・お問い合わせ</dt>
-            <dd>リリース準備中（バージョン 0.1.0）。進捗の確認や不具合報告・ご意見は <a class="link-arrow link-arrow-dark" href="/ja/support">サポートページ・GitHub</a> から受け付けています。</dd>
-          </div>
-        </dl>
-      </div>
-    </section>
-
-    <section class="band band-tinted" id="faq" aria-labelledby="faq-heading">
-      <div class="wrap">
-        <div class="section-head">
-          <p class="section-label">よくある質問</p>
-          <h2 id="faq-heading">気になる疑問</h2>
-        </div>
-
+    <!-- ACT 5: エレクトリックコバルト FAQ + クロージング + フッター -->
+    <section id="faq" class="faq-band" aria-labelledby="faq-heading">
+      <div class="faq-wrap">
+        <h2 id="faq-heading">よくある質問</h2>
         <div class="faq-list">
           <details>
-            <summary>撮影せずに使えますか？</summary>
-            <p class="faq-answer">はい。設定の「撮影」で「動画を残す」をオフにすると、カメラを使わずタイマーだけで勉強時間を記録できます。いつでも切り替えられます。</p>
+            <summary>タイマーだけでも使える？</summary>
+            <p class="faq-answer">はい。撮影をオフにすれば、タイマーと勉強時間の記録だけで使えます。</p>
           </details>
           <details>
-            <summary>動画や他アプリの画面はサーバーに送信されますか？</summary>
-            <p class="faq-answer">送信されません。手元のタイムラプス動画はiPhone内に保存され、iOSの共有シートで送り先を選んだときだけ外部へ渡されます。カメラや画面確認でAI判定に使うフレームは保存もアップロードもしません。</p>
+            <summary>動画や記録は外に送られる？</summary>
+            <p class="faq-answer">送られません。動画もAIの分析もiPhoneの中だけで完結します。自分で共有を選ばない限り外には出ません。</p>
           </details>
           <details>
-            <summary>ログインは必要ですか？</summary>
-            <p class="faq-answer">自分の勉強時間・タイムラプス・集中スコアを記録するだけなら、ログインは不要です。友だち機能を使うときだけログインします。</p>
+            <summary>ログインや登録は必要？</summary>
+            <p class="faq-answer">自分の勉強を記録するだけなら不要です。友だち機能を使いたいときだけ作れます。</p>
           </details>
           <details>
-            <summary>友だちには何が見えますか？</summary>
-            <p class="faq-answer">招待した友だちや同じグループのメンバーに、自分で共有を選んだログの「時間・教科・終了日時」が表示されます。設定をオンにしている間は「勉強してる」などの状態も表示されます。動画・集中スコア・自己評価・AIの詳しい判定は共有されません。</p>
+            <summary>友だちには何が見えるの？</summary>
+            <p class="faq-answer">招待した友だちに、自分で選んだ記録の「時間・教科・完了時刻」だけが見えます。動画やスコアは共有されません。</p>
           </details>
           <details>
-            <summary>AIモデルのダウンロードは必須ですか？</summary>
-            <p class="faq-answer">必須ではありません。ダウンロードしなくてもタイマー、150倍速タイムラプス、1日まとめ動画、予定、友だち機能はそのまま使えます。AIモデルを入れると教科の自動分類・集中スコア・画面確認サポートが使えるようになります。</p>
-          </details>
-          <details>
-            <summary>どのiPhone・iOSで使えますか？</summary>
-            <p class="faq-answer">iOS 26.0 以降の iPhone に対応しています。他アプリの画面を端末内AIで確認する集中サポートは、iOS 27.0 以降かつメモリ 4.5 GB 以上の iPhone で利用できます。</p>
+            <summary>いつ公開？対応機種は？</summary>
+            <p class="faq-answer">現在は公開準備中です。詳しい対応機種や動作環境は<a href="/ja/support">サポートページ</a>で確認できます。</p>
           </details>
         </div>
+
+        <div class="closing-cta">
+          <div class="closing-id">
+            <img class="closing-icon" src="/icon.png" width="56" height="56" alt="">
+            <div class="closing-copy">
+              <p class="closing-title">机に置くだけで、勉強が続く。</p>
+              <p class="closing-sub">FoLog · iPhone向け・近日公開</p>
+            </div>
+          </div>
+          <button type="button" class="btn btn-yellow" data-open-gallery="clip">
+            <span>全5画面をのぞく</span>
+          </button>
+        </div>
+
+        <footer class="landing-footer">
+          <span>© FoLog</span>
+          <ul class="landing-footer-links">
+            <li><a href="/ja/privacy">プライバシー</a></li>
+            <li><a href="/ja/support">サポート・動作環境</a></li>
+            <li><a href="https://github.com/Itaru372/FoLog" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="/" hreflang="en" lang="en" data-lang-choice="en">English</a></li>
+            <li><a href="#top">先頭に戻る ↑</a></li>
+          </ul>
+        </footer>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="wrap footer-inner">
-      <span>© FoLog</span>
-      <ul class="footer-links">
-        <li><a href="/ja/privacy">プライバシーポリシー</a></li>
-        <li><a href="/ja/support">サポート</a></li>
-        <li><a href="https://github.com/Itaru372/FoLog" rel="noopener noreferrer">GitHub</a></li>
-        <li><a class="lang-switch" href="/?en" hreflang="en" lang="en" data-lang-choice="en">English</a></li>
-        <li><a href="#top">先頭に戻る ↑</a></li>
-      </ul>
-    </div>
-  </footer>
-
-  <dialog id="gallery-dialog" class="gallery-dialog" closedby="any" aria-labelledby="gallery-dialog-title">
+  <!-- ネイティブモーダル：アプリ画面ギャラリー -->
+  <dialog id="screen-gallery" class="gallery-dialog" closedby="any" aria-labelledby="gallery-title">
     <div class="dialog-head">
-      <h1 id="gallery-dialog-title">FoLog のアプリ画面</h1>
-      <form method="dialog">
-        <button type="submit" class="dialog-close" aria-label="閉じる" autofocus>×</button>
-      </form>
+      <h2 id="gallery-title">FoLogの画面</h2>
+      <button type="button" class="dialog-close" data-dialog-close aria-label="閉じる">×</button>
     </div>
     <div class="dialog-body">
-      <div class="dialog-tabs" role="tablist" aria-label="表示する画面を選ぶ">
-        <button type="button" class="dialog-tab" role="tab" id="tab-home" aria-controls="panel-home" aria-selected="true" tabindex="0" data-screen-key="home">ホーム</button>
-        <button type="button" class="dialog-tab" role="tab" id="tab-records" aria-controls="panel-records" aria-selected="false" tabindex="-1" data-screen-key="records">ログと動画</button>
-        <button type="button" class="dialog-tab" role="tab" id="tab-reflection" aria-controls="panel-reflection" aria-selected="false" tabindex="-1" data-screen-key="reflection">ふり返り</button>
-        <button type="button" class="dialog-tab" role="tab" id="tab-focus" aria-controls="panel-focus" aria-selected="false" tabindex="-1" data-screen-key="focus">時間だけ記録</button>
-        <button type="button" class="dialog-tab" role="tab" id="tab-friends" aria-controls="panel-friends" aria-selected="false" tabindex="-1" data-screen-key="friends">友だち</button>
+      <div class="dialog-tabs" role="tablist" aria-label="アプリ画面の切替">
+        <button type="button" class="dialog-tab" role="tab" id="tab-home" aria-controls="panel-home" aria-selected="false" tabindex="-1" data-screen="home">ホーム</button>
+        <button type="button" class="dialog-tab" role="tab" id="tab-clip" aria-controls="panel-clip" aria-selected="true" data-screen="clip">動画</button>
+        <button type="button" class="dialog-tab" role="tab" id="tab-score" aria-controls="panel-score" aria-selected="false" tabindex="-1" data-screen="score">スコア</button>
+        <button type="button" class="dialog-tab" role="tab" id="tab-records" aria-controls="panel-records" aria-selected="false" tabindex="-1" data-screen="records">ログ</button>
+        <button type="button" class="dialog-tab" role="tab" id="tab-friends" aria-controls="panel-friends" aria-selected="false" tabindex="-1" data-screen="friends">友だち</button>
       </div>
 
-      <figure class="dialog-panel" role="tabpanel" id="panel-home" aria-labelledby="tab-home" data-screen-panel="home">
+      <figure class="dialog-panel" role="tabpanel" id="panel-home" aria-labelledby="tab-home" data-screen-panel="home" hidden>
         <div class="dialog-stage">
           <picture>
-            <source type="image/webp" srcset="/assets/ja-home.webp">
-            <img src="/assets/ja-home.jpg" width="640" height="1392" loading="lazy" fetchpriority="low" decoding="async" alt="FoLogのホーム画面。今日の記録45分、今日の動画2本、25分の撮影開始ボタン">
+            <source srcset="/assets/ja-home.webp" type="image/webp">
+            <img src="/assets/ja-home.jpg" width="640" height="1392" alt="FoLogのホーム画面" loading="lazy">
           </picture>
         </div>
-        <figcaption class="dialog-caption">ホーム：今日の合計時間、目標に対する黄色い目盛り、保存した動画、1タップの開始ボタン。</figcaption>
+        <figcaption class="dialog-caption">今日の勉強時間と動画がひと目でわかるホーム。15・25・50分からすぐ始められる。</figcaption>
+      </figure>
+
+      <figure class="dialog-panel" role="tabpanel" id="panel-clip" aria-labelledby="tab-clip" data-screen-panel="clip">
+        <div class="dialog-stage">
+          <picture>
+            <source srcset="/assets/ja-clip.webp" type="image/webp">
+            <img src="/assets/ja-clip.jpg" width="640" height="1392" alt="FoLogの動画再生画面" loading="lazy">
+          </picture>
+        </div>
+        <figcaption class="dialog-caption"><span class="ib">勉強が終わるとすぐ10秒のタイムラプスに。</span><span class="ib">BGMをつけたり、そのまま共有もできる。</span></figcaption>
+      </figure>
+
+      <figure class="dialog-panel" role="tabpanel" id="panel-score" aria-labelledby="tab-score" data-screen-panel="score" hidden>
+        <div class="dialog-stage">
+          <picture>
+            <source srcset="/assets/ja-score.webp" type="image/webp">
+            <img src="/assets/ja-score.jpg" width="640" height="1392" alt="FoLogのスコア画面" loading="lazy">
+          </picture>
+        </div>
+        <figcaption class="dialog-caption">iPhone内のAIが集中のながれをまとめて、100点満点のスコアで見せてくれる。</figcaption>
       </figure>
 
       <figure class="dialog-panel" role="tabpanel" id="panel-records" aria-labelledby="tab-records" data-screen-panel="records" hidden>
         <div class="dialog-stage">
           <picture>
-            <source type="image/webp" srcset="/assets/ja-records.webp">
-            <img src="/assets/ja-records.jpg" width="640" height="1392" loading="lazy" fetchpriority="low" decoding="async" alt="FoLogのログ画面。7日間の記録グラフと1日ごとの動画サムネイル">
+            <source srcset="/assets/ja-records.webp" type="image/webp">
+            <img src="/assets/ja-records.jpg" width="640" height="1392" alt="FoLogのログ画面" loading="lazy">
           </picture>
         </div>
-        <figcaption class="dialog-caption">ログと動画：直近7日間の合計グラフ、1日まとめ動画のサムネイル、これまでの記録一覧。</figcaption>
-      </figure>
-
-      <figure class="dialog-panel" role="tabpanel" id="panel-reflection" aria-labelledby="tab-reflection" data-screen-panel="reflection" hidden>
-        <div class="dialog-stage">
-          <picture>
-            <source type="image/webp" srcset="/assets/ja-reflection.webp">
-            <img src="/assets/ja-reflection.jpg" width="640" height="1392" loading="lazy" fetchpriority="low" decoding="async" alt="数学20分後のふり返り画面。5段階の手応えスライダーとスコアを見るボタン">
-          </picture>
-        </div>
-        <figcaption class="dialog-caption">ふり返り：5段階の手応えを記録し、端末内AIの集中スコアとあわせて振り返ります。</figcaption>
-      </figure>
-
-      <figure class="dialog-panel" role="tabpanel" id="panel-focus" aria-labelledby="tab-focus" data-screen-panel="focus" hidden>
-        <div class="dialog-stage">
-          <picture>
-            <source type="image/webp" srcset="/assets/ja-focus.webp">
-            <img src="/assets/ja-focus.jpg" width="640" height="1392" loading="lazy" fetchpriority="low" decoding="async" alt="カメラオフで時間だけ記録中の画面。12:51の経過時間、黄色い目盛り、休憩・一時停止・終了ボタン">
-          </picture>
-        </div>
-        <figcaption class="dialog-caption">時間だけ記録：カメラを使わずタイマーのみで集中する画面。休憩・一時停止・終了も迷わず操作。</figcaption>
+        <figcaption class="dialog-caption">直近7日間のグラフと保存した手元動画を一覧でふりかえれる。1日ぶんのまとめもここから。</figcaption>
       </figure>
 
       <figure class="dialog-panel" role="tabpanel" id="panel-friends" aria-labelledby="tab-friends" data-screen-panel="friends" hidden>
         <div class="dialog-stage">
           <picture>
-            <source type="image/webp" srcset="/assets/ja-friends.webp">
-            <img src="/assets/ja-friends.jpg" width="640" height="1392" loading="lazy" fetchpriority="low" decoding="async" alt="FoLogの友だち画面。いま勉強中の2人とグループ「放課後のいつメン」">
+            <source srcset="/assets/ja-friends.webp" type="image/webp">
+            <img src="/assets/ja-friends.jpg" width="640" height="1392" alt="FoLogの友だち画面" loading="lazy">
           </picture>
         </div>
-        <figcaption class="dialog-caption">友だち：いま勉強中の相手や招待制グループを確認。動画は送られず、選んだ記録だけを共有。</figcaption>
+        <figcaption class="dialog-caption">いま勉強している友だちやみんなのログが並ぶ画面。届くのは時間と教科だけ。</figcaption>
       </figure>
     </div>
   </dialog>
