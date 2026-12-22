@@ -7,7 +7,7 @@ enum ScheduleError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notificationsDisabled: String(localized: "Notifications are off. You can allow them in iPhone Settings.")
+        case .notificationsDisabled: String(localized: "Notifications are off. You can allow them in Settings.")
         case .updateFailed: String(localized: "Couldn't update schedule notifications.")
         }
     }

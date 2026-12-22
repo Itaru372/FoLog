@@ -233,6 +233,7 @@ struct GroupDetailView: View {
     @State private var blocking: FriendProfile?
     @State private var reporting: FriendProfile?
     @State private var reportingGroupName = false
+    @State private var containerWidth: CGFloat = 0
     private var previewing: Bool {
         #if DEBUG
         LaunchFlags.isDesignPreview
@@ -242,97 +243,106 @@ struct GroupDetailView: View {
     }
     var body: some View {
         let cards = social.cards.filter { card in members.contains { $0.id == card.user_id } }
+        let wide = containerWidth >= 840
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.xl) {
-                StageCard(padding: Space.lg) {
-                    HStack(spacing: Space.md) {
-                        Text(group.emoji).font(.system(size: 44)).frame(width: 80, height: 80).background(Palette.butter, in: .rect(cornerRadius: Radius.lg))
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(group.name).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
-                            if loaded { Text("Group of \(members.count)").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.75)) }
-                            else if !membersRefreshFailed { ProgressView().tint(.white).accessibilityLabel("Loading") }
+            AdaptiveColumns(width: containerWidth, minimumWidth: 840) {
+                VStack(alignment: .leading, spacing: Space.xl) {
+                    StageCard(padding: Space.lg) {
+                        HStack(spacing: Space.md) {
+                            Text(group.emoji).font(.system(size: 44)).frame(width: 80, height: 80).background(Palette.butter, in: .rect(cornerRadius: Radius.lg))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(group.name).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
+                                if loaded { Text("Group of \(members.count)").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.75)) }
+                                else if !membersRefreshFailed { ProgressView().tint(.white).accessibilityLabel("Loading") }
+                            }
+                            Spacer(minLength: 0)
+                            Menu {
+                                Button("Report Group Name", systemImage: "exclamationmark.bubble") { reportingGroupName = true }
+                            } label: {
+                                Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(.white)
+                                    .frame(width: 44, height: 44).contentShape(.rect)
+                            }.accessibilityLabel("Group menu").disabled(previewing)
+                                .confirmationDialog("Report group name?", isPresented: $reportingGroupName, titleVisibility: .visible) {
+                                    Button("Report") { Task { await social.reportGroupName(group) } }
+                                }
                         }
-                        Spacer(minLength: 0)
-                        Menu {
-                            Button("Report Group Name", systemImage: "exclamationmark.bubble") { reportingGroupName = true }
-                        } label: {
-                            Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(.white)
-                                .frame(width: 44, height: 44).contentShape(.rect)
-                        }.accessibilityLabel("Group menu").disabled(previewing)
+                        let active = members.filter { $0.currentActivity?.countsAsFocusing == true }.count
+                        if loaded, active > 0 {
+                            Label("\(active) focusing now", systemImage: "dot.radiowaves.left.and.right").font(.subheadline.bold())
+                                .foregroundStyle(Palette.yellow).padding(.top, Space.xs)
+                        }
                     }
-                    let active = members.filter { $0.currentActivity?.countsAsFocusing == true }.count
-                    if loaded, active > 0 {
-                        Label("\(active) focusing now", systemImage: "dot.radiowaves.left.and.right").font(.subheadline.bold())
-                            .foregroundStyle(Palette.yellow).padding(.top, Space.xs)
+                    if membersRefreshFailed {
+                        Label("Couldn't refresh members", systemImage: "arrow.clockwise")
+                            .font(.footnote).foregroundStyle(Palette.secondary)
                     }
-                }
-                if membersRefreshFailed {
-                    Label("Couldn't refresh members", systemImage: "arrow.clockwise")
-                        .font(.footnote).foregroundStyle(Palette.secondary)
-                }
-                if !members.isEmpty {
-                    VStack(spacing: 0) {
-                        ForEach(members) { member in
-                            HStack(spacing: Space.sm) {
-                                Button { selectedActivity = member.currentActivity } label: { ProfileAvatar(name: member.display_name, style: member.avatar, activity: member.currentActivity, size: 44) }
-                                    .buttonStyle(TactileSelection()).accessibilityHint("See what this emoji means")
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(member.display_name).font(.headline)
-                                    if let activity = member.currentActivity {
-                                        Text(activity.label).font(.subheadline).foregroundStyle(Palette.interactive)
+                    if !members.isEmpty {
+                        VStack(spacing: 0) {
+                            ForEach(members) { member in
+                                HStack(spacing: Space.sm) {
+                                    Button { selectedActivity = member.currentActivity } label: { ProfileAvatar(name: member.display_name, style: member.avatar, activity: member.currentActivity, size: 44) }
+                                        .buttonStyle(TactileSelection()).accessibilityHint("See what this emoji means")
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(member.display_name).font(.headline)
+                                        if let activity = member.currentActivity {
+                                            Text(activity.label).font(.subheadline).foregroundStyle(Palette.interactive)
+                                        }
                                     }
-                                }
-                                Spacer()
-                                if member.id == social.userID { Text("You").font(.caption).foregroundStyle(Palette.secondary).padding(.trailing, Space.xs) }
-                                else {
-                                    Menu {
-                                        Button("Block", role: .destructive) { blocking = member }
-                                        Button("Report") { reporting = member }
-                                    } label: { Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Palette.secondary).frame(width: 44, height: 44).contentShape(.rect) }
-                                        .accessibilityLabel("\(member.display_name) menu").disabled(previewing)
-                                }
-                            }.padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 10)
-                            if member.id != members.last?.id { Divider().padding(.leading, 70) }
+                                    Spacer()
+                                    if member.id == social.userID { Text("You").font(.caption).foregroundStyle(Palette.secondary).padding(.trailing, Space.xs) }
+                                    else {
+                                        Menu {
+                                            Button("Block", role: .destructive) { blocking = member }
+                                            Button("Report") { reporting = member }
+                                        } label: { Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Palette.secondary).frame(width: 44, height: 44).contentShape(.rect) }
+                                            .accessibilityLabel("\(member.display_name) menu").disabled(previewing)
+                                    }
+                                }.padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 10)
+                                    .confirmationDialog("Block \(member.display_name)?", isPresented: Binding(get: { blocking?.id == member.id }, set: { if !$0 { blocking = nil } }), titleVisibility: .visible) {
+                                        Button("Block", role: .destructive) { Task { await social.block(member); await reload() } }
+                                    } message: { Text("You won't see each other's logs or activity.") }
+                                    .confirmationDialog("Report \(member.display_name)?", isPresented: Binding(get: { reporting?.id == member.id }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
+                                        Button("Report") { Task { await social.report(member) } }
+                                    }
+                                if member.id != members.last?.id { Divider().padding(.leading, 70) }
+                            }
+                        }.background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
+                    }
+                    if let invite {
+                        Card {
+                            Text("Invite Members").font(.title3.bold())
+                            InviteQRCode(invite: invite).frame(maxWidth: .infinity)
+                            Text("Valid for 24 hours and 1 use. Expires after it's used.").font(.footnote).foregroundStyle(Palette.secondary)
+                            ShareLink(item: invite.url) { Label("Send Link", systemImage: "square.and.arrow.up") }.buttonStyle(SolidButton())
                         }
-                    }.background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
+                    }
+                    VStack(spacing: Space.xs) {
+                        Button(working ? String(localized: "Creating invite…") : String(localized: "Invite Members")) {
+                            working = true
+                            Task { do { invite = try await social.createGroupInvite(group.id) } catch { self.error = SocialError.userMessage(for: error) }; working = false }
+                        }.buttonStyle(PrimaryButton()).disabled(working || previewing)
+                        Button("Leave Group", role: .destructive) { leaving = true }.frame(maxWidth: .infinity, minHeight: 44).disabled(working || previewing)
+                            .confirmationDialog("Leave group?", isPresented: $leaving, titleVisibility: .visible) {
+                                Button("Leave Group", role: .destructive) { working = true; Task { if await social.leaveGroup(group.id) { dismiss() }; working = false } }
+                            } message: { Text("You won't see this group's logs or activity. Your own logs will stay saved.") }
+                    }
+                    if let error { Text(error).font(.footnote).foregroundStyle(Palette.secondary) }
                 }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
                 VStack(alignment: .leading, spacing: Space.sm) {
                     Text("Friends' Logs").font(.title3.bold()).accessibilityAddTraits(.isHeader)
                     if loaded && cards.isEmpty { Text("No logs yet").font(.subheadline).foregroundStyle(Palette.secondary) }
                     ForEach(cards) { card in SharedLogCard(card: card, previewing: previewing) }
                 }
-                if let invite {
-                    Card {
-                        Text("Invite Members").font(.title3.bold())
-                        InviteQRCode(invite: invite).frame(maxWidth: .infinity)
-                        Text("Valid for 24 hours and 1 use. Expires after it's used.").font(.footnote).foregroundStyle(Palette.secondary)
-                        ShareLink(item: invite.url) { Label("Send Link", systemImage: "square.and.arrow.up") }.buttonStyle(SolidButton())
-                    }
-                }
-                VStack(spacing: Space.xs) {
-                    Button(working ? String(localized: "Creating invite…") : String(localized: "Invite Members")) {
-                        working = true
-                        Task { do { invite = try await social.createGroupInvite(group.id) } catch { self.error = SocialError.userMessage(for: error) }; working = false }
-                    }.buttonStyle(PrimaryButton()).disabled(working || previewing)
-                    Button("Leave Group", role: .destructive) { leaving = true }.frame(maxWidth: .infinity, minHeight: 44).disabled(working || previewing)
-                }
-                if let error { Text(error).font(.footnote).foregroundStyle(Palette.secondary) }
-            }.padding(.horizontal, Space.lg).padding(.bottom, Space.xl).readableContent()
-        }.background(Palette.background).navigationTitle("Group").navigationBarTitleDisplayMode(.inline)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+            .padding(.horizontal, Space.lg).padding(.bottom, Space.xl)
+            .readableContent(maxWidth: wide ? 1080 : 680)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { containerWidth = $0 }
+        .background(Palette.background).navigationTitle("Group").navigationBarTitleDisplayMode(.inline)
             .task { if previewing { members = social.friends; loaded = true } else { while !Task.isCancelled { await reload(); try? await Task.sleep(for: .seconds(20)) } } }
             .refreshable { if !previewing { await reload() } }
-            .confirmationDialog("Leave group?", isPresented: $leaving, titleVisibility: .visible) {
-                Button("Leave Group", role: .destructive) { working = true; Task { if await social.leaveGroup(group.id) { dismiss() }; working = false } }
-            } message: { Text("You won't see this group's logs or activity. Your own logs will stay saved.") }
-            .confirmationDialog("Block \(blocking?.display_name ?? "")?", isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), titleVisibility: .visible, presenting: blocking) { member in
-                Button("Block", role: .destructive) { Task { await social.block(member); await reload() } }
-            } message: { _ in Text("You won't see each other's logs or activity.") }
-            .confirmationDialog("Report \(reporting?.display_name ?? "")?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible, presenting: reporting) { member in
-                Button("Report") { Task { await social.report(member) } }
-            }
-            .confirmationDialog("Report group name?", isPresented: $reportingGroupName, titleVisibility: .visible) {
-                Button("Report") { Task { await social.reportGroupName(group) } }
-            }
             .alert("Current Activity", isPresented: Binding(get: { selectedActivity != nil }, set: { if !$0 { selectedActivity = nil } })) { Button("OK") { selectedActivity = nil } } message: { Text(String(localized: "\(selectedActivity?.emoji ?? "") \(selectedActivity?.label ?? "")\nAI estimates are approximate.")) }
             .socialAlert()
     }

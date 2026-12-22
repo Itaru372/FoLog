@@ -23,6 +23,7 @@ struct OnboardingView: View {
     @Environment(SocialService.self) private var social
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("dailyGoal") private var dailyGoal = 60
     @AppStorage("weeklyGoal") private var weeklyGoal = 300
     @State private var step = OnboardingStep.intro
@@ -36,9 +37,13 @@ struct OnboardingView: View {
     @State private var paused = false
     @State private var launching = false
     @State private var arrived = false
+    @State private var stageSize = CGSize.zero
     @Namespace private var corner
 
-    private var width: CGFloat { verticalSizeClass == .compact ? 1080 : 640 }
+    private var isWideLandscape: Bool {
+        verticalSizeClass == .compact || (stageSize.width >= 860 && stageSize.width > stageSize.height && !typeSize.isAccessibilitySize)
+    }
+    private var width: CGFloat { isWideLandscape ? 1040 : 640 }
     // A step with nothing entered yet offers to leave it for later instead.
     private var skipping: Bool {
         switch step {
@@ -78,6 +83,7 @@ struct OnboardingView: View {
             .transition(StageShift(direction: direction, reduceMotion: reduceMotion))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { stageSize = $0 }
         .safeAreaInset(edge: .top, spacing: 0) { topBar }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !typing {
@@ -183,7 +189,7 @@ struct OnboardingView: View {
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: dockTitle)
         .padding(.horizontal, Space.xl).padding(.top, Space.xs).padding(.bottom, Space.sm)
-        .readableContent(maxWidth: width)
+        .readableContent(maxWidth: isWideLandscape ? 520 : 640)
         .offset(y: arrived || reduceMotion ? 0 : 110)
         .opacity(arrived ? 1 : 0)
         .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.6, dampingFraction: 0.8).delay(0.2), value: arrived)
@@ -195,7 +201,7 @@ struct OnboardingView: View {
             if launching {
                 Circle().fill(Palette.yellow)
                     .frame(width: 60, height: 60)
-                    .scaleEffect(40)
+                    .scaleEffect(56)
                     .transition(.scale(scale: 0.02))
             }
         }

@@ -6,6 +6,7 @@ enum HomeRoute: Hashable { case todayClips(Date) }
 struct TodayView: View {
     @Environment(FocusCoordinator.self) private var focus
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("preferredFocusMinutes") private var minutes = 25
@@ -17,6 +18,7 @@ struct TodayView: View {
     @State private var showSchedules = false
     @State private var starting = false
     @State private var day = Calendar.current.startOfDay(for: .now)
+    @State private var stageSize = CGSize.zero
     @Namespace private var zoom
 
     let scheduleService: ScheduleService
@@ -29,11 +31,18 @@ struct TodayView: View {
     let onProgressRevealed: (UUID) -> Void
 
     private var verb: String { cameraEnabled ? String(localized: "Record") : String(localized: "Start") }
+    private var isWideLandscape: Bool {
+        verticalSizeClass == .compact || (horizontalSizeClass == .regular && stageSize.width >= 820 && stageSize.width > stageSize.height && !typeSize.isAccessibilitySize)
+    }
+    private var stageMaxWidth: CGFloat {
+        isWideLandscape ? 980 : (horizontalSizeClass == .regular ? 680 : 640)
+    }
 
     var body: some View {
         TodayStage(day: day, goalMinutes: max(1, dailyGoal), pendingSessionID: pendingSessionID,
                    animationID: revealProgress && scenePhase == .active ? pendingSessionID : nil,
                    zoom: zoom, onRevealed: onProgressRevealed)
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { stageSize = $0 }
             .safeAreaInset(edge: .bottom, spacing: 0) { dock }
             .background {
                 StageField(animated: focus.active == nil)
@@ -61,7 +70,7 @@ struct TodayView: View {
                 }
             }
             .toolbarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.dark, for: .tabBar)
+            .toolbarColorScheme(horizontalSizeClass == .compact ? .dark : nil, for: .tabBar)
             .toolbarVisibility(path.isEmpty ? .visible : .hidden, for: .tabBar)
             .sheet(isPresented: $showSettings) { SettingsView().fologSheet() }
             .sheet(isPresented: $showSchedules) { SchedulesView(service: scheduleService) }
@@ -76,10 +85,11 @@ struct TodayView: View {
     // The lens and the shutter float over the stage as one glass group.
     private var dock: some View {
         GlassEffectContainer {
-            let layout = verticalSizeClass == .compact
-                ? AnyLayout(HStackLayout(spacing: Space.sm)) : AnyLayout(VStackLayout(spacing: Space.sm))
+            let layout = isWideLandscape
+                ? AnyLayout(HStackLayout(spacing: horizontalSizeClass == .regular ? Space.md : Space.sm))
+                : AnyLayout(VStackLayout(spacing: Space.sm))
             layout {
-                FocusDurationPicker(minutes: $minutes)
+                FocusDurationPicker(minutes: $minutes, height: isWideLandscape ? 60 : 56)
                 Button {
                     startSession()
                 } label: {
@@ -96,7 +106,10 @@ struct TodayView: View {
                     .accessibilityLabel(String(localized: "\(verb) · \(DurationCopy.minutes(minutes))")).accessibilityIdentifier("startFocus")
             }
         }
-        .padding(.horizontal, Space.lg).padding(.top, Space.xs).padding(.bottom, Space.sm).readableContent()
+        .padding(.horizontal, horizontalSizeClass == .regular ? Space.xl : Space.lg)
+        .padding(.top, Space.xs)
+        .padding(.bottom, horizontalSizeClass == .regular ? Space.lg : Space.sm)
+        .readableContent(maxWidth: stageMaxWidth)
     }
 
     private func startSession() {
@@ -121,6 +134,7 @@ private struct TodayStage: View {
     let zoom: Namespace.ID
     let onRevealed: (UUID) -> Void
     @Query private var started: [FocusSession]
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -140,43 +154,62 @@ private struct TodayStage: View {
         let totalSeconds = sessions.reduce(0) { $0 + $1.activeSeconds }
         let pendingSeconds = sessions.first { $0.id == pendingSessionID }?.activeSeconds ?? 0
         let compact = verticalSizeClass == .compact
+        let regular = horizontalSizeClass == .regular
         GeometryReader { proxy in
+            let wideLandscape = !compact && regular && proxy.size.width >= 820 && proxy.size.width > proxy.size.height && !typeSize.isAccessibilitySize
+            let stageWidth: CGFloat = wideLandscape ? 980 : (regular ? 680 : .infinity)
             ScrollView {
-                let layout = compact
-                    ? AnyLayout(HStackLayout(alignment: .bottom, spacing: Space.xl))
-                    : AnyLayout(VStackLayout(alignment: .leading, spacing: Space.md))
+                let layout = (compact || wideLandscape)
+                    ? AnyLayout(HStackLayout(alignment: .bottom, spacing: wideLandscape ? 40 : Space.xl))
+                    : AnyLayout(VStackLayout(alignment: .leading, spacing: regular ? Space.xl : Space.md))
                 layout {
                     TodayCounter(day: day, totalSeconds: totalSeconds, goalMinutes: goalMinutes,
                                  pendingSeconds: pendingSeconds, animationID: animationID, compact: compact,
+                                 maxWidth: wideLandscape ? 500 : nil,
                                  onRevealed: onRevealed)
                     if !compact { Spacer(minLength: 0) }
-                    clipArea(clips: clips, state: sessions.first?.clipState, compact: compact)
+                    clipArea(clips: clips, state: sessions.first?.clipState, compact: compact, regular: regular, wideLandscape: wideLandscape)
                 }
-                .padding(.horizontal, Space.xl).padding(.top, compact ? Space.sm : Space.xl).padding(.bottom, Space.sm)
-                .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: .topLeading)
+                .padding(.horizontal, Space.xl)
+                .padding(.top, compact ? Space.sm : (regular ? 36 : Space.xl))
+                .padding(.bottom, regular ? Space.lg : Space.sm)
+                .frame(maxWidth: stageWidth, minHeight: proxy.size.height, alignment: wideLandscape ? .center : .topLeading)
+                .frame(maxWidth: .infinity, alignment: .top)
             }
             .scrollBounceBehavior(.basedOnSize).scrollIndicators(.hidden)
         }
     }
 
-    @ViewBuilder private func clipArea(clips: [FocusSession], state: String?, compact: Bool) -> some View {
+    @ViewBuilder private func clipArea(clips: [FocusSession], state: String?, compact: Bool, regular: Bool, wideLandscape: Bool) -> some View {
         if let clip = clips.first {
             NavigationLink(value: HomeRoute.todayClips(day)) {
-                HStack(alignment: .bottom, spacing: Space.md) {
-                    if !compact {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("Today's Clips").font(.headline).foregroundStyle(.white.opacity(0.75))
-                                .fixedSize(horizontal: false, vertical: true)
-                            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                Text("\(clips.count) clips").font(.display(34))
-                                Image(systemName: "chevron.right").font(.headline.weight(.heavy)).foregroundStyle(.white.opacity(0.6))
-                            }
-                        }
-                        Spacer(minLength: 0)
+                let printHeight: CGFloat = (compact || typeSize.isAccessibilitySize) ? 104 : (regular ? 216 : 176)
+                let clipTitle = VStack(alignment: .leading, spacing: 0) {
+                    Text("Today's Clips").font(.headline).foregroundStyle(.white.opacity(0.75))
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("\(clips.count) clips").font(.display(34))
+                        Image(systemName: "chevron.right").font(.headline.weight(.heavy)).foregroundStyle(.white.opacity(0.6))
                     }
-                    ClipPrint(url: clip.thumbnailURL, height: compact || typeSize.isAccessibilitySize ? 104 : 176, stacked: clips.count > 1)
-                        .matchedTransitionSource(id: HomeRoute.todayClips(day), in: zoom)
-                        .padding(.trailing, 6).padding(.bottom, 4)
+                }
+                let printView = ClipPrint(url: clip.thumbnailURL, height: printHeight, stacked: clips.count > 1)
+                    .matchedTransitionSource(id: HomeRoute.todayClips(day), in: zoom)
+                    .padding(.trailing, 6).padding(.bottom, 4)
+                Group {
+                    if wideLandscape {
+                        VStack(alignment: .trailing, spacing: Space.lg) {
+                            printView
+                            clipTitle
+                        }
+                    } else {
+                        HStack(alignment: .bottom, spacing: Space.md) {
+                            if !compact {
+                                clipTitle
+                                Spacer(minLength: 0)
+                            }
+                            printView
+                        }
+                    }
                 }.contentShape(.rect)
             }.buttonStyle(TactileSelection())
                 .accessibilityLabel("Today's clips, \(clips.count) clips")
@@ -200,6 +233,7 @@ private struct TodayCounter: View {
     let pendingSeconds: Double
     let animationID: UUID?
     let compact: Bool
+    var maxWidth: CGFloat? = nil
     let onRevealed: (UUID) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -232,7 +266,7 @@ private struct TodayCounter: View {
             FocusMeter(progress: seconds / goalSeconds)
         }
         .foregroundStyle(.white)
-        .frame(maxWidth: compact ? 420 : .infinity, alignment: .leading)
+        .frame(maxWidth: maxWidth ?? (compact ? 420 : .infinity), alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Today's focus")
         .accessibilityValue(reachedGoal ? String(localized: "\(counterValue) \(counterUnit), goal met") : String(localized: "\(counterValue) \(counterUnit), goal \(DurationCopy.minutes(goalMinutes))"))
@@ -336,13 +370,20 @@ struct SessionSetupView: View {
 // The camera fills the screen; the timer and controls float over it as glass.
 struct FocusRoomView: View {
     @Environment(FocusCoordinator.self) private var focus
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
     @State private var showCamera = true
     @State private var confirmFinish = false
+    @State private var roomSize = CGSize.zero
 
     private var paused: Bool { focus.isPaused || focus.isResting }
+    private var isRegular: Bool { horizontalSizeClass == .regular }
+    private var isWideLandscape: Bool {
+        verticalSizeClass == .compact || (isRegular && roomSize.width >= 780 && roomSize.width > roomSize.height && !typeSize.isAccessibilitySize)
+    }
     private var status: String { focus.isResting ? String(localized: "On Break") : focus.isPaused ? String(localized: "Paused") : String(localized: "Recording") }
     private var subjectLabel: String? {
         guard let subject = focus.active?.clipSubject, subject != .unknown else { return nil }
@@ -353,39 +394,36 @@ struct FocusRoomView: View {
         @Bindable var focus = focus
         ZStack {
             backdrop
-            Group {
-                if verticalSizeClass == .compact {
+            VStack(spacing: Space.md) {
+                topBar
+                notices.frame(maxWidth: isRegular ? 560 : .infinity)
+                Spacer(minLength: 0)
+                if isWideLandscape {
                     HStack(alignment: .bottom, spacing: Space.xl) {
-                        VStack(alignment: .leading, spacing: Space.sm) {
-                            topBar
-                            notices
-                            Spacer(minLength: 0)
-                            FocusClockFace(size: 72)
-                        }
-                        controls.frame(maxWidth: 380)
+                        FocusClockFace(size: isRegular ? 116 : 72)
+                            .frame(maxWidth: isRegular ? 520 : .infinity, alignment: .leading)
+                        if isRegular { Spacer(minLength: 0) }
+                        controls.frame(maxWidth: isRegular ? 420 : 380)
                     }
                 } else {
                     VStack(spacing: Space.md) {
-                        topBar
-                        notices
-                        Spacer(minLength: 0)
-                        FocusClockFace(size: 108)
+                        FocusClockFace(size: isRegular ? 128 : 108)
                         controls
                     }
+                    .frame(maxWidth: isRegular ? 640 : .infinity)
                 }
             }
-            .padding(.horizontal, Space.lg).padding(.vertical, Space.sm)
+            .padding(.horizontal, isRegular ? Space.xl : Space.lg)
+            .padding(.vertical, isRegular ? Space.md : Space.sm)
             .frame(maxWidth: 1080)
         }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { roomSize = $0 }
         .foregroundStyle(.white)
         // Large content stays reachable: the timer is display type, and controls keep labels.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .preferredColorScheme(.dark)
         .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: paused)
         .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: focus.awaySince != nil)
-        .confirmationDialog("End session?", isPresented: $confirmFinish, titleVisibility: .visible) {
-            Button("Save & End") { focus.finish() }
-        }
         .alert("Notice", isPresented: Binding(get: { focus.errorMessage != nil }, set: { if !$0 { focus.errorMessage = nil } })) {
             Button("OK") { focus.errorMessage = nil }
         } message: { Text(focus.errorMessage ?? "") }
@@ -429,7 +467,7 @@ struct FocusRoomView: View {
     @ViewBuilder private var notices: some View {
         if focus.awaySince != nil { FocusReturnCard() }
         if focus.thermalPaused && !paused {
-            RoomNotice(text: String(localized: "iPhone is warm, so camera and AI are paused. Your time is still recording.")) { EmptyView() }
+            RoomNotice(text: String(localized: "Device is warm, so camera and AI are paused. Your time is still recording.")) { EmptyView() }
         } else if focus.active?.clipState == "unavailable" && !paused {
             RoomNotice(text: String(localized: "Camera unavailable. Your time is still recording.")) {
                 Button("Open Settings") {
@@ -469,6 +507,9 @@ struct FocusRoomView: View {
                     .sensoryFeedback(.impact(weight: .medium, intensity: 0.8), trigger: paused)
                 Button { confirmFinish = true } label: { RoomAction(title: "End", symbol: "stop.fill") }
                     .buttonStyle(.plain).accessibilityIdentifier("finishFocus")
+                    .confirmationDialog("End session?", isPresented: $confirmFinish, titleVisibility: .visible) {
+                        Button("Save & End") { focus.finish() }
+                    }
             }
         }
     }
