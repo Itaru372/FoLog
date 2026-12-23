@@ -29,7 +29,7 @@ private struct AuthSession: Codable {
 
     func loadReactionChoices() async {
         guard let account = userID, !supportsMoreReactions,
-              let data = try? await request("/rest/v1/rpc/supports_more_reactions", method: "POST", object: [:], account: account),
+              let data = try? await request("/rest/v1/rpc/supports_more_reactions_v2", method: "POST", object: [:], account: account),
               userID == account else { return }
         supportsMoreReactions = (try? decoder.decode(Bool.self, from: data)) == true
     }
@@ -228,6 +228,7 @@ private struct AuthSession: Codable {
         let version = UUID()
         refreshVersion = version
         await refreshProfile()
+        await loadReactionChoices()
         guard userID == account, refreshVersion == version, !Task.isCancelled else { return }
         do {
             let reactionSnapshot = reactionVersion
@@ -241,8 +242,14 @@ private struct AuthSession: Codable {
             var newReactions: [UUID: CardReaction] = [:]
             if !newCards.isEmpty {
                 struct OwnReaction: Decodable { let card_id: UUID; let emoji: CardReaction }
-                let ids = newCards.map { $0.id.uuidString }.joined(separator: ",")
-                let data = try await request("/rest/v1/reactions?select=card_id,emoji&user_id=eq.\(account)&card_id=in.(\(ids))")
+                let ids = newCards.map { $0.id.uuidString }
+                let data: Data
+                if supportsMoreReactions {
+                    data = try await request("/rest/v1/rpc/own_reactions_v2", method: "POST", object: ["card_ids": ids], account: account)
+                } else {
+                    let filter = ids.joined(separator: ",")
+                    data = try await request("/rest/v1/reactions?select=card_id,emoji&user_id=eq.\(account)&card_id=in.(\(filter))", account: account)
+                }
                 for row in try decoder.decode([OwnReaction].self, from: data) { newReactions[row.card_id] = row.emoji }
             }
             let friendData = try await friendDataTask
@@ -639,7 +646,13 @@ private struct AuthSession: Codable {
         if next == previous { return false }
         reactionVersion = UUID()
         defer { reactionVersion = UUID() }
-        if let next {
+        if supportsMoreReactions {
+            _ = try await request("/rest/v1/rpc/set_card_reaction_v2", method: "POST", object: [
+                "target_card": card.id.uuidString,
+                "reaction": next.map { $0.rawValue as Any } ?? NSNull(),
+                "expected_reaction": previous.map { $0.rawValue as Any } ?? NSNull()
+            ], account: account)
+        } else if let next {
             _ = try await request("/rest/v1/reactions", method: "POST", object: ["card_id": card.id.uuidString, "user_id": account.uuidString, "emoji": next.rawValue], account: account, upsert: true)
         } else {
             let emoji = reaction.rawValue.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? reaction.rawValue

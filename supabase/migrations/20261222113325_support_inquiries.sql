@@ -23,4 +23,3 @@ alter table public.support_inquiries enable row level security;
 
 -- Public roles cannot read or write directly; submissions go through the submit-support Edge Function.
 revoke all on table public.support_inquiries from anon, authenticated;
-grant select, insert, update, delete on table public.support_inquiries to service_role;
