@@ -717,6 +717,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FoLog/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = FoLog;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Used to record study timelapses, detect subjects on device, take profile photos, and scan invite QR codes. Videos stay private unless you share them.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Used to save your study timelapses to Photos.";
 				INFOPLIST_KEY_NSScreenCaptureUsageDescription = "Checks your screen on device while you use other apps during focus sessions. Images are never saved or uploaded.";
@@ -749,6 +750,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FoLog/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = FoLog;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Used to record study timelapses, detect subjects on device, take profile photos, and scan invite QR codes. Videos stay private unless you share them.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Used to save your study timelapses to Photos.";
 				INFOPLIST_KEY_NSScreenCaptureUsageDescription = "Checks your screen on device while you use other apps during focus sessions. Images are never saved or uploaded.";
