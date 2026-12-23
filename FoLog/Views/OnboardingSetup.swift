@@ -343,7 +343,10 @@ struct GoalDial: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let pitch: CGFloat = 24
 
-    init(minutes: Binding<Int>, stops: [Int]) {
+    let settingsPeriod: GoalPeriod?
+
+    init(minutes: Binding<Int>, stops: [Int], settingsPeriod: GoalPeriod? = nil) {
+        self.settingsPeriod = settingsPeriod
         _minutes = minutes
         self.stops = stops
         _centered = State(initialValue: minutes.wrappedValue)
@@ -387,12 +390,19 @@ struct GoalDial: View {
         }
         .frame(height: 64)
         .glass()
+        .background {
+            if settingsPeriod != nil { Capsule().fill(Palette.night) }
+        }
+        .environment(\.colorScheme, .dark)
         .sensoryFeedback(.selection, trigger: minutes)
         .onChange(of: centered) { _, stop in
             if let stop, stop != minutes { minutes = stop }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Daily goal")
+        .onChange(of: minutes) { _, value in
+            if centered != value { centered = value }
+        }
+        .accessibilityLabel(settingsPeriod == .weekly ? Text("Weekly goal") : Text("Daily goal"))
         .accessibilityValue(OnboardingGoal.spoken(minutes))
         .accessibilityAdjustableAction { direction in
             guard let index = stops.firstIndex(of: minutes) else { return }
@@ -400,7 +410,7 @@ struct GoalDial: View {
             withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { centered = next }
             minutes = next
         }
-        .accessibilityIdentifier("onboardingGoal")
+        .accessibilityIdentifier(settingsPeriod == nil ? "onboardingGoal" : "settingsGoalDial")
     }
 }
 

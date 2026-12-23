@@ -57,6 +57,7 @@ struct FriendsView: View {
                 }
             }
         }
+        .task(id: social.userID) { if !previewing { await social.loadReactionChoices() } }
         // Restarts after signing in, so the list is current without a manual pull.
         .task(id: social.userID) { guard social.userID != nil, !previewing else { return }; while !Task.isCancelled { await social.refresh(); try? await Task.sleep(for: .seconds(20)) } }
         .fullScreenCover(isPresented: $showInvite) { FriendInviteView() }
@@ -103,13 +104,19 @@ struct FriendsView: View {
                         ForEach(active) { friend in
                             VStack(spacing: 6) {
                                 Button { selectedActivity = friend.currentActivity } label: {
-                                    ProfileAvatar(name: friend.display_name, style: friend.avatar, activity: friend.currentActivity, size: 68)
+                                    ProfileAvatar(name: friend.display_name, style: friend.avatar, size: 68)
                                         .environment(\.colorScheme, .light)
                                         .padding(4).overlay(Circle().strokeBorder(Palette.yellow, lineWidth: 3))
-                                }.buttonStyle(TactileSelection()).accessibilityHint("See what this emoji means")
+                                }.buttonStyle(TactileSelection())
+                                    .accessibilityLabel(friend.currentActivity.map { String(localized: "\(friend.display_name), \($0.label)") } ?? friend.display_name)
+                                    .accessibilityHint("See what this emoji means")
                                 Text(friend.display_name).font(.subheadline.bold()).lineLimit(1)
-                                Text(friend.currentActivity?.label ?? "").font(.caption.weight(.semibold))
-                                    .foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+                                if let activity = friend.currentActivity {
+                                    HStack(spacing: 4) {
+                                        Text(activity.emoji).accessibilityHidden(true)
+                                        Text(activity.label)
+                                    }.font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.9)).lineLimit(1)
+                                }
                             }.frame(minWidth: 84)
                         }
                     }.padding(.top, Space.xs).padding(.trailing, Space.xs)
@@ -139,7 +146,7 @@ struct FriendsView: View {
                     ForEach(social.groups) { group in
                         NavigationLink { GroupDetailView(group: group) } label: {
                             VStack(alignment: .leading, spacing: Space.xs) {
-                                Text(group.emoji).font(.system(size: 30)).frame(width: 56, height: 56)
+                                GroupIcon(emoji: group.emoji, size: 56)
                                     .background(Palette.butter, in: .rect(cornerRadius: Radius.md))
                                 Text(group.name).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -159,7 +166,7 @@ struct FriendsView: View {
         let responding = respondingGroups.contains(invitation.group_id)
         return VStack(alignment: .leading, spacing: Space.sm) {
             HStack(spacing: 12) {
-                Text(invitation.emoji).font(.system(size: 26)).frame(width: 48, height: 48)
+                GroupIcon(emoji: invitation.emoji, size: 48)
                     .background(Palette.butter, in: .rect(cornerRadius: Radius.md)).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(invitation.name).font(.headline).lineLimit(2)
@@ -323,17 +330,30 @@ struct SharedLogCard: View {
         else { content.modifier(DoubleTapLike { await send(.heart, toggling: false) }) }
     }
 
+    // Keep targets still under the finger when a send changes the ranking.
+    @State private var choices: [CardReaction] = []
+
     private var reactionPicker: some View {
+        let current = social.ownReactions[card.id]
+        let ranked = choices.isEmpty ? social.reactionChoices : choices
+        var quick = Array(ranked.prefix(4))
+        if let current, !quick.contains(current) { quick[3] = current }
+        let more = ranked.filter { !quick.contains($0) }
+        return reactionBar(quick, more: more)
+    }
+
+    private func reactionBar(_ quick: [CardReaction], more: [CardReaction]) -> some View {
         HStack(spacing: Space.xs) {
-            ForEach(CardReaction.allCases, id: \.self) { reaction in
+            ForEach(quick, id: \.self) { reaction in
                 let selected = social.ownReactions[card.id] == reaction
                 Button { Task { await send(reaction) } } label: {
-                    Group {
+                    HStack(spacing: 2) {
                         if reaction == .heart {
                             Image(systemName: selected ? "heart.fill" : "heart").font(.body.bold())
                                 .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                         }
-                        else { Text(reaction.rawValue).font(.title3) }
+                        else { Text(reaction.rawValue).font(.system(size: 21)) }
+                        if selected { Image(systemName: "xmark").font(.system(size: 10, weight: .bold)) }
                     }
                     .foregroundStyle(selected ? Palette.onYellow : Palette.ink)
                     .frame(maxWidth: .infinity, minHeight: 44)
@@ -344,8 +364,23 @@ struct SharedLogCard: View {
                     .accessibilityHint(selected ? String(localized: "Remove") : String(localized: "Send reaction"))
                     .accessibilityAddTraits(selected ? .isSelected : [])
             }
+            if !more.isEmpty {
+                Menu {
+                    ForEach(more, id: \.self) { reaction in
+                        Button { Task { await send(reaction) } } label: {
+                            Text(reaction.rawValue + " " + reaction.label)
+                        }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis").foregroundStyle(Palette.ink)
+                        .frame(width: 44, height: 44).contentShape(Circle())
+                }.accessibilityLabel("More reactions")
+            }
         }
         .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: social.ownReactions[card.id])
+        .onAppear { choices = previewing ? CardReaction.allCases : social.reactionChoices }
+        .onChange(of: social.supportsMoreReactions) { choices = social.reactionChoices }
+        .sensoryFeedback(.selection, trigger: social.ownReactions[card.id])
         .padding(4).background(Palette.background, in: Capsule())
         .accessibilityElement(children: .contain).accessibilityLabel("Choose a reaction")
         .disabled(previewing || social.reactingCardIDs.contains(card.id))

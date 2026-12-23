@@ -17,10 +17,36 @@ enum SharedActivity: String, Codable, CaseIterable {
     } }
 }
 enum CardReaction: String, Codable, CaseIterable {
-    case heart = "❤️", applause = "👏", sprout = "🌱", sparkle = "✨"
+    case heart = "❤️", celebrate = "🎉", perfect = "💯", surprised = "😳", smile = "🙂"
+    case fire = "🔥", hands = "🫶", applause = "👏", moved = "🥹", handshake = "🤝", sprout = "🌱", sparkle = "✨"
+
+    static let original: [Self] = [.heart, .applause, .sprout, .sparkle]
+
+    static func ranked(_ choices: [Self], history: [String]) -> [Self] {
+        let counts = history.reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
+        // Stable sort preserves the curated order for unused choices.
+        return choices.sorted {
+            let lhs = counts[$0.rawValue, default: 0], rhs = counts[$1.rawValue, default: 0]
+            if lhs != rhs { return lhs > rhs }
+            return (history.firstIndex(of: $0.rawValue) ?? .max) < (history.firstIndex(of: $1.rawValue) ?? .max)
+        }
+    }
 
     var label: String {
-        switch self { case .heart: String(localized: "Like"); case .applause: String(localized: "Clap"); case .sprout: String(localized: "Sprout"); case .sparkle: String(localized: "Sparkle") }
+        switch self {
+        case .celebrate: String(localized: "Celebrate")
+        case .surprised: String(localized: "Surprised")
+        case .smile: String(localized: "Smile")
+        case .fire: String(localized: "On fire")
+        case .hands: String(localized: "Heart hands")
+        case .moved: String(localized: "Moved")
+        case .perfect: String(localized: "Full marks")
+        case .handshake: String(localized: "Handshake")
+        case .heart: String(localized: "Like")
+        case .applause: String(localized: "Clap")
+        case .sprout: String(localized: "Sprout")
+        case .sparkle: String(localized: "Sparkle")
+        }
     }
 }
 struct FriendGroup: Codable, Identifiable, Hashable {

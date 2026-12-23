@@ -17,9 +17,10 @@ async function user(n, query) {
 async function count() { return Number((await db.query('select count(*) from public.reactions')).rows[0].count); }
 (async () => {
   try {
-    await db.exec("create role anon nologin; create role authenticated nologin; create schema auth; create table auth.users(id uuid primary key,aud text,role text); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth to authenticated");
+    await db.exec("create role service_role nologin; create role anon nologin; create role authenticated nologin; create schema auth; create table auth.users(id uuid primary key,aud text,role text); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth to authenticated");
     const root = path.resolve(__dirname, '../migrations');
     for (const file of fs.readdirSync(root).filter(x => x.endsWith('.sql')).sort()) await db.exec(fs.readFileSync(path.join(root,file),'utf8'));
+    await db.exec(fs.readFileSync(path.join(__dirname, "groups.sql"), "utf8"));
     for (const n of [1,2,3,4,5]) {
       await db.query('insert into auth.users(id) values($1)',[id(n)]);
       await db.query('insert into public.profiles(id) values($1)',[id(n)]);
@@ -28,6 +29,12 @@ async function count() { return Number((await db.query('select count(*) from pub
     await db.query("insert into public.shared_cards(id,user_id,duration_seconds,subject,completed_at) values($1,$2,1500,'math',now())",[id(9),id(2)]);
     const like = `select public.set_card_like('${id(9)}',true)`;
     const unlike = `select public.set_card_like('${id(9)}',false)`;
+    assert.equal((await user(1,'select public.supports_more_reactions() as supported')).rows[0].supported,true);
+    for (const emoji of ['🎉','😳','🙂','🔥','🫶','🥹','💯','🤝']) {
+      await user(1,`insert into public.reactions(card_id,user_id,emoji) values('${id(9)}','${id(1)}','${emoji}')`);
+      await user(1,`delete from public.reactions where card_id='${id(9)}' and user_id='${id(1)}' and emoji='${emoji}'`);
+      assert.equal(await count(),0);
+    }
     await user(1,like); await user(1,like);
     assert.equal(await count(),1,'double tap must be idempotent');
     await user(3,like);

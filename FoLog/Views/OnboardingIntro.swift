@@ -563,17 +563,15 @@ private struct IntroFriend: View {
                 .background(color, in: Circle())
                 .padding(5).overlay { Circle().strokeBorder(Palette.yellow, lineWidth: 4) }
                 .background { if live && shown >= 1 { PresenceRipple() } }
-                .overlay(alignment: .bottomTrailing) {
-                    Text(activity.emoji).font(.system(size: size * 0.26))
-                        .frame(width: size * 0.42, height: size * 0.42)
-                        .background(.white, in: Circle())
-                }
             Text(name).font(.headline)
             // Glass is put in and taken out rather than faded: its label does not follow an opacity of zero.
             ZStack {
                 if speaking {
-                    Text(activity.label).font(.caption.bold())
-                        .padding(.horizontal, 14).padding(.vertical, 8)
+                    HStack(spacing: 4) {
+                        Text(activity.emoji).accessibilityHidden(true)
+                        Text(activity.label)
+                    }.font(.caption.bold())
+                        .padding(.horizontal, 10).padding(.vertical, 8)
                         .glass()
                         .transition(.scale(scale: 0.5).combined(with: .opacity))
                 }

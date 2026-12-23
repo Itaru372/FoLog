@@ -135,7 +135,7 @@ struct RecordsView: View {
         let total = values.reduce(0, +)
         let maximum = max(1, values.max() ?? 0)
         return StageCard {
-            let goal = Text("Goal \(DurationCopy.minutes(weeklyGoal))").font(.footnote.bold()).foregroundStyle(.white.opacity(0.7))
+            let goal = Text(DurationCopy.goalStatus(minutes: weeklyGoal, elapsed: total * 60)).font(.footnote.bold()).foregroundStyle(.white.opacity(0.7))
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Last 7 Days").font(.headline).fixedSize()

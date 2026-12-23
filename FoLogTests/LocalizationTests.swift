@@ -45,6 +45,17 @@ final class LocalizationTests: XCTestCase {
         }
     }
 
+    func testGoalProgressShowsRemainingTimeUntilFullyReached() {
+        XCTAssertEqual(DurationCopy.goalStatus(minutes: 60, elapsed: 0),
+                       String(localized: "Goal \(DurationCopy.hoursAndMinutes(60))"))
+        XCTAssertEqual(DurationCopy.goalStatus(minutes: 60, elapsed: 1201),
+                       String(localized: "\(DurationCopy.minutes(40)) left"))
+        XCTAssertEqual(DurationCopy.goalStatus(minutes: 60, elapsed: 3599.5),
+                       String(localized: "\(DurationCopy.seconds(1)) left"))
+        XCTAssertEqual(DurationCopy.goalStatus(minutes: 60, elapsed: 3600), String(localized: "Goal met"))
+        XCTAssertEqual(DurationCopy.goalStatus(minutes: 60, elapsed: 3900), String(localized: "Goal met"))
+    }
+
     func testBundleContainsEnglishAndJapaneseResourcesWithEnglishDefault() throws {
         let bundle = Bundle.main
         XCTAssertEqual(bundle.infoDictionary?["CFBundleDevelopmentRegion"] as? String, "en")

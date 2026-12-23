@@ -24,6 +24,22 @@ private struct AuthSession: Codable {
     private var initialProfileSync: Task<Void, Error>?
     private var savingProfile = false
     private var refreshVersion = UUID()
+    private(set) var supportsMoreReactions = false
+    private static func historyKey(_ account: UUID) -> String { "folog.reactionHistory.\(account)" }
+
+    func loadReactionChoices() async {
+        guard let account = userID, !supportsMoreReactions,
+              let data = try? await request("/rest/v1/rpc/supports_more_reactions", method: "POST", object: [:], account: account),
+              userID == account else { return }
+        supportsMoreReactions = (try? decoder.decode(Bool.self, from: data)) == true
+    }
+
+    var reactionChoices: [CardReaction] {
+        guard let userID else { return CardReaction.original }
+        let history = defaults.stringArray(forKey: Self.historyKey(userID)) ?? []
+        return CardReaction.ranked(supportsMoreReactions ? CardReaction.allCases : CardReaction.original, history: history)
+    }
+
     private var reactionVersion = UUID()
     private(set) var ownReactions: [UUID: CardReaction] = [:]
     private(set) var reactingCardIDs = Set<UUID>()
@@ -368,6 +384,12 @@ private struct AuthSession: Codable {
         else { return false }
         return (try? decoder.decode(Bool.self, from: data)) == true
     }
+    func supportsMultipleGroupEmoji() async -> Bool {
+        guard userID != nil,
+              let data = try? await request("/rest/v1/rpc/supports_multiple_group_emoji", method: "POST", object: [:])
+        else { return false }
+        return (try? decoder.decode(Bool.self, from: data)) == true
+    }
     func groupMembers(_ id: UUID) async throws -> [FriendProfile] {
         let data = try await request("/rest/v1/rpc/group_members", method: "POST", object: ["target_group": id.uuidString])
         return try decoder.decode([FriendProfile].self, from: data)
@@ -618,12 +640,17 @@ private struct AuthSession: Codable {
         reactionVersion = UUID()
         defer { reactionVersion = UUID() }
         if let next {
-            _ = try await request("/rest/v1/reactions", method: "POST", object: ["card_id": card.id.uuidString, "user_id": account.uuidString, "emoji": next.rawValue], upsert: true)
+            _ = try await request("/rest/v1/reactions", method: "POST", object: ["card_id": card.id.uuidString, "user_id": account.uuidString, "emoji": next.rawValue], account: account, upsert: true)
         } else {
             let emoji = reaction.rawValue.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? reaction.rawValue
-            _ = try await request("/rest/v1/reactions?card_id=eq.\(card.id)&user_id=eq.\(account)&emoji=eq.\(emoji)", method: "DELETE")
+            _ = try await request("/rest/v1/reactions?card_id=eq.\(card.id)&user_id=eq.\(account)&emoji=eq.\(emoji)", method: "DELETE", account: account)
         }
         guard userID == account else { return false }
+        if let next {
+            let key = Self.historyKey(account)
+            let recent = defaults.stringArray(forKey: key) ?? []
+            defaults.set([next.rawValue] + Array(recent.prefix(31)), forKey: key)
+        }
         ownReactions[card.id] = next
         if let index = cards.firstIndex(where: { $0.id == card.id }) {
             cards[index].reactions = max(0, cards[index].reactions + (previous == nil ? 1 : 0) - (next == nil ? 1 : 0))
@@ -668,6 +695,7 @@ private struct AuthSession: Codable {
         guard userID == account else { return }
         clearSession()
         defaults.removeObject(forKey: Self.presenceKey(account))
+        defaults.removeObject(forKey: Self.historyKey(account))
         do {
             let jobs = try context.fetch(FetchDescriptor<ShareJob>())
             let pending = jobs.filter { queuedCard($0)?.user_id == account }
@@ -688,6 +716,7 @@ private struct AuthSession: Codable {
     }
     private func clearSession() {
         if storesSession { deleteStoredSession() }
+        supportsMoreReactions = false
         session = nil; userID = nil; friends = []; cards = []; groups = []; groupInvitations = []; ownReactions = [:]; inviteCode = nil; incomingInvite = nil; sharePresence = false
         refreshFailed = false; hasLoadedFeed = false; profileSyncFailed = false
         shareChecks.removeAll(); shareStatusCache.removeAll()
