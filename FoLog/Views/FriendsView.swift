@@ -3,6 +3,7 @@ import SwiftUI
 struct FriendsView: View {
     @Environment(SocialService.self) private var social
     @Environment(FocusCoordinator.self) private var focus
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showInvite = false
     @State private var showCreateGroup = false
     @State private var selectedActivity: SharedActivity?
@@ -45,6 +46,7 @@ struct FriendsView: View {
                     }
                 }.padding(.horizontal, Space.lg).padding(.top, Space.xs).padding(.bottom, Space.xl)
                     .readableContent(maxWidth: signedIn ? 1080 : 640)
+                    .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: social.hasLoadedFeed)
             }
         }.background(Palette.background).navigationTitle("Friends").refreshable { if !previewing { await social.refresh() } }
         .toolbar {
@@ -114,6 +116,8 @@ struct FriendsView: View {
                 }.scrollIndicators(.hidden).scrollClipDisabled()
             }
         }
+        .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: active.map(\.id))
+        .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: social.friends.map(\.id))
     }
 
     private var groups: some View {
@@ -147,6 +151,8 @@ struct FriendsView: View {
                 }
             }
         }
+        .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: social.groups)
+        .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: social.groupInvitations)
     }
 
     private func groupInvitation(_ invitation: GroupInvitation) -> some View {
@@ -231,6 +237,7 @@ struct SocialSignIn: View {
 // Everyone you are connected to, with the rarely used actions tucked in a menu.
 struct FriendListView: View {
     @Environment(SocialService.self) private var social
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var blocking: FriendProfile?
     @State private var reporting: FriendProfile?
     private var previewing: Bool {
@@ -268,6 +275,7 @@ struct FriendListView: View {
                     if friend.id != social.friends.last?.id { Divider().padding(.leading, 70) }
                 }
             }.background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
+                .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: social.friends.map(\.id))
                 .padding(.horizontal, Space.lg).padding(.vertical, Space.xs).readableContent()
         }
         .background(Palette.background).navigationTitle("\(social.friends.count) friends").navigationBarTitleDisplayMode(.inline)
@@ -280,6 +288,7 @@ struct SharedLogCard: View {
     let card: FriendCard
     let previewing: Bool
     @Environment(SocialService.self) private var social
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var reactionFailed = false
     private var isOwnCard: Bool { social.userID == card.user_id }
 
@@ -300,6 +309,8 @@ struct SharedLogCard: View {
                 }
             }
             Text("\(card.reactions) reactions").font(.caption.weight(.semibold)).foregroundStyle(Palette.secondary)
+                .contentTransition(.numericText())
+                .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: card.reactions)
             if !isOwnCard { reactionPicker }
             if reactionFailed {
                 Text("Couldn't update reaction").font(.footnote).foregroundStyle(Palette.secondary)
@@ -318,7 +329,10 @@ struct SharedLogCard: View {
                 let selected = social.ownReactions[card.id] == reaction
                 Button { Task { await send(reaction) } } label: {
                     Group {
-                        if reaction == .heart { Image(systemName: selected ? "heart.fill" : "heart").font(.body.bold()) }
+                        if reaction == .heart {
+                            Image(systemName: selected ? "heart.fill" : "heart").font(.body.bold())
+                                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                        }
                         else { Text(reaction.rawValue).font(.title3) }
                     }
                     .foregroundStyle(selected ? Palette.onYellow : Palette.ink)
@@ -331,6 +345,7 @@ struct SharedLogCard: View {
                     .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+        .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: social.ownReactions[card.id])
         .padding(4).background(Palette.background, in: Capsule())
         .accessibilityElement(children: .contain).accessibilityLabel("Choose a reaction")
         .disabled(previewing || social.reactingCardIDs.contains(card.id))
@@ -348,10 +363,13 @@ struct FriendInviteView: View {
     @Environment(SocialService.self) private var social
     @Environment(\.dismiss) private var dismiss
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var code = ""
     @State private var page: Page = .home
+    @State private var navigatingBack = false
     @State private var showScanner = false
     @State private var working = false
+    @State private var shouldClose = false
     @SwiftUI.FocusState private var enteringCode: Bool
     private enum Page { case home, invite, code }
     private var previewing: Bool {
@@ -369,56 +387,76 @@ struct FriendInviteView: View {
         switch page { case .home: String(localized: "Add Friend"); case .invite: String(localized: "My QR"); case .code: String(localized: "Enter Code") }
     }
     var body: some View {
-        SocialDialogFrame(title: title, back: page == .home ? nil : { enteringCode = false; page = .home }) {
-            switch page {
-            case .home:
-                // Side by side in the same room: one shows, the other reads.
-                HStack(spacing: 10) {
-                    Button { page = .invite; if social.inviteCode == nil && !previewing { makeInvite() } } label: {
-                        SocialDialogTile(title: "Show QR", symbol: "qrcode")
-                    }.accessibilityIdentifier("showFriendQR")
-                    Button { showScanner = true } label: { SocialDialogTile(title: "Scan QR", symbol: "qrcode.viewfinder") }
-                        .accessibilityIdentifier("scanFriendQR")
-                }
-                Button { page = .code } label: { SocialDialogRow(title: "Enter Code", symbol: "keyboard") }
-                    .accessibilityIdentifier("enterInviteCode")
-            case .invite:
-                if let invite = displayedInvite {
-                    if verticalSizeClass == .compact {
-                        HStack(spacing: 12) {
-                            InviteQRCode(invite: invite).frame(width: 112, height: 112)
-                            VStack(spacing: 8) {
-                                inviteActions(invite)
-                                refreshInviteButton
-                            }
+        let pageTransition = SocialDialogMotion.pageTransition(back: navigatingBack, reduceMotion: reduceMotion)
+        SocialDialogFrame(title: title, back: page == .home ? nil : { navigate(to: .home, back: true) }, closingRequested: shouldClose) {
+            ZStack(alignment: .top) {
+                switch page {
+                case .home:
+                    VStack(spacing: 14) {
+                        // Side by side in the same room: one shows, the other reads.
+                        HStack(spacing: 10) {
+                            Button { navigate(to: .invite); if social.inviteCode == nil && !previewing { makeInvite() } } label: {
+                                SocialDialogTile(title: "Show QR", symbol: "qrcode")
+                            }.buttonStyle(TactileSelection()).accessibilityIdentifier("showFriendQR")
+                            Button { showScanner = true } label: { SocialDialogTile(title: "Scan QR", symbol: "qrcode.viewfinder") }
+                                .buttonStyle(TactileSelection()).accessibilityIdentifier("scanFriendQR")
                         }
-                    } else {
-                        InviteQRCode(invite: invite).frame(maxWidth: .infinity).frame(maxHeight: 220)
-                        inviteActions(invite)
+                        Button { navigate(to: .code) } label: { SocialDialogRow(title: "Enter Code", symbol: "keyboard") }
+                            .buttonStyle(TactileSelection()).accessibilityIdentifier("enterInviteCode")
                     }
-                } else if working {
-                    ProgressView().frame(maxWidth: .infinity).padding()
+                    .transition(pageTransition)
+                case .invite:
+                    VStack(spacing: 14) {
+                        if let invite = displayedInvite {
+                            if verticalSizeClass == .compact {
+                                HStack(spacing: 12) {
+                                    InviteQRCode(invite: invite).frame(width: 112, height: 112)
+                                    VStack(spacing: 8) {
+                                        inviteActions(invite)
+                                        refreshInviteButton
+                                    }
+                                }
+                            } else {
+                                InviteQRCode(invite: invite).frame(maxWidth: .infinity).frame(maxHeight: 220)
+                                inviteActions(invite)
+                            }
+                        } else if working {
+                            ProgressView().frame(maxWidth: .infinity).padding()
+                        }
+                        if verticalSizeClass != .compact || displayedInvite == nil { refreshInviteButton }
+                    }
+                    .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: displayedInvite != nil)
+                    .transition(pageTransition)
+                case .code:
+                    VStack(spacing: 14) {
+                        TextField("Code or link", text: $code)
+                            .font(.system(.title3, design: .monospaced, weight: .bold))
+                            .textInputAutocapitalization(.characters).autocorrectionDisabled().submitLabel(.done)
+                            .focused($enteringCode).onSubmit { enteringCode = false }
+                            .padding(18).background(Palette.surface, in: .rect(cornerRadius: Radius.md))
+                            .accessibilityIdentifier("inviteCodeField")
+                        if SocialInvite.parse(code)?.kind == .group {
+                            Label("Group invite", systemImage: "person.3.fill").font(.subheadline).foregroundStyle(Palette.secondary)
+                                .transition(.opacity)
+                        }
+                        Button(working ? String(localized: "Checking…") : SocialInvite.parse(code)?.kind == .group ? String(localized: "Join Group") : String(localized: "Add Friend")) { accept() }
+                            .buttonStyle(SocialDialogAction()).disabled(SocialInvite.parse(code) == nil || working || previewing)
+                            .accessibilityIdentifier("acceptInviteCode")
+                    }
+                    .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: SocialInvite.parse(code)?.kind)
+                    .transition(pageTransition)
                 }
-                if verticalSizeClass != .compact || displayedInvite == nil { refreshInviteButton }
-            case .code:
-                TextField("Code or link", text: $code)
-                    .font(.system(.title3, design: .monospaced, weight: .bold))
-                    .textInputAutocapitalization(.characters).autocorrectionDisabled().submitLabel(.done)
-                    .focused($enteringCode).onSubmit { enteringCode = false }
-                    .padding(18).background(Palette.surface, in: .rect(cornerRadius: Radius.md))
-                    .accessibilityIdentifier("inviteCodeField")
-                if SocialInvite.parse(code)?.kind == .group {
-                    Label("Group invite", systemImage: "person.3.fill").font(.subheadline).foregroundStyle(Palette.secondary)
-                }
-                Button(working ? String(localized: "Checking…") : SocialInvite.parse(code)?.kind == .group ? String(localized: "Join Group") : String(localized: "Add Friend")) { accept() }
-                    .buttonStyle(SocialDialogAction()).disabled(SocialInvite.parse(code) == nil || working || previewing)
-                    .accessibilityIdentifier("acceptInviteCode")
             }
         }
         .fullScreenCover(isPresented: $showScanner) {
-            QRScannerSheet { code = $0.url.absoluteString; page = .code }
+            QRScannerSheet { code = $0.url.absoluteString; navigate(to: .code) }
         }
         .socialAlert("Check this code")
+    }
+    private func navigate(to next: Page, back: Bool = false) {
+        enteringCode = false
+        navigatingBack = back
+        withAnimation(reduceMotion ? nil : SocialDialogMotion.page) { page = next }
     }
     private func inviteActions(_ invite: SocialInvite) -> some View {
         VStack(spacing: 10) {
@@ -438,8 +476,7 @@ struct FriendInviteView: View {
         Task {
             let accepted = await social.accept(invite); working = false
             if accepted {
-                var transaction = Transaction(animation: nil); transaction.disablesAnimations = true
-                withTransaction(transaction) { dismiss() }
+                shouldClose = true
             }
         }
     }

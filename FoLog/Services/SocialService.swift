@@ -469,8 +469,9 @@ private struct AuthSession: Codable {
         do {
             let jobs = try context.fetch(FetchDescriptor<ShareJob>())
             guard !jobs.contains(where: { matches($0, identity: identity) }) else { return }
+            let sharedSubject = (Subject(rawValue: session.plannedSubject) ?? .unknown).sharedRawValue
             let card = SharedCard(id: session.id, user_id: identity.account, duration_seconds: Int(session.activeSeconds),
-                                  subject: session.plannedSubject, completed_at: endedAt)
+                                  subject: sharedSubject, completed_at: endedAt)
             let job = ShareJob(sessionID: identity.cardID, payload: try encoder.encode(card))
             context.insert(job)
             do { try context.save() }

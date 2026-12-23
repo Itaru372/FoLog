@@ -6,6 +6,7 @@ struct CreateGroupView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(filter: #Predicate<FocusSession> { $0.state == "finished" }, sort: \FocusSession.startedAt, order: .reverse)
     private var sessions: [FocusSession]
     @State private var name = ""
@@ -13,10 +14,14 @@ struct CreateGroupView: View {
     @State private var customEmojiSupported = false
     @State private var customEmoji = ""
     @State private var page: Page = .overview
+    @State private var navigatingBack = false
     @State private var emojiPage = 0
+    @State private var emojiPagingBack = false
     @State private var friendPage = 0
+    @State private var friendPagingBack = false
     @State private var selected = Set<UUID>()
     @State private var working = false
+    @State private var shouldClose = false
     @SwiftUI.FocusState private var enteringText: Bool
     private enum Page { case overview, name, emoji, customEmoji, friends }
     private var previewing: Bool {
@@ -49,38 +54,51 @@ struct CreateGroupView: View {
     private var friendPageCount: Int { max(1, (social.friends.count + pageSize - 1) / pageSize) }
     private var emojiPageCount: Int { max(1, (emojis.count + emojiPageSize - 1) / emojiPageSize) }
     var body: some View {
-        SocialDialogFrame(title: title, back: page == .overview ? nil : { goBack() }) {
-            switch page {
-            case .overview: overview
-            case .name:
-                TextField("Group Name", text: $name)
-                    .focused($enteringText).submitLabel(.done).onSubmit { goBack() }
-                    .padding(18).background(Palette.surface, in: .rect(cornerRadius: 18))
-                    .accessibilityIdentifier("groupNameField")
-                    .onChange(of: name) { name = String(name.prefix(30)) }
-                Button("Done") { goBack() }.buttonStyle(SocialDialogAction()).accessibilityIdentifier("finishGroupName")
-            case .emoji: emojiPicker
-            case .customEmoji:
-                TextField("Emoji", text: $customEmoji)
-                    .font(.largeTitle).multilineTextAlignment(.center).focused($enteringText)
-                    .autocorrectionDisabled().submitLabel(.done)
-                    .padding(18).background(Palette.surface, in: .rect(cornerRadius: 18))
-                    .accessibilityIdentifier("customGroupEmoji")
-                    .onChange(of: customEmoji) {
-                        if let value = customEmoji.last(where: { $0.isGroupEmoji }) {
-                            emoji = String(value); customEmoji = String(value)
-                        } else if !customEmoji.isEmpty { customEmoji = "" }
+        let pageTransition = SocialDialogMotion.pageTransition(back: navigatingBack, reduceMotion: reduceMotion)
+        SocialDialogFrame(title: title, back: page == .overview ? nil : { goBack() }, closingRequested: shouldClose) {
+            ZStack(alignment: .top) {
+                switch page {
+                case .overview:
+                    overview.transition(pageTransition)
+                case .name:
+                    VStack(spacing: 14) {
+                        TextField("Group Name", text: $name)
+                            .focused($enteringText).submitLabel(.done).onSubmit { goBack() }
+                            .padding(18).background(Palette.surface, in: .rect(cornerRadius: 18))
+                            .accessibilityIdentifier("groupNameField")
+                            .onChange(of: name) { name = String(name.prefix(30)) }
+                        Button("Done") { goBack() }.buttonStyle(SocialDialogAction()).accessibilityIdentifier("finishGroupName")
                     }
-                    .onSubmit { enteringText = false; page = .overview }
-                Button("Done") { enteringText = false; page = .overview }
-                    .buttonStyle(SocialDialogAction()).accessibilityIdentifier("finishGroupEmoji")
-            case .friends: friendPicker
+                    .transition(pageTransition)
+                case .emoji:
+                    emojiPicker.transition(pageTransition)
+                case .customEmoji:
+                    VStack(spacing: 14) {
+                        TextField("Emoji", text: $customEmoji)
+                            .font(.largeTitle).multilineTextAlignment(.center).focused($enteringText)
+                            .autocorrectionDisabled().submitLabel(.done)
+                            .padding(18).background(Palette.surface, in: .rect(cornerRadius: 18))
+                            .accessibilityIdentifier("customGroupEmoji")
+                            .onChange(of: customEmoji) {
+                                if let value = customEmoji.last(where: { $0.isGroupEmoji }) {
+                                    emoji = String(value); customEmoji = String(value)
+                                } else if !customEmoji.isEmpty { customEmoji = "" }
+                            }
+                            .onSubmit { navigate(to: .overview, back: true) }
+                        Button("Done") { navigate(to: .overview, back: true) }
+                            .buttonStyle(SocialDialogAction()).accessibilityIdentifier("finishGroupEmoji")
+                    }
+                    .transition(pageTransition)
+                case .friends:
+                    friendPicker.transition(pageTransition)
+                }
             }
         }
         .task {
             if !previewing { customEmojiSupported = await social.supportsCustomGroupEmoji() }
         }
         .sensoryFeedback(.selection, trigger: emoji)
+        .sensoryFeedback(.selection, trigger: selected)
         .onChange(of: compact) { friendPage = 0; emojiPage = 0 }
         .onChange(of: social.friends.count) { friendPage = min(friendPage, friendPageCount - 1) }
         .onChange(of: emojis) { emojiPage = min(emojiPage, emojiPageCount - 1) }
@@ -91,7 +109,7 @@ struct CreateGroupView: View {
         VStack(spacing: 14) {
             let layout = compact ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 6))
             layout {
-                Button { page = .emoji } label: {
+                Button { navigate(to: .emoji) } label: {
                     Text(emoji).font(.system(size: compact ? 38 : 52)).frame(width: compact ? 70 : 104, height: compact ? 70 : 104)
                         .background(Palette.butter, in: .rect(cornerRadius: compact ? 22 : 32))
                         .overlay(alignment: .bottomTrailing) {
@@ -99,31 +117,34 @@ struct CreateGroupView: View {
                                 .frame(width: 30, height: 30).background(Palette.cobalt, in: Circle())
                                 .overlay(Circle().strokeBorder(Palette.background, lineWidth: 2)).offset(x: 6, y: 6)
                         }
-                }.accessibilityLabel("Choose Emoji").accessibilityIdentifier("chooseGroupEmoji").accessibilityValue(emoji)
-                Button { page = .name } label: {
+                }.buttonStyle(TactileSelection()).accessibilityLabel("Choose Emoji").accessibilityIdentifier("chooseGroupEmoji").accessibilityValue(emoji)
+                Button { navigate(to: .name) } label: {
                     HStack(spacing: 6) {
                         Text(name.isEmpty ? String(localized: "Group Name") : name).font(.title3.bold()).lineLimit(2).multilineTextAlignment(.center)
                             .foregroundStyle(name.isEmpty ? Palette.secondary : Palette.ink)
                         Image(systemName: "pencil").font(.footnote.bold()).foregroundStyle(Palette.secondary)
                     }.frame(maxWidth: compact ? .infinity : nil, minHeight: 48, alignment: compact ? .leading : .center)
                         .padding(.horizontal, Space.xs).contentShape(.rect)
-                }.accessibilityIdentifier("editGroupName")
+                }.buttonStyle(TactileSelection()).accessibilityIdentifier("editGroupName")
             }
-            Button { page = .friends } label: {
+            Button { navigate(to: .friends) } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "person.2.fill").frame(width: 24).foregroundStyle(Palette.interactive)
                     Text(selected.isEmpty ? String(localized: "Choose Friends") : String(localized: "\(selected.count) selected")).font(.body.weight(.semibold))
+                        .contentTransition(.numericText())
                     Spacer(minLength: 4)
                     HStack(spacing: -8) {
                         ForEach(social.friends.filter { selected.contains($0.id) }.prefix(3)) { friend in
                             ProfileAvatar(name: friend.display_name, style: friend.avatar, size: 28)
                                 .overlay(Circle().strokeBorder(Palette.background, lineWidth: 1.5))
+                                .transition(.scale(scale: 0.6).combined(with: .opacity))
                         }
                     }.accessibilityHidden(true)
+                        .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: selected)
                     Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Palette.secondary)
                 }.padding(16).frame(minHeight: 54).background(Palette.surface.opacity(0.7), in: .rect(cornerRadius: Radius.md))
                     .contentShape(.rect(cornerRadius: Radius.md))
-            }.accessibilityIdentifier("chooseGroupFriends")
+            }.buttonStyle(TactileSelection()).accessibilityIdentifier("chooseGroupFriends")
                 .accessibilityLabel(selected.isEmpty ? String(localized: "Choose Friends") : String(localized: "Choose Friends, \(selected.count) selected"))
             Button(working ? String(localized: "Creating…") : String(localized: "Create")) { create() }
                 .buttonStyle(SocialDialogAction())
@@ -132,52 +153,82 @@ struct CreateGroupView: View {
         }
     }
     private var emojiPicker: some View {
-        VStack(spacing: 12) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 10) {
-                ForEach(Array(emojis.dropFirst(min(emojiPage, emojiPageCount - 1) * emojiPageSize).prefix(emojiPageSize)), id: \.self) { value in
-                    Button { emoji = value; page = .overview } label: {
-                        Text(value).font(.title).frame(maxWidth: .infinity, minHeight: 54)
-                            .background(emoji == value ? Palette.yellow : Palette.surface.opacity(0.7), in: .rect(cornerRadius: 18))
-                    }.accessibilityLabel(value).accessibilityAddTraits(emoji == value ? .isSelected : [])
+        let emojiTransition = SocialDialogMotion.pageTransition(back: emojiPagingBack, reduceMotion: reduceMotion)
+        return VStack(spacing: 12) {
+            ZStack(alignment: .top) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 10) {
+                    ForEach(Array(emojis.dropFirst(min(emojiPage, emojiPageCount - 1) * emojiPageSize).prefix(emojiPageSize)), id: \.self) { value in
+                        Button { emoji = value; navigate(to: .overview, back: true) } label: {
+                            Text(value).font(.title).frame(maxWidth: .infinity, minHeight: 54)
+                                .background(emoji == value ? Palette.yellow : Palette.surface.opacity(0.7), in: .rect(cornerRadius: 18))
+                        }.buttonStyle(TactileSelection()).accessibilityLabel(value).accessibilityAddTraits(emoji == value ? .isSelected : [])
+                    }
                 }
+                .id(emojiPage)
+                .transition(emojiTransition)
             }
-            SocialPageControls(page: $emojiPage, count: emojiPageCount)
+            SocialPageControls(page: $emojiPage, count: emojiPageCount) { next in
+                emojiPagingBack = next < emojiPage
+                withAnimation(reduceMotion ? nil : SocialDialogMotion.page) { emojiPage = next }
+            }
             if allowsCustomEmoji {
-                Button { customEmoji = ""; page = .customEmoji } label: {
+                Button { customEmoji = ""; navigate(to: .customEmoji) } label: {
                     SocialDialogRow(title: "Type Emoji", symbol: "face.smiling")
-                }.accessibilityIdentifier("enterCustomGroupEmoji")
+                }.buttonStyle(TactileSelection()).accessibilityIdentifier("enterCustomGroupEmoji")
             }
         }
     }
     private var friendPicker: some View {
-        VStack(spacing: 12) {
+        let friendTransition = SocialDialogMotion.pageTransition(back: friendPagingBack, reduceMotion: reduceMotion)
+        return VStack(spacing: 12) {
             if social.friends.isEmpty {
                 Text("No friends yet").foregroundStyle(Palette.secondary).frame(maxWidth: .infinity, minHeight: 54)
+            } else {
+                ZStack(alignment: .top) {
+                    VStack(spacing: 12) {
+                        ForEach(Array(social.friends.dropFirst(min(friendPage, friendPageCount - 1) * pageSize).prefix(pageSize))) { friend in
+                            let included = selected.contains(friend.id)
+                            Button {
+                                withAnimation(reduceMotion ? nil : SocialDialogMotion.selection) {
+                                    if included { selected.remove(friend.id) }
+                                    else if selected.count < 29 { selected.insert(friend.id) }
+                                }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    ProfileAvatar(name: friend.display_name, style: friend.avatar, size: 36).accessibilityHidden(true)
+                                    Text(friend.display_name).font(.headline).lineLimit(2)
+                                    Spacer()
+                                    Image(systemName: included ? "checkmark.circle.fill" : "circle")
+                                        .font(.title2).foregroundStyle(included ? Palette.onYellow : Palette.interactive)
+                                        .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                                }.foregroundStyle(included ? Palette.onYellow : Palette.ink)
+                                    .padding(.horizontal, 14).padding(.vertical, 9).frame(minHeight: 54)
+                                    .background(included ? Palette.yellow : Palette.surface.opacity(0.7), in: .rect(cornerRadius: Radius.md))
+                                    .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: included)
+                            }.buttonStyle(TactileSelection()).accessibilityLabel(friend.display_name).accessibilityAddTraits(included ? .isSelected : [])
+                                .disabled(!included && selected.count >= 29)
+                        }
+                    }
+                    .id(friendPage)
+                    .transition(friendTransition)
+                }
             }
-            ForEach(Array(social.friends.dropFirst(min(friendPage, friendPageCount - 1) * pageSize).prefix(pageSize))) { friend in
-                let included = selected.contains(friend.id)
-                Button {
-                    if included { selected.remove(friend.id) }
-                    else if selected.count < 29 { selected.insert(friend.id) }
-                } label: {
-                    HStack(spacing: 12) {
-                        ProfileAvatar(name: friend.display_name, style: friend.avatar, size: 36).accessibilityHidden(true)
-                        Text(friend.display_name).font(.headline).lineLimit(2)
-                        Spacer()
-                        Image(systemName: included ? "checkmark.circle.fill" : "circle")
-                            .font(.title2).foregroundStyle(included ? Palette.onYellow : Palette.interactive)
-                    }.foregroundStyle(included ? Palette.onYellow : Palette.ink)
-                        .padding(.horizontal, 14).padding(.vertical, 9).frame(minHeight: 54)
-                        .background(included ? Palette.yellow : Palette.surface.opacity(0.7), in: .rect(cornerRadius: Radius.md))
-                }.buttonStyle(TactileSelection()).accessibilityLabel(friend.display_name).accessibilityAddTraits(included ? .isSelected : [])
-                    .disabled(!included && selected.count >= 29)
+            SocialPageControls(page: $friendPage, count: friendPageCount) { next in
+                friendPagingBack = next < friendPage
+                withAnimation(reduceMotion ? nil : SocialDialogMotion.page) { friendPage = next }
             }
-            SocialPageControls(page: $friendPage, count: friendPageCount)
-            Button(selected.isEmpty ? String(localized: "Done") : String(localized: "Done (\(selected.count))")) { page = .overview }
+            Button(selected.isEmpty ? String(localized: "Done") : String(localized: "Done (\(selected.count))")) { navigate(to: .overview, back: true) }
+                .contentTransition(.numericText())
+                .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: selected.count)
                 .buttonStyle(SocialDialogAction()).accessibilityIdentifier("finishGroupFriends")
         }
     }
-    private func goBack() { enteringText = false; page = page == .customEmoji ? .emoji : .overview }
+    private func navigate(to next: Page, back: Bool = false) {
+        enteringText = false
+        navigatingBack = back
+        withAnimation(reduceMotion ? nil : SocialDialogMotion.page) { page = next }
+    }
+    private func goBack() { navigate(to: page == .customEmoji ? .emoji : .overview, back: true) }
     private func create() {
         working = true; social.errorMessage = nil
         Task {
@@ -185,8 +236,7 @@ struct CreateGroupView: View {
             let result = await social.createGroup(name: name.trimmingCharacters(in: .whitespacesAndNewlines), emoji: emoji, friends: selected.intersection(currentFriends))
             working = false
             if result != nil {
-                var transaction = Transaction(animation: nil); transaction.disablesAnimations = true
-                withTransaction(transaction) { dismiss() }
+                shouldClose = true
             }
         }
     }
@@ -201,7 +251,7 @@ enum GroupEmojiChoices {
         for subject in subjects {
             let value: String? = switch subject {
             case .english: "🔤"; case .math: "📐"; case .japanese: "📖"; case .science: "🔬"
-            case .social: "🌏"; case .programming: "💻"; case .creative: "🎨"; case .other, .unknown: nil
+            case .social: "🌏"; case .programming: "💻"; case .creative: "🎨"; case .study, .other, .unknown: nil
             }
             if let value, !result.contains(value) { result.append(value) }
         }
@@ -222,6 +272,7 @@ struct GroupDetailView: View {
     let group: FriendGroup
     @Environment(SocialService.self) private var social
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var members: [FriendProfile] = []
     @State private var invite: SocialInvite?
     @State private var error: String?
@@ -340,6 +391,9 @@ struct GroupDetailView: View {
             .readableContent(maxWidth: wide ? 1080 : 680)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { containerWidth = $0 }
+        .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: loaded)
+        .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: members.map(\.id))
+        .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: invite != nil)
         .background(Palette.background).navigationTitle("Group").navigationBarTitleDisplayMode(.inline)
             .task { if previewing { members = social.friends; loaded = true } else { while !Task.isCancelled { await reload(); try? await Task.sleep(for: .seconds(20)) } } }
             .refreshable { if !previewing { await reload() } }
