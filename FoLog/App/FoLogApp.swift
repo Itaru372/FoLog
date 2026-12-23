@@ -5,6 +5,9 @@ import SwiftData
     @State private var focus = FocusCoordinator()
     @State private var social = SocialService()
     @State private var modelInstaller = AIModelInstaller()
+    #if DEBUG
+    @State private var demo = DemoMode.shared
+    #endif
     private let container: Result<ModelContainer, Error>
     private let scheduleService = ScheduleService()
 
@@ -14,12 +17,31 @@ import SwiftData
     }
     var body: some Scene {
         WindowGroup {
+            #if DEBUG
+            switch demo.containerResult {
+            case .success(let activeContainer):
+                RootView(scheduleService: scheduleService)
+                    .id(demo.revision)
+                    .environment(focus).environment(social).environment(modelInstaller)
+                    .modelContainer(activeContainer)
+                    .fontDesign(.rounded).tint(Palette.interactive).foregroundStyle(Palette.ink)
+                    .task(id: demo.revision) {
+                        if demo.isActive {
+                            if !social.isDemoActive { social.activateDemoMode() }
+                            await demo.ensureSeededIfNeeded()
+                        }
+                    }
+            case .failure:
+                ContentUnavailableView("Couldn't open logs", systemImage: "externaldrive.badge.exclamationmark", description: Text("Check available storage and reopen the app. Your logs were not deleted."))
+            }
+            #else
             switch container {
             case .success(let container):
                 RootView(scheduleService: scheduleService).environment(focus).environment(social).environment(modelInstaller).modelContainer(container).fontDesign(.rounded).tint(Palette.interactive).foregroundStyle(Palette.ink)
             case .failure:
                 ContentUnavailableView("Couldn't open logs", systemImage: "externaldrive.badge.exclamationmark", description: Text("Check available storage and reopen the app. Your logs were not deleted."))
             }
+            #endif
         }
     }
 }

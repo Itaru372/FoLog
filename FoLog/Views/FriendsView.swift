@@ -16,7 +16,14 @@ struct FriendsView: View {
         false
         #endif
     }
-    private var signedIn: Bool { social.userID != nil || previewing }
+    private var demoing: Bool {
+        #if DEBUG
+        social.isDemoActive
+        #else
+        false
+        #endif
+    }
+    private var signedIn: Bool { social.userID != nil || previewing || demoing }
 
     var body: some View {
         GeometryReader { geometry in
@@ -30,7 +37,7 @@ struct FriendsView: View {
                             Label("Couldn't sync profile", systemImage: "person.crop.circle.badge.exclamationmark")
                                 .font(.footnote).foregroundStyle(Palette.secondary)
                         }
-                        if social.hasLoadedFeed || previewing {
+                        if social.hasLoadedFeed || previewing || demoing {
                             AdaptiveColumns(width: geometry.size.width) {
                                 VStack(alignment: .leading, spacing: 28) { nowStage; groups }
                                     .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -48,7 +55,12 @@ struct FriendsView: View {
                     .readableContent(maxWidth: signedIn ? 1080 : 640)
                     .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: social.hasLoadedFeed)
             }
-        }.background(Palette.background).navigationTitle("Friends").refreshable { if !previewing { await social.refresh() } }
+        }.background(Palette.background).navigationTitle("Friends").refreshable {
+            #if DEBUG
+            if demoing { social.shuffleDemoFriends(); return }
+            #endif
+            if !previewing { await social.refresh() }
+        }
         .toolbar {
             if signedIn {
                 ToolbarItem(placement: .primaryAction) {
@@ -114,13 +126,15 @@ struct FriendsView: View {
                                 if let activity = friend.currentActivity {
                                     HStack(spacing: 4) {
                                         Text(activity.emoji).accessibilityHidden(true)
-                                        Text(activity.label)
+                                        Text(activity.label).contentTransition(.opacity)
                                     }.font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.9)).lineLimit(1)
                                 }
                             }.frame(minWidth: 84)
+                                .transition(.scale(scale: 0.85).combined(with: .opacity))
                         }
                     }.padding(.top, Space.xs).padding(.trailing, Space.xs)
                 }.scrollIndicators(.hidden).scrollClipDisabled()
+                    .animation(.snappy(duration: 0.45), value: active.map { "\($0.id):\($0.currentActivity?.rawValue ?? "")" })
             }
         }
         .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: active.map(\.id))

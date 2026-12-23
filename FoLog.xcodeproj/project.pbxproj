@@ -10,6 +10,7 @@
 		0026C2E19B6AD09B9ACEC4DE /* FoLogApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3E1521EAD22A8AD4CF84E27 /* FoLogApp.swift */; };
 		005D05498D61DBBD631D3F91 /* FocusCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E7F52967CEC806978158C63 /* FocusCoordinator.swift */; };
 		00894298B520A2AA19A069F1 /* FoLogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF81E3D252FB11D11BF88359 /* FoLogTests.swift */; };
+		05F0C8082C598D84CE091BC6 /* DemoMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = F145ADE1A248A48D1B44BDD8 /* DemoMode.swift */; };
 		08AAF9FF139F01F9F5C7880F /* SchedulesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3B8C22FEEE897553B4C589E /* SchedulesView.swift */; };
 		0CBB1E732B4EDDEA00AE0409 /* SocialSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EE1D08E9CABB56D723F72B /* SocialSupport.swift */; };
 		0CD3FE3EB4FA923FA3B16BC6 /* ClipCaption.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D947273206FD581CF6CA09F /* ClipCaption.swift */; };
@@ -207,6 +208,7 @@
 		E5B29DC64FADE2BB6A11B10D /* FocusGuardModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusGuardModels.swift; sourceTree = "<group>"; };
 		EBF649F5384896EE4B0AC7BF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F009F9BF089C44C9F85AA54E /* AIModelInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIModelInstaller.swift; sourceTree = "<group>"; };
+		F145ADE1A248A48D1B44BDD8 /* DemoMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoMode.swift; sourceTree = "<group>"; };
 		F61DA33AE526319A73547371 /* Backend.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Backend.json; sourceTree = "<group>"; };
 		FE70CBE3751106386F8CFFC1 /* FocusReminderService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusReminderService.swift; sourceTree = "<group>"; };
 		FF81E3D252FB11D11BF88359 /* FoLogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoLogTests.swift; sourceTree = "<group>"; };
@@ -361,6 +363,7 @@
 				2CBE4F9530C0BF2BD40F1C0F /* CameraService.swift */,
 				52E3C926F23F86689A6610E2 /* ClipAudioSession.swift */,
 				BA62994313AFD5CFD3692664 /* ClipPreviewFixture.swift */,
+				F145ADE1A248A48D1B44BDD8 /* DemoMode.swift */,
 				4E7F52967CEC806978158C63 /* FocusCoordinator.swift */,
 				058039823AB10D199557E08C /* FocusLiveActivityService.swift */,
 				FE70CBE3751106386F8CFFC1 /* FocusReminderService.swift */,
@@ -604,6 +607,7 @@
 				261BA0B009F3BB8DD5F1DB72 /* ClipPlayerView.swift in Sources */,
 				C8E41600A3DF0E90EEBDB160 /* ClipPreviewFixture.swift in Sources */,
 				35E746CEF2451342FDBDD649 /* ClipViews.swift in Sources */,
+				05F0C8082C598D84CE091BC6 /* DemoMode.swift in Sources */,
 				4A894EAF9FEE2F6BCC999C1A /* DoubleTapLike.swift in Sources */,
 				0026C2E19B6AD09B9ACEC4DE /* FoLogApp.swift in Sources */,
 				FF0415C33E4EE8F0F3C16E19 /* FoLogIntents.swift in Sources */,

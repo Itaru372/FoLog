@@ -3,8 +3,8 @@ import SwiftData
 
 // One schema and one container for the app and its in-process App Intents.
 @MainActor enum FoLogStore {
-    static let container: Result<ModelContainer, Error> = Result {
-        #if DEBUG
+    #if DEBUG
+    static let productionContainer: Result<ModelContainer, Error> = Result {
         let testing = LaunchFlags.isUITesting
         let previewing = LaunchFlags.isDesignPreview
         if testing { UserDefaults.standard.set(false, forKey: "onboarded") }
@@ -64,8 +64,11 @@ import SwiftData
             try container.mainContext.save()
         }
         return container
-        #else
-        return try ModelContainer(for: FocusSession.self, DeskObservation.self, FocusSchedule.self, ShareJob.self)
-        #endif
     }
+    static var container: Result<ModelContainer, Error> { DemoMode.shared.containerResult }
+    #else
+    static let container: Result<ModelContainer, Error> = Result {
+        return try ModelContainer(for: FocusSession.self, DeskObservation.self, FocusSchedule.self, ShareJob.self)
+    }
+    #endif
 }

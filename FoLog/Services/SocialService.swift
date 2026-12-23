@@ -43,6 +43,13 @@ private struct AuthSession: Codable {
     private var reactionVersion = UUID()
     private(set) var ownReactions: [UUID: CardReaction] = [:]
     private(set) var reactingCardIDs = Set<UUID>()
+    #if DEBUG
+    private(set) var demoActive = false
+    private var demoState: DemoSocialState?
+    private var demoTick = 0
+    private var demoTickerTask: Task<Void, Never>?
+    var isDemoActive: Bool { demoActive }
+    #endif
 
     var errorMessage: String?
     var userID: UUID?
@@ -129,6 +136,71 @@ private struct AuthSession: Codable {
         storesSession = false
         sharePresence = defaults.bool(forKey: Self.presenceKey(userID))
     }
+
+    func activateDemoMode() {
+        demoTickerTask?.cancel()
+        demoActive = true
+        if demoState == nil { demoState = .makeInitial() }
+        applyDemoSocialState()
+        demoTickerTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(6))
+                guard let self, self.demoActive, !Task.isCancelled else { return }
+                self.shuffleDemoFriends()
+            }
+        }
+    }
+
+    func deactivateDemoMode() {
+        demoTickerTask?.cancel()
+        demoTickerTask = nil
+        demoActive = false
+        friends = []; cards = []; groups = []; groupInvitations = []; ownReactions = [:]
+        hasLoadedFeed = false; refreshFailed = false; profileSyncFailed = false
+        shareChecks.removeAll(); shareStatusCache.removeAll()
+        if userID != nil {
+            Task { await refresh() }
+        }
+    }
+
+    func resetDemoSocial() {
+        demoState = .makeInitial()
+        demoTick = 0
+        if demoActive { applyDemoSocialState() }
+    }
+
+    func shuffleDemoFriends() {
+        guard demoActive, let demoState else { return }
+        demoTick += 1
+        withAnimation(.snappy(duration: 0.45)) {
+            friends = demoState.friends(at: demoTick)
+        }
+    }
+
+    func demoGroupMembers(for groupID: UUID) -> [FriendProfile] {
+        guard demoActive, let demoState else { return friends }
+        let liveByID = Dictionary(uniqueKeysWithValues: friends.map { ($0.id, $0) })
+        let memberIDs = demoState.groupMemberIDs[groupID] ?? []
+        return memberIDs.compactMap { id in
+            if id == DemoMode.demoAccountID {
+                return FriendProfile(id: id, display_name: DemoMode.demoProfileName, avatar: 0, focusing: sharePresence, activity: sharePresence ? .study : nil)
+            }
+            return liveByID[id]
+        }
+    }
+
+    private func applyDemoSocialState() {
+        guard let demoState else { return }
+        friends = demoState.friends(at: demoTick)
+        groups = demoState.groups
+        groupInvitations = demoState.groupInvitations
+        cards = demoState.cards
+        ownReactions = demoState.ownReactions
+        hasLoadedFeed = true
+        refreshFailed = false
+        profileSyncFailed = false
+        invitationsLoaded = true
+    }
     #endif
     func signInWithPasskey() async {
         guard !busy else { return }
@@ -200,6 +272,9 @@ private struct AuthSession: Codable {
     }
     private func request(_ path: String, method: String = "GET", object: [String: Any]? = nil, data: Data? = nil,
                          authorized: Bool = true, account: UUID? = nil, upsert: Bool = false) async throws -> Data {
+        #if DEBUG
+        if demoActive { throw SocialError.unavailable }
+        #endif
         guard available, let config, let url = URL(string: config.url + path) else { throw SocialError.unavailable }
         var request = URLRequest(url: url); request.httpMethod = method; request.timeoutInterval = 20
         request.setValue(config.publishableKey, forHTTPHeaderField: "apikey")
@@ -224,6 +299,9 @@ private struct AuthSession: Codable {
         return body
     }
     func refresh() async {
+        #if DEBUG
+        if demoActive { applyDemoSocialState(); return }
+        #endif
         guard let account = userID else { return }
         let version = UUID()
         refreshVersion = version
@@ -289,6 +367,9 @@ private struct AuthSession: Codable {
                               object: ["display_name": profile.name, "avatar": profile.avatar], account: account)
     }
     func refreshProfile() async {
+        #if DEBUG
+        if demoActive { return }
+        #endif
         guard let account = userID else { return }
         do {
             try await syncInitialProfile()
@@ -362,6 +443,9 @@ private struct AuthSession: Codable {
         await presence(activity: focusing ? .focusing : nil)
     }
     func presence(activity: SharedActivity?) async {
+        #if DEBUG
+        if demoActive { return }
+        #endif
         guard let account = userID else { return }
         pendingActivity = sharePresence ? activity : nil
         presenceVersion = UUID()
@@ -415,6 +499,22 @@ private struct AuthSession: Codable {
         } catch { errorMessage = SocialError.userMessage(for: error); return false }
     }
     func respond(to invitation: GroupInvitation, accept: Bool) async -> Bool {
+        #if DEBUG
+        if demoActive {
+            groupInvitations.removeAll { $0.group_id == invitation.group_id }
+            if accept {
+                let joined = FriendGroup(id: invitation.group_id, name: invitation.name, emoji: invitation.emoji,
+                                         owner_id: invitation.invited_by, member_count: invitation.member_count + 1)
+                if !groups.contains(where: { $0.id == joined.id }) { groups.insert(joined, at: 0) }
+            }
+            if let existing = demoState {
+                demoState = DemoSocialState(friends: existing.friends, groups: groups, groupMemberIDs: existing.groupMemberIDs,
+                                            groupInvitations: groupInvitations, cards: cards, ownReactions: ownReactions,
+                                            ownSharedCards: existing.ownSharedCards)
+            }
+            return true
+        }
+        #endif
         errorMessage = nil
         do {
             let data = try await request("/rest/v1/rpc/respond_group_invitation", method: "POST", object: ["target_group": invitation.group_id.uuidString, "accept": accept])
@@ -509,6 +609,9 @@ private struct AuthSession: Codable {
         } catch { errorMessage = String(localized: "Couldn't prepare sharing.") }
     }
     func flush(_ context: ModelContext) async {
+        #if DEBUG
+        if demoActive { return }
+        #endif
         guard available, let account = userID, !signingOut else { return }
         flushVersion = UUID()
         if let flushing { await flushing.value; return }
@@ -611,11 +714,27 @@ private struct AuthSession: Codable {
         }
     }
     func ownSharedCards(account: UUID, offset: Int, limit: Int) async throws -> [SharedCard] {
+        #if DEBUG
+        if demoActive {
+            let all = demoState?.ownSharedCards ?? []
+            guard offset < all.count else { return [] }
+            return Array(all[offset..<min(all.count, offset + limit)])
+        }
+        #endif
         let path = "/rest/v1/shared_cards?user_id=eq.\(account)&select=id,user_id,duration_seconds,subject,completed_at&order=completed_at.desc,id.desc&offset=\(offset)&limit=\(limit)"
         let data = try await request(path, account: account)
         return try decoder.decode([SharedCard].self, from: data)
     }
     func removeSharedCard(_ card: SharedCard, context: ModelContext) async -> Bool {
+        #if DEBUG
+        if demoActive, let existing = demoState {
+            let remaining = existing.ownSharedCards.filter { $0.id != card.id }
+            demoState = DemoSocialState(friends: existing.friends, groups: groups, groupMemberIDs: existing.groupMemberIDs,
+                                        groupInvitations: groupInvitations, cards: cards, ownReactions: ownReactions,
+                                        ownSharedCards: remaining)
+            return true
+        }
+        #endif
         let account = card.user_id
         guard userID == account, !signingOut else { return false }
         do {
@@ -639,6 +758,24 @@ private struct AuthSession: Codable {
     }
     @discardableResult
     func react(_ card: FriendCard, with reaction: CardReaction, toggling: Bool = true) async throws -> Bool {
+        #if DEBUG
+        if demoActive {
+            guard card.user_id != DemoMode.demoAccountID else { return false }
+            let previous = ownReactions[card.id]
+            let next = toggling && reaction == previous ? nil : reaction
+            if next == previous { return false }
+            ownReactions[card.id] = next
+            if let index = cards.firstIndex(where: { $0.id == card.id }) {
+                cards[index].reactions = max(0, cards[index].reactions + (previous == nil ? 1 : 0) - (next == nil ? 1 : 0))
+            }
+            if let existing = demoState {
+                demoState = DemoSocialState(friends: existing.friends, groups: groups, groupMemberIDs: existing.groupMemberIDs,
+                                            groupInvitations: groupInvitations, cards: cards, ownReactions: ownReactions,
+                                            ownSharedCards: existing.ownSharedCards)
+            }
+            return true
+        }
+        #endif
         guard let account = userID, account != card.user_id, reactingCardIDs.insert(card.id).inserted else { return false }
         defer { reactingCardIDs.remove(card.id) }
         let previous = ownReactions[card.id]
@@ -675,6 +812,9 @@ private struct AuthSession: Codable {
         catch { errorMessage = SocialError.userMessage(for: error) }
     }
     func blockedUsers() async throws -> [FriendProfile] {
+        #if DEBUG
+        if demoActive { return [] }
+        #endif
         let data = try await request("/rest/v1/rpc/blocked_list", method: "POST", object: [:])
         return try decoder.decode([FriendProfile].self, from: data)
     }

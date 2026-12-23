@@ -3121,6 +3121,23 @@
         }
       }
     },
+    "Demo Data": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo Data"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デモデータ"
+          }
+        }
+      }
+    },
     "Desk activity detected": {
       "extractionState": "manual",
       "localizations": {
@@ -3627,6 +3644,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "毎日"
+          }
+        }
+      }
+    },
+    "Exam Sprint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exam Sprint"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テスト対策"
           }
         }
       }
@@ -5207,6 +5241,23 @@
         }
       }
     },
+    "Mei": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mei"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メイ"
+          }
+        }
+      }
+    },
     "Min": {
       "extractionState": "manual",
       "localizations": {
@@ -5237,6 +5288,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "朝活クラブ"
+          }
+        }
+      }
+    },
+    "Morning study": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Morning study"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "朝活"
           }
         }
       }
@@ -5424,6 +5492,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "ニックネーム"
+          }
+        }
+      }
+    },
+    "Night Coders": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Night Coders"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "夜コーディング"
+          }
+        }
+      }
+    },
+    "Night coding": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Night coding"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "夜コーディング"
           }
         }
       }
@@ -6788,6 +6890,23 @@
         }
       }
     },
+    "Ren": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ren"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レン"
+          }
+        }
+      }
+    },
     "Repeat": {
       "extractionState": "manual",
       "localizations": {
@@ -6903,6 +7022,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "今日開始して保存した記録の回数と時間を答えます。進行中の集中や休憩と一時停止は含みません。AIによる集中率とは異なります。"
+          }
+        }
+      }
+    },
+    "Reset demo data": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset demo data"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デモデータをリセット"
           }
         }
       }
@@ -7791,6 +7927,23 @@
         }
       }
     },
+    "Shuffle friends status": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shuffle friends status"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "友達の状態を切り替える"
+          }
+        }
+      }
+    },
     "Sign Out": {
       "extractionState": "manual",
       "localizations": {
@@ -8042,6 +8195,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "早めにこまめに通知"
+          }
+        }
+      }
+    },
+    "Sora": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sora"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ソラ"
           }
         }
       }
@@ -8925,6 +9095,23 @@
         }
       }
     },
+    "Use demo data": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use demo data"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デモデータを使う"
+          }
+        }
+      }
+    },
     "Valid for 24 hours and 1 use. Expires after it's used.": {
       "extractionState": "manual",
       "localizations": {
@@ -9193,6 +9380,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "平日"
+          }
+        }
+      }
+    },
+    "Weekend review": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekend review"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "週末まとめ"
           }
         }
       }

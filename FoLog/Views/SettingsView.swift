@@ -30,6 +30,16 @@ struct SettingsView: View {
         false
         #endif
     }
+    private var demoing: Bool {
+        #if DEBUG
+        social.isDemoActive
+        #else
+        false
+        #endif
+    }
+    #if DEBUG
+    private var demoMode: DemoMode { DemoMode.shared }
+    #endif
 
     var body: some View {
         @Bindable var social = social
@@ -66,9 +76,9 @@ struct SettingsView: View {
                         }
                         Text("When on, friends can see statuses like \"Studying\" while you focus.").font(.footnote).foregroundStyle(Palette.secondary)
                             .padding(.horizontal, 4).fixedSize(horizontal: false, vertical: true)
-                        if social.userID != nil || previewing {
+                        if social.userID != nil || previewing || demoing {
                             settingsGroup {
-                                NavigationLink { SharedLogsView(account: social.userID, previewing: previewing) } label: {
+                                NavigationLink { SharedLogsView(account: social.userID ?? (demoing ? demoAccountPlaceholder : nil), previewing: previewing) } label: {
                                     settingsRow("Shared Logs", symbol: "person.2.fill")
                                 }.accessibilityIdentifier("sharedLogs")
                                 rowDivider
@@ -90,7 +100,7 @@ struct SettingsView: View {
                         Text("FoLog \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")").font(.footnote).foregroundStyle(Palette.secondary)
                             .padding(.horizontal, 4)
                     }
-                    if social.userID != nil {
+                    if social.userID != nil && !demoing {
                         settingsGroup {
                             Button { signingOut = true } label: { settingsRow("Sign Out", symbol: "rectangle.portrait.and.arrow.right", chevron: false) }
                                 .confirmationDialog("Sign out?", isPresented: $signingOut, titleVisibility: .visible) {
@@ -102,6 +112,28 @@ struct SettingsView: View {
                             }
                         }
                     }
+                    #if DEBUG
+                    if !previewing && !LaunchFlags.isUITesting {
+                        settingsSection("Demo Data") {
+                            settingsGroup {
+                                Toggle(isOn: Binding(get: { demoMode.enabled }, set: { demoMode.setEnabled($0, social: social) })) {
+                                    HStack(spacing: Space.sm) { rowIcon("sparkles"); Text("Use demo data").font(.body.weight(.medium)) }
+                                }
+                                .padding(.horizontal, Space.md).padding(.vertical, 12)
+                                if demoMode.enabled {
+                                    rowDivider
+                                    Button { social.shuffleDemoFriends() } label: {
+                                        settingsRow("Shuffle friends status", symbol: "person.2.wave.2.fill", chevron: false)
+                                    }
+                                    rowDivider
+                                    Button { Task { await demoMode.resetData(social: social) } } label: {
+                                        settingsRow("Reset demo data", symbol: "arrow.counterclockwise", chevron: false)
+                                    }.disabled(demoMode.preparing)
+                                }
+                            }
+                        }
+                    }
+                    #endif
                 }.padding(.horizontal, Space.lg).padding(.top, Space.xs).padding(.bottom, 28).readableContent()
             }
             .background(Palette.background)
@@ -111,17 +143,34 @@ struct SettingsView: View {
                 ToolbarItem(placement: .topBarTrailing) { SheetCloseButton() }
             }
         }.tint(Palette.interactive)
-        .onAppear { profile = .load(userID: social.userID) }
-        .onChange(of: social.userID) { _, account in
+        .onAppear { profile = effectiveProfile }
+        .onChange(of: social.userID) { _, _ in
             editingProfile = false
-            profile = .load(userID: account)
+            profile = effectiveProfile
         }
         .sheet(item: $sharedProfile) { ProfileShareSheet(image: $0.image) }
         .alert("Couldn't create image.", isPresented: $exportFailed) { Button("OK") {} }
+        #if DEBUG
+        .onChange(of: social.isDemoActive) { _, _ in profile = effectiveProfile }
+        #endif
         .sheet(isPresented: $editingProfile, onDismiss: { profile = .load(userID: social.userID) }) { ProfileEditorView().fologSheet() }
         .fullScreenCover(isPresented: $showingWelcome) { OnboardingView { showingWelcome = false } }
         .sheet(isPresented: $deleting) { AccountDeletionView().fologSheet() }
         .socialAlert(when: !editingProfile && !deleting)
+    }
+
+    private var demoAccountPlaceholder: UUID? {
+        #if DEBUG
+        DemoMode.demoAccountID
+        #else
+        nil
+        #endif
+    }
+    private var effectiveProfile: LocalProfile {
+        #if DEBUG
+        if demoing { return LocalProfile(name: DemoMode.demoProfileName, avatar: 0) }
+        #endif
+        return .load(userID: social.userID)
     }
 
     // Your own page: who you are here, and everything recorded so far.
@@ -585,6 +634,16 @@ struct BlockedUsersView: View {
         false
         #endif
     }
+    private var demoing: Bool {
+        #if DEBUG
+        social.isDemoActive
+        #else
+        false
+        #endif
+    }
+    #if DEBUG
+    private var demoMode: DemoMode { DemoMode.shared }
+    #endif
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.md) {
@@ -685,6 +744,15 @@ private struct SharedLogsView: View {
                 Task {
                     defer { working = false }
                     if previewing { cards.removeAll { $0.id == card.id }; return }
+                    #if DEBUG
+                    if social.isDemoActive {
+                        if await social.removeSharedCard(card, context: context) {
+                            cards = []
+                            await load()
+                        }
+                        return
+                    }
+                    #endif
                     if await social.removeSharedCard(card, context: context) {
                         cards = []
                         await load()
@@ -704,6 +772,14 @@ private struct SharedLogsView: View {
         }
         guard let account else { return }
         do {
+            #if DEBUG
+            if social.isDemoActive {
+                let page = try await social.ownSharedCards(account: account, offset: cards.count, limit: pageSize + 1)
+                cards.append(contentsOf: page.prefix(pageSize))
+                hasMore = page.count > pageSize
+                return
+            }
+            #endif
             let page = try await social.ownSharedCards(account: account, offset: cards.count, limit: pageSize + 1)
             guard social.userID == account, !Task.isCancelled else { return }
             cards.append(contentsOf: page.prefix(pageSize))

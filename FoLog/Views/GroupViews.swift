@@ -33,6 +33,13 @@ struct CreateGroupView: View {
         false
         #endif
     }
+    private var demoing: Bool {
+        #if DEBUG
+        social.isDemoActive
+        #else
+        false
+        #endif
+    }
     private var title: String {
         switch page {
         case .overview: String(localized: "New Group")
@@ -364,6 +371,13 @@ struct GroupDetailView: View {
         false
         #endif
     }
+    private var demoing: Bool {
+        #if DEBUG
+        social.isDemoActive
+        #else
+        false
+        #endif
+    }
     var body: some View {
         let cards = social.cards.filter { card in members.contains { $0.id == card.user_id } }
         let wide = containerWidth >= 840
@@ -467,8 +481,31 @@ struct GroupDetailView: View {
         .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: members.map(\.id))
         .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: invite != nil)
         .background(Palette.background).navigationTitle("Group").navigationBarTitleDisplayMode(.inline)
-            .task { if previewing { members = social.friends; loaded = true } else { while !Task.isCancelled { await reload(); try? await Task.sleep(for: .seconds(20)) } } }
-            .refreshable { if !previewing { await reload() } }
+            .task {
+                if previewing {
+                    members = social.friends; loaded = true
+                } else {
+                    #if DEBUG
+                    if demoing {
+                        members = social.demoGroupMembers(for: group.id)
+                        loaded = true
+                        return
+                    }
+                    #endif
+                    while !Task.isCancelled { await reload(); try? await Task.sleep(for: .seconds(20)) }
+                }
+            }
+            .onChange(of: social.friends.map { "\($0.id):\($0.currentActivity?.rawValue ?? "")" }) {
+                #if DEBUG
+                if demoing { members = social.demoGroupMembers(for: group.id) }
+                #endif
+            }
+            .refreshable {
+                #if DEBUG
+                if demoing { social.shuffleDemoFriends(); members = social.demoGroupMembers(for: group.id); return }
+                #endif
+                if !previewing { await reload() }
+            }
             .alert("Current Activity", isPresented: Binding(get: { selectedActivity != nil }, set: { if !$0 { selectedActivity = nil } })) { Button("OK") { selectedActivity = nil } } message: { Text(String(localized: "\(selectedActivity?.emoji ?? "") \(selectedActivity?.label ?? "")\nAI estimates are approximate.")) }
             .socialAlert()
     }

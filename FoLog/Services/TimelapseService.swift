@@ -17,17 +17,19 @@ enum ClipDiagnostics {
 }
 
 enum ClipFiles {
-    static let directory: URL = {
+    static var directory: URL {
         var root = URL.applicationSupportDirectory
         #if DEBUG
         if LaunchFlags.isDesignPreview || LaunchFlags.isUITesting {
             root = URL.temporaryDirectory.appending(path: "FoLog-Preview", directoryHint: .isDirectory)
+        } else if UserDefaults.standard.object(forKey: "folog.debugDemoEnabled") == nil || UserDefaults.standard.bool(forKey: "folog.debugDemoEnabled") {
+            root = root.appending(path: "FoLogDemo", directoryHint: .isDirectory)
         }
         #endif
         let url = root.appending(path: "Clips", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
-    }()
+    }
     static func existingFileNames(in directory: URL = ClipFiles.directory) -> Set<String> {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
         return Set(names)
