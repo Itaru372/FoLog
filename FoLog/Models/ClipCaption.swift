@@ -4,6 +4,7 @@ enum ClipCaption {
     static func emoji(_ subject: Subject) -> String {
         switch subject {
         case .math: "📐"
+        case .study: "✏️"
         case .english, .japanese: "📖"
         case .science: "🧪"
         case .social: "🌏"

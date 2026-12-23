@@ -95,6 +95,10 @@ final class LocalizationTests: XCTestCase {
         let isJa = AppLanguage.isJapanese
         for value in Activity.allCases.map(\.label) { assertSeparated(value, isJapanese: isJa, context: "Activity") }
         for value in Subject.allCases.flatMap({ [$0.label, $0.inferredLabel] }) { assertSeparated(value, isJapanese: isJa, context: "Subject") }
+        for days in [[2, 3, 4, 5, 6], [1, 7], [1, 2, 3, 4, 5, 6, 7]] {
+            assertSeparated(ScheduleWeekdays.summary(days), isJapanese: isJa, context: "ScheduleWeekdays.summary")
+            assertSeparated(ScheduleWeekdays.accessibilitySummary(days), isJapanese: isJa, context: "ScheduleWeekdays.accessibilitySummary")
+        }
         for value in FocusState.allCases.map(\.label) { assertSeparated(value, isJapanese: isJa, context: "FocusState") }
         let reasons: [FocusReason] = [.engaged, .lowMotion, .distraction, .absent, .unclear, .unavailable, .manual, .screenStudy, .screenLeisure]
         for value in reasons.map(\.label) { assertSeparated(value, isJapanese: isJa, context: "FocusReason") }

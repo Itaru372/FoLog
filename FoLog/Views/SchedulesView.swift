@@ -1,16 +1,6 @@
 import SwiftUI
 import SwiftData
 
-private func shortWeekday(_ day: Int) -> String {
-    let symbols = Calendar.current.veryShortWeekdaySymbols
-    return symbols.indices.contains(day - 1) ? symbols[day - 1] : ""
-}
-
-private func fullWeekday(_ day: Int) -> String {
-    let symbols = Calendar.current.weekdaySymbols
-    return symbols.indices.contains(day - 1) ? symbols[day - 1] : ""
-}
-
 struct SchedulesView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: [SortDescriptor(\FocusSchedule.hour), SortDescriptor(\FocusSchedule.minute)]) private var schedules: [FocusSchedule]
@@ -32,8 +22,8 @@ struct SchedulesView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(String(format: "%02d:%02d", schedule.hour, schedule.minute)).font(.system(.title, design: .rounded, weight: .black)).monospacedDigit()
                                 Text("\(schedule.title) · \(DurationCopy.minutes(schedule.durationMinutes))").font(.subheadline)
-                                Text(schedule.weekdays.sorted().map(shortWeekday).joined(separator: " ")).font(.caption).foregroundStyle(Palette.supportingText)
-                                    .accessibilityLabel(schedule.weekdays.sorted().map(fullWeekday).joined(separator: ", "))
+                                Text(ScheduleWeekdays.summary(schedule.weekdays)).font(.caption).foregroundStyle(Palette.supportingText)
+                                    .accessibilityLabel(ScheduleWeekdays.accessibilitySummary(schedule.weekdays))
                             }.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
                         }.buttonStyle(TactileSelection()).accessibilityHint("Edit schedule")
                         Toggle("Enable \(schedule.title)", isOn: Binding(get: { schedule.enabled }, set: { value in schedule.enabled = value; persistAndNotify() })).labelsHidden()
@@ -67,6 +57,7 @@ struct SchedulesView: View {
 struct ScheduleEditor: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let service: ScheduleService
     var existing: FocusSchedule?
     @State private var title = String(localized: "My focus time")
@@ -74,6 +65,7 @@ struct ScheduleEditor: View {
     @State private var days = Set([2, 3, 4, 5, 6])
     @State private var minutes = 25
     @State private var subject = Subject.unknown
+    @SwiftUI.FocusState private var editingTitle: Bool
     // A failed save keeps the editor open; a saved schedule with a notification problem closes it.
     @State private var saveFailure: String?
     @State private var savedNotice: String?
@@ -82,8 +74,40 @@ struct ScheduleEditor: View {
             ScrollView {
                 VStack(spacing: Space.sm) {
                     Card {
-                        TextField("Schedule name", text: $title).font(.headline).submitLabel(.done)
-                            .frame(minHeight: 36)
+                        HStack(spacing: Space.sm) {
+                            Image(systemName: "pencil.line")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(Palette.interactive)
+                                .accessibilityHidden(true)
+                            TextField("Schedule name", text: $title)
+                                .font(.headline)
+                                .submitLabel(.done)
+                                .focused($editingTitle)
+                                .frame(minHeight: 40)
+                            if editingTitle && !title.isEmpty {
+                                Button { title = "" } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.body)
+                                        .foregroundStyle(Palette.secondary)
+                                        .frame(width: 32, height: 32)
+                                        .contentShape(.rect)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Clear schedule name")
+                                .transition(.scale(scale: 0.7).combined(with: .opacity))
+                            }
+                        }
+                        .padding(.horizontal, Space.sm)
+                        .padding(.vertical, 4)
+                        .background(Palette.background, in: .rect(cornerRadius: Radius.sm))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: Radius.sm)
+                                .strokeBorder(editingTitle ? Palette.interactive : Palette.line, lineWidth: editingTitle ? 1.5 : 1)
+                        }
+                        .contentShape(.rect(cornerRadius: Radius.sm))
+                        .onTapGesture { editingTitle = true }
+                        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: editingTitle)
+                        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: title.isEmpty)
                         Divider()
                         DatePicker("Start time", selection: $time, displayedComponents: .hourAndMinute)
                             .datePickerStyle(.compact).font(.headline)
@@ -94,20 +118,33 @@ struct ScheduleEditor: View {
                         MinuteSlider(title: "Focus duration", minutes: $minutes)
                     }
                     Card {
-                        Text("Repeat").font(.headline)
+                        HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
+                            Text("Repeat").font(.headline)
+                            Spacer(minLength: Space.xs)
+                            if !days.isEmpty {
+                                Text(ScheduleWeekdays.summary(Array(days)))
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(Palette.supportingText)
+                                    .contentTransition(.opacity)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: days)
                         HStack(spacing: 4) {
                             ForEach(1...7, id: \.self) { day in
                                 let selected = days.contains(day)
                                 Button {
-                                    if selected { days.remove(day) } else { days.insert(day) }
+                                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
+                                        if selected { days.remove(day) } else { days.insert(day) }
+                                    }
                                 } label: {
-                                    Text(shortWeekday(day))
+                                    Text(ScheduleWeekdays.shortSymbol(day))
                                         .font(.callout.bold())
                                         .foregroundStyle(selected ? Palette.onYellow : Palette.ink)
                                         .frame(maxWidth: .infinity, minHeight: 44)
                                         .background(selected ? Palette.yellow : Palette.line, in: Capsule())
                                 }.buttonStyle(TactileSelection())
-                                    .accessibilityLabel(fullWeekday(day)).accessibilityAddTraits(selected ? .isSelected : [])
+                                    .accessibilityLabel(ScheduleWeekdays.fullSymbol(day)).accessibilityAddTraits(selected ? .isSelected : [])
                             }
                         }.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     }

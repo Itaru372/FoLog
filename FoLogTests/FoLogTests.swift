@@ -185,7 +185,7 @@ final class FoLogTests: XCTestCase {
             encoded.append(json)
             return [1, encoded.count + 1]
         }
-        let count = Activity.allCases.count * Subject.allCases.count * VisualCue.allCases.count
+        let count = Activity.allCases.count * Subject.aiCases.count * VisualCue.allCases.count
         XCTAssertEqual(Set(encoded).count, count)
         XCTAssertEqual(try DeskResult.parse(XCTUnwrap(encoded.first)), .init(activity: .study, subject: .math, cue: .engaged))
         XCTAssertEqual(try DeskResult.parse(XCTUnwrap(encoded.last)), .init(activity: .unknown, subject: .unknown, cue: .unclear))
@@ -1353,6 +1353,66 @@ final class FoLogTests: XCTestCase {
         } catch StubError.boom {}
         let recovered = try await failing.load { await failCounter.next() }
         XCTAssertEqual(recovered, 2)
+    }
+
+    func testScheduleWeekdaysSummaryFormatsWeekdaysWeekendsEveryDayAndCustomSets() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+        XCTAssertEqual(ScheduleWeekdays.summary([2, 3, 4, 5, 6], calendar: calendar), String(localized: "Weekdays"))
+        XCTAssertEqual(ScheduleWeekdays.summary([6, 4, 2, 5, 3, 2], calendar: calendar), String(localized: "Weekdays"))
+        XCTAssertEqual(ScheduleWeekdays.accessibilitySummary([2, 3, 4, 5, 6], calendar: calendar), String(localized: "Weekdays"))
+        XCTAssertEqual(ScheduleWeekdays.summary([1, 7], calendar: calendar), String(localized: "Weekends"))
+        XCTAssertEqual(ScheduleWeekdays.accessibilitySummary([7, 1], calendar: calendar), String(localized: "Weekends"))
+        XCTAssertEqual(ScheduleWeekdays.summary([1, 2, 3, 4, 5, 6, 7], calendar: calendar), String(localized: "Every day"))
+        XCTAssertEqual(ScheduleWeekdays.accessibilitySummary([1, 2, 3, 4, 5, 6, 7], calendar: calendar), String(localized: "Every day"))
+        XCTAssertEqual(
+            ScheduleWeekdays.summary([4, 2], calendar: calendar),
+            "\(ScheduleWeekdays.shortSymbol(2, calendar: calendar)) \(ScheduleWeekdays.shortSymbol(4, calendar: calendar))"
+        )
+        XCTAssertEqual(
+            ScheduleWeekdays.accessibilitySummary([4, 2], calendar: calendar),
+            "\(ScheduleWeekdays.fullSymbol(2, calendar: calendar)), \(ScheduleWeekdays.fullSymbol(4, calendar: calendar))"
+        )
+        XCTAssertEqual(ScheduleWeekdays.summary([], calendar: calendar), "")
+        XCTAssertEqual(ScheduleWeekdays.accessibilitySummary([], calendar: calendar), "")
+    }
+
+    @MainActor func testSubjectMenuStartsWithCoreChoicesAndUnlocksDiscoveredSubjects() throws {
+        XCTAssertEqual(Subject.menuChoices(discovered: [], including: .unknown), [.unknown, .study, .other])
+        XCTAssertEqual(Subject.menuChoices(discovered: [.math], including: .unknown), [.unknown, .study, .math, .other])
+        XCTAssertEqual(
+            Subject.menuChoices(discovered: [.english, .math, .other, .study, .unknown], including: .study),
+            [.unknown, .study, .math, .english, .other]
+        )
+        XCTAssertEqual(Subject.menuChoices(discovered: [], including: .science), [.unknown, .study, .science, .other])
+
+        let container = try ModelContainer(for: FocusSession.self, DeskObservation.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        XCTAssertEqual(Subject.discovered(in: context), [])
+
+        let observation = DeskObservation(offset: 0, result: .init(activity: .study, subject: .math, cue: .engaged))
+        context.insert(observation)
+        try context.save()
+        XCTAssertEqual(Subject.discovered(in: context), [.math])
+
+        let finishedEnglish = FocusSession(targetMinutes: 25, subject: .english)
+        finishedEnglish.endedAt = .now
+        finishedEnglish.state = "finished"
+        context.insert(finishedEnglish)
+
+        let unfinishedScience = FocusSession(targetMinutes: 25, subject: .science)
+        context.insert(unfinishedScience)
+        try context.save()
+
+        XCTAssertEqual(Subject.discovered(in: context), [.math, .english])
+    }
+
+    func testStudySubjectSharesSafelyWithoutBackendConstraintViolation() {
+        XCTAssertEqual(Subject.study.sharedRawValue, Subject.unknown.rawValue)
+        for subject in Subject.aiCases {
+            XCTAssertEqual(subject.sharedRawValue, subject.rawValue)
+        }
     }
 }
 

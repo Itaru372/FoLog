@@ -56,9 +56,9 @@ import SwiftData
                 container.mainContext.insert(session)
             }
             if LaunchFlags.has("--design-schedules") {
-                for minute in [30, 0] {
+                for (minute, weekdays) in [(30, [2, 4]), (0, [2, 3, 4, 5, 6])] {
                     container.mainContext.insert(FocusSchedule(title: String(localized: "After school"), hour: 19, minute: minute,
-                                                               weekdays: [2, 4], durationMinutes: 25, subject: .unknown))
+                                                               weekdays: weekdays, durationMinutes: 25, subject: .unknown))
                 }
             }
             try container.mainContext.save()
