@@ -28,6 +28,62 @@ enum ModelInstallError: LocalizedError {
     }
 }
 
+enum ModelDownloadProgress {
+    static func clamp(_ value: Double) -> Double {
+        guard value.isFinite else { return 0 }
+        return min(1, max(0, value))
+    }
+
+    static func percent(for progress: Double) -> Int {
+        Int((clamp(progress) * 100).rounded(.down))
+    }
+
+    static func fileFraction(
+        totalBytesWritten: Int64,
+        totalBytesExpectedToWrite: Int64,
+        expectedFileBytes: Int64
+    ) -> Double {
+        guard totalBytesWritten > 0 else { return 0 }
+        let denominator = expectedFileBytes > 0
+            ? expectedFileBytes
+            : (totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : 0)
+        guard denominator > 0 else { return 0 }
+        return clamp(Double(totalBytesWritten) / Double(denominator))
+    }
+
+    static func overallFraction(
+        completedBytes: Int64,
+        currentFileExpectedBytes: Int64,
+        currentFileFraction: Double,
+        totalRequiredBytes: Int64
+    ) -> Double {
+        guard totalRequiredBytes > 0 else { return 0 }
+        let safeCompleted = max(Int64(0), completedBytes)
+        let safeFileExpected = max(Int64(0), currentFileExpectedBytes)
+        let clampedFile = clamp(currentFileFraction)
+        return clamp((Double(safeCompleted) + Double(safeFileExpected) * clampedFile) / Double(totalRequiredBytes))
+    }
+}
+
+struct ResumeByteTracker {
+    private var resumedOffset: Int64 = 0
+    private var addsResumeOffset: Bool?
+
+    mutating func recordResume(offset: Int64) {
+        resumedOffset = max(0, offset)
+        addsResumeOffset = nil
+    }
+
+    mutating func effectiveBytesWritten(bytesWritten: Int64, totalBytesWritten: Int64) -> Int64 {
+        let safeTotal = max(Int64(0), totalBytesWritten)
+        guard resumedOffset > 0 else { return safeTotal }
+        if addsResumeOffset == nil {
+            addsResumeOffset = (totalBytesWritten == bytesWritten)
+        }
+        return addsResumeOffset == true ? resumedOffset + safeTotal : safeTotal
+    }
+}
+
 @Observable @MainActor final class AIModelInstaller {
     let choice: AIModelChoice
     var installed: Bool
@@ -36,6 +92,7 @@ enum ModelInstallError: LocalizedError {
     var errorMessage: String?
     var downloading = false
     private var task: Task<Void, Never>?
+    private var runID: UInt64 = 0
     // UI fixtures do not download weights or claim to exercise inference.
     nonisolated static var allowsTestSession: Bool {
         #if DEBUG
@@ -44,7 +101,8 @@ enum ModelInstallError: LocalizedError {
         return false
         #endif
     }
-    var progressPercent: Int { Int((progress * 100).rounded(.down)) }
+    var clampedProgress: Double { ModelDownloadProgress.clamp(progress) }
+    var progressPercent: Int { ModelDownloadProgress.percent(for: progress) }
     var formattedSize: String {
         String(localized: "About \(ByteCountFormatter.string(fromByteCount: choice.bytes, countStyle: .file))")
     }
@@ -63,11 +121,17 @@ enum ModelInstallError: LocalizedError {
         let hasObsoleteCache = AIModelChoice.obsoleteDirectories().contains { FileManager.default.fileExists(atPath: $0.path) }
         guard !downloading, !installed || hasObsoleteCache else { return }
         downloading = true; errorMessage = nil
+        runID &+= 1
+        let activeRunID = runID
         task = Task {
             do {
                 if !choice.downloaded {
                     try await ModelDownloader.install(choice) { fraction, label in
-                        Task { @MainActor in guard self.downloading else { return }; self.progress = fraction; self.status = label }
+                        Task { @MainActor in
+                            guard self.downloading, self.runID == activeRunID else { return }
+                            self.progress = ModelDownloadProgress.clamp(fraction)
+                            self.status = label
+                        }
                     }
                 }
                 #if !targetEnvironment(simulator)
@@ -143,12 +207,32 @@ private enum ModelDownloader {
             if verifiedFiles.contains(file.rfilename) {
                 completed += expected; continue
             }
-            progress(Double(completed) / Double(max(1, required)), String(localized: "Downloading AI…"))
+            progress(
+                ModelDownloadProgress.overallFraction(
+                    completedBytes: completed,
+                    currentFileExpectedBytes: expected,
+                    currentFileFraction: 0,
+                    totalRequiredBytes: required
+                ),
+                String(localized: "Downloading AI…")
+            )
             let url = URL(string: "https://huggingface.co/\(choice.repository)/resolve/\(choice.revision)/\(file.rfilename)")!
             var request = URLRequest(url: url); request.timeoutInterval = 600
             let base = completed
-            let (temporary, response) = try await ModelFileDownload.fetch(request, resumeFile: destination.appending(path: file.rfilename + ".resume")) { fraction in
-                progress(Double(base + Int64(Double(expected) * fraction)) / Double(max(1, required)), String(localized: "Downloading AI…"))
+            let (temporary, response) = try await ModelFileDownload.fetch(
+                request,
+                expectedBytes: expected,
+                resumeFile: destination.appending(path: file.rfilename + ".resume")
+            ) { fraction in
+                progress(
+                    ModelDownloadProgress.overallFraction(
+                        completedBytes: base,
+                        currentFileExpectedBytes: expected,
+                        currentFileFraction: fraction,
+                        totalRequiredBytes: required
+                    ),
+                    String(localized: "Downloading AI…")
+                )
             }
             defer { try? fm.removeItem(at: temporary) }
             try validate(response); try Task.checkCancellation()
@@ -156,7 +240,15 @@ private enum ModelDownloader {
             if fm.fileExists(atPath: output.path) { try fm.removeItem(at: output) }
             try fm.moveItem(at: temporary, to: output)
             completed += expected
-            progress(Double(completed) / Double(max(1, required)), String(localized: "Checking AI files…"))
+            progress(
+                ModelDownloadProgress.overallFraction(
+                    completedBytes: completed,
+                    currentFileExpectedBytes: 0,
+                    currentFileFraction: 0,
+                    totalRequiredBytes: required
+                ),
+                String(localized: "Checking AI files…")
+            )
         }
         try Task.checkCancellation()
         try Data(choice.revision.utf8).write(to: destination.appending(path: ".downloaded"), options: .atomic)
@@ -179,63 +271,282 @@ private enum ModelDownloader {
     }
 }
 
-// Keeps progress live during multi-GB weight downloads. URLSession's completion
-// temporary file is moved before its callback returns; cancellation is race-safe.
-private final class ModelFileDownload: @unchecked Sendable {
-    private let lock = NSLock()
-    private var task: URLSessionDownloadTask?
-    private var observation: NSKeyValueObservation?
-    private var cancelled = false
-    private let resumeFile: URL
-    init(resumeFile: URL) { self.resumeFile = resumeFile }
-    static func fetch(_ request: URLRequest, resumeFile: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> (URL, URLResponse) {
+// Tracks download progress from URLSessionDownloadDelegate against known metadata byte counts
+// so resumed transfers cannot exceed 100%. The temporary file is moved before
+// didFinishDownloadingTo returns; cancellation is race-safe.
+enum ModelFileDownload {
+    static func fetch(
+        _ request: URLRequest,
+        expectedBytes: Int64,
+        resumeFile: URL,
+        configuration: URLSessionConfiguration? = nil,
+        progress: @escaping @Sendable (Double) -> Void
+    ) async throws -> (URL, URLResponse) {
+        let center = configuration.map { DownloadSessionCenter(configuration: $0) } ?? DownloadSessionCenter.shared
+        defer {
+            if configuration != nil { center.invalidate() }
+        }
+        var lastError: Error = URLError(.networkConnectionLost)
         for attempt in 0..<3 {
-            let operation = ModelFileDownload(resumeFile: resumeFile)
+            let resumeData = try? Data(contentsOf: resumeFile)
+            let usedResumeData = resumeData != nil
+            let active = ActiveDownload(
+                resumeFile: resumeFile,
+                expectedBytes: expectedBytes,
+                usedResumeData: usedResumeData,
+                progressHandler: progress
+            )
             do {
                 return try await withTaskCancellationHandler {
                     try await withCheckedThrowingContinuation { continuation in
-                        operation.start(request, progress: progress, continuation: continuation)
+                        active.start(
+                            request: request,
+                            resumeData: resumeData,
+                            in: center,
+                            continuation: continuation
+                        )
                     }
-                } onCancel: { operation.cancel() }
-            } catch let error as URLError where error.code != .cancelled && attempt < 2 {
-                try await Task.sleep(for: .seconds(attempt + 1))
-            }
-        }
-        throw URLError(.networkConnectionLost)
-    }
-    private func start(_ request: URLRequest, progress: @escaping @Sendable (Double) -> Void, continuation: CheckedContinuation<(URL, URLResponse), Error>) {
-        lock.withLock {
-            guard !cancelled else { continuation.resume(throwing: CancellationError()); return }
-            let completion: @Sendable (URL?, URLResponse?, Error?) -> Void = { [self] url, response, error in
-                lock.withLock { observation = nil; self.task = nil }
-                if let error {
-                    if let data = (error as NSError).userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
-                        try? data.write(to: resumeFile, options: .atomic)
-                    } else { try? FileManager.default.removeItem(at: resumeFile) }
-                    continuation.resume(throwing: error); return
+                } onCancel: {
+                    active.cancel()
                 }
-                try? FileManager.default.removeItem(at: resumeFile)
-                guard let url, let response else { continuation.resume(throwing: URLError(.badServerResponse)); return }
-                do {
-                    let retained = URL.temporaryDirectory.appending(path: "folog-model-" + UUID().uuidString)
-                    try FileManager.default.moveItem(at: url, to: retained)
-                    continuation.resume(returning: (retained, response))
-                } catch { continuation.resume(throwing: error) }
+            } catch let error as CancellationError {
+                throw error
+            } catch let error as URLError where error.code == .cancelled {
+                throw error
+            } catch {
+                lastError = error
+                if usedResumeData {
+                    try? FileManager.default.removeItem(at: resumeFile)
+                }
+                if (error is URLError || usedResumeData) && attempt < 2 {
+                    try await Task.sleep(for: .seconds(attempt + 1))
+                    continue
+                }
+                throw error
             }
-            let task: URLSessionDownloadTask
-            if let resume = try? Data(contentsOf: resumeFile) { task = URLSession.shared.downloadTask(withResumeData: resume, completionHandler: completion) }
-            else { task = URLSession.shared.downloadTask(with: request, completionHandler: completion) }
-            self.task = task
-            observation = task.progress.observe(\.fractionCompleted, options: [.new]) { value, _ in progress(value.fractionCompleted) }
-            task.resume()
+        }
+        throw lastError
+    }
+}
+
+private final class ActiveDownload: @unchecked Sendable {
+    let resumeFile: URL
+    let expectedBytes: Int64
+    let usedResumeData: Bool
+    private let progressHandler: @Sendable (Double) -> Void
+    private let lock = NSLock()
+    private var tracker = ResumeByteTracker()
+    private var task: URLSessionDownloadTask?
+    private var continuation: CheckedContinuation<(URL, URLResponse), Error>?
+    private var cancelled = false
+    private var completedNormally = false
+    private var movedURL: URL?
+    private var moveError: Error?
+
+    init(
+        resumeFile: URL,
+        expectedBytes: Int64,
+        usedResumeData: Bool,
+        progressHandler: @escaping @Sendable (Double) -> Void
+    ) {
+        self.resumeFile = resumeFile
+        self.expectedBytes = expectedBytes
+        self.usedResumeData = usedResumeData
+        self.progressHandler = progressHandler
+    }
+
+    func start(
+        request: URLRequest,
+        resumeData: Data?,
+        in center: DownloadSessionCenter,
+        continuation: CheckedContinuation<(URL, URLResponse), Error>
+    ) {
+        let taskToResume: URLSessionDownloadTask? = lock.withLock {
+            guard !cancelled else {
+                continuation.resume(throwing: CancellationError())
+                return nil
+            }
+            self.continuation = continuation
+            let created: URLSessionDownloadTask
+            if let resumeData {
+                created = center.session.downloadTask(withResumeData: resumeData)
+            } else {
+                created = center.session.downloadTask(with: request)
+            }
+            self.task = created
+            // Register before resume so synchronous or fast delegate callbacks cannot be missed.
+            center.register(created.taskIdentifier, self)
+            return created
+        }
+        taskToResume?.resume()
+    }
+
+    func cancel() {
+        let runningTask: URLSessionDownloadTask? = lock.withLock {
+            cancelled = true
+            return task
+        }
+        runningTask?.cancel(byProducingResumeData: { [self] data in
+            let shouldWrite = lock.withLock { !completedNormally }
+            if shouldWrite, let data {
+                try? data.write(to: resumeFile, options: .atomic)
+            }
+        })
+    }
+
+    func didResume(atOffset fileOffset: Int64, expectedTotalBytes: Int64) {
+        let callback: (@Sendable (Double) -> Void)? = lock.withLock {
+            tracker.recordResume(offset: fileOffset)
+            return cancelled ? nil : progressHandler
+        }
+        guard let callback else { return }
+        callback(
+            ModelDownloadProgress.fileFraction(
+                totalBytesWritten: fileOffset,
+                totalBytesExpectedToWrite: expectedTotalBytes,
+                expectedFileBytes: expectedBytes
+            )
+        )
+    }
+
+    func didWrite(bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        let result: (Int64, @Sendable (Double) -> Void)? = lock.withLock {
+            let written = tracker.effectiveBytesWritten(bytesWritten: bytesWritten, totalBytesWritten: totalBytesWritten)
+            return cancelled ? nil : (written, progressHandler)
+        }
+        guard let (written, callback) = result else { return }
+        callback(
+            ModelDownloadProgress.fileFraction(
+                totalBytesWritten: written,
+                totalBytesExpectedToWrite: totalBytesExpectedToWrite,
+                expectedFileBytes: expectedBytes
+            )
+        )
+    }
+
+    func didFinishDownloading(to location: URL) {
+        let retained = URL.temporaryDirectory.appending(path: "folog-model-" + UUID().uuidString)
+        do {
+            try FileManager.default.moveItem(at: location, to: retained)
+            lock.withLock { movedURL = retained }
+        } catch {
+            lock.withLock { moveError = error }
         }
     }
-    private func cancel() {
-        lock.withLock {
-            cancelled = true
-            task?.cancel(byProducingResumeData: { [resumeFile] data in
-                if let data { try? data.write(to: resumeFile, options: .atomic) }
-            })
+
+    func didComplete(response: URLResponse?, error: Error?) {
+        let state = lock.withLock { () -> (CheckedContinuation<(URL, URLResponse), Error>?, Bool, URL?, Error?) in
+            let cont = continuation
+            continuation = nil
+            task = nil
+            if error == nil && !cancelled {
+                completedNormally = true
+            }
+            return (cont, cancelled, movedURL, moveError)
         }
+        guard let continuation = state.0 else {
+            if let movedURL = state.2 {
+                try? FileManager.default.removeItem(at: movedURL)
+            }
+            return
+        }
+        if let error {
+            if let data = (error as NSError).userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
+                try? data.write(to: resumeFile, options: .atomic)
+            } else if !state.1 {
+                try? FileManager.default.removeItem(at: resumeFile)
+            }
+            if let movedURL = state.2 {
+                try? FileManager.default.removeItem(at: movedURL)
+            }
+            continuation.resume(throwing: error)
+            return
+        }
+        if state.1 {
+            if let movedURL = state.2 {
+                try? FileManager.default.removeItem(at: movedURL)
+            }
+            continuation.resume(throwing: CancellationError())
+            return
+        }
+        try? FileManager.default.removeItem(at: resumeFile)
+        if let moveError = state.3 {
+            continuation.resume(throwing: moveError)
+            return
+        }
+        guard let movedURL = state.2, let response else {
+            continuation.resume(throwing: URLError(.badServerResponse))
+            return
+        }
+        if usedResumeData, let http = response as? HTTPURLResponse, http.statusCode == 416 {
+            try? FileManager.default.removeItem(at: movedURL)
+            continuation.resume(throwing: URLError(.resourceUnavailable))
+            return
+        }
+        continuation.resume(returning: (movedURL, response))
+    }
+}
+
+private final class DownloadSessionCenter: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    static let shared = DownloadSessionCenter(configuration: .default)
+
+    private let lock = NSLock()
+    private var activeDownloads: [Int: ActiveDownload] = [:]
+    private(set) var session: URLSession!
+
+    init(configuration: URLSessionConfiguration) {
+        super.init()
+        self.session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
+    }
+
+    func register(_ taskIdentifier: Int, _ download: ActiveDownload) {
+        lock.withLock { activeDownloads[taskIdentifier] = download }
+    }
+
+    private func lookup(_ taskIdentifier: Int) -> ActiveDownload? {
+        lock.withLock { activeDownloads[taskIdentifier] }
+    }
+
+    private func unregister(_ taskIdentifier: Int) -> ActiveDownload? {
+        lock.withLock { activeDownloads.removeValue(forKey: taskIdentifier) }
+    }
+
+    func invalidate() {
+        session.finishTasksAndInvalidate()
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        downloadTask: URLSessionDownloadTask,
+        didResumeAtOffset fileOffset: Int64,
+        expectedTotalBytes: Int64
+    ) {
+        lookup(downloadTask.taskIdentifier)?.didResume(atOffset: fileOffset, expectedTotalBytes: expectedTotalBytes)
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        downloadTask: URLSessionDownloadTask,
+        didWriteData bytesWritten: Int64,
+        totalBytesWritten: Int64,
+        totalBytesExpectedToWrite: Int64
+    ) {
+        lookup(downloadTask.taskIdentifier)?.didWrite(
+            bytesWritten: bytesWritten,
+            totalBytesWritten: totalBytesWritten,
+            totalBytesExpectedToWrite: totalBytesExpectedToWrite
+        )
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        downloadTask: URLSessionDownloadTask,
+        didFinishDownloadingTo location: URL
+    ) {
+        lookup(downloadTask.taskIdentifier)?.didFinishDownloading(to: location)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        unregister(task.taskIdentifier)?.didComplete(response: task.response, error: error)
     }
 }

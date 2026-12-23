@@ -37,6 +37,7 @@
 		54806CC00738C3F3B4637FBE /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 545263CCAEDE18A9D08E67AC /* TodayView.swift */; };
 		553BF9BDEF429CEC2706706D /* RecordsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA6FBEB14AF1E356F27F420 /* RecordsView.swift */; };
 		5A8EEA442382FDF26551CC83 /* FocusSupportModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1683820C145F833C83780D7 /* FocusSupportModels.swift */; };
+		5CF58007B02EC919BD7187FE /* AIModelInstallerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEA45B7A72FAE072496DFACF /* AIModelInstallerTests.swift */; };
 		61ADACBF4E44E5B1435DCA8C /* FocusGuardModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5B29DC64FADE2BB6A11B10D /* FocusGuardModels.swift */; };
 		630EF1288EDC5D01799B424D /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 393908683078C343CAD5F5B2 /* Localizable.xcstrings */; };
 		651BABCABC88E6E429A2EA1B /* FocusSupportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E14FE00834FF40ED9E9EB39 /* FocusSupportTests.swift */; };
@@ -201,6 +202,7 @@
 		D9A8FAFFD70B95BFF5B0A96A /* OnboardingSetup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingSetup.swift; sourceTree = "<group>"; };
 		D9E73CC195CCFB5B7634DEF4 /* ClipTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipTests.swift; sourceTree = "<group>"; };
 		DD8D4A5BBCC1EB6EB57C29AA /* SocialService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialService.swift; sourceTree = "<group>"; };
+		DEA45B7A72FAE072496DFACF /* AIModelInstallerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIModelInstallerTests.swift; sourceTree = "<group>"; };
 		E1EFA80E988F7F28821289E1 /* FoLogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoLogStore.swift; sourceTree = "<group>"; };
 		E381B436C0AB08999A7ECF55 /* FoLogIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoLogIntents.swift; sourceTree = "<group>"; };
 		E3B8C22FEEE897553B4C589E /* SchedulesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchedulesView.swift; sourceTree = "<group>"; };
@@ -261,6 +263,7 @@
 		205DE5B646560D24CBD88029 /* FoLogTests */ = {
 			isa = PBXGroup;
 			children = (
+				DEA45B7A72FAE072496DFACF /* AIModelInstallerTests.swift */,
 				D9E73CC195CCFB5B7634DEF4 /* ClipTests.swift */,
 				2FC99EEBE8450808F3060CAD /* FocusGuardTests.swift */,
 				7E14FE00834FF40ED9E9EB39 /* FocusSupportTests.swift */,
@@ -650,6 +653,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5CF58007B02EC919BD7187FE /* AIModelInstallerTests.swift in Sources */,
 				2AA7F1517CF8C158D5FB433A /* ClipTests.swift in Sources */,
 				00894298B520A2AA19A069F1 /* FoLogTests.swift in Sources */,
 				85398B70D790F1C9DA70FB14 /* FocusGuardTests.swift in Sources */,
