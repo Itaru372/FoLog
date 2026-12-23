@@ -29,12 +29,43 @@ async function count() { return Number((await db.query('select count(*) from pub
     await db.query("insert into public.shared_cards(id,user_id,duration_seconds,subject,completed_at) values($1,$2,1500,'math',now())",[id(9),id(2)]);
     const like = `select public.set_card_like('${id(9)}',true)`;
     const unlike = `select public.set_card_like('${id(9)}',false)`;
-    assert.equal((await user(1,'select public.supports_more_reactions() as supported')).rows[0].supported,true);
-    for (const emoji of ['🎉','😳','🙂','🔥','🫶','🥹','💯','🤝']) {
-      await user(1,`insert into public.reactions(card_id,user_id,emoji) values('${id(9)}','${id(1)}','${emoji}')`);
-      await user(1,`delete from public.reactions where card_id='${id(9)}' and user_id='${id(1)}' and emoji='${emoji}'`);
+    assert.equal((await user(1,'select public.supports_more_reactions() as supported')).rows[0].supported,false);
+    assert.equal((await user(1,'select public.supports_more_reactions_v2() as supported')).rows[0].supported,true);
+    const setReaction = emoji => `select public.set_card_reaction_v2('${id(9)}','${emoji}',null)`;
+    const clearReaction = emoji => `select public.set_card_reaction_v2('${id(9)}',null,'${emoji}')`;
+    const legacyReaction = `select emoji from public.reactions where card_id='${id(9)}' and user_id='${id(1)}'`;
+    const ownReaction = `select emoji from public.own_reactions_v2(array['${id(9)}']::uuid[])`;
+    for (const emoji of ['❤️','👏','🌱','✨','🎉','😳','🙂','🔥','🫶','🥹','💯','🤝']) {
+      await user(1,setReaction(emoji));
+      assert.equal((await user(1,ownReaction)).rows[0].emoji,emoji);
+      assert.equal((await user(1,legacyReaction)).rows[0].emoji,['❤️','👏','🌱','✨'].includes(emoji) ? emoji : '❤️');
+      assert.equal(await count(),1);
+      await user(1,clearReaction(emoji));
       assert.equal(await count(),0);
     }
+    await user(1,setReaction('🎉'));
+    await user(1,setReaction('🔥'));
+    await user(1,clearReaction('🎉'));
+    assert.equal((await user(1,ownReaction)).rows[0].emoji,'🔥');
+    await user(1,like);
+    assert.equal((await user(1,ownReaction)).rows[0].emoji,'❤️','legacy same-value write clears extended reaction');
+    await user(1,setReaction('🎉'));
+    await user(1,`insert into public.reactions(card_id,user_id,emoji) values('${id(9)}','${id(1)}','👏') on conflict(card_id,user_id) do update set emoji=excluded.emoji`);
+    assert.equal((await user(1,ownReaction)).rows[0].emoji,'👏');
+    await user(1,setReaction('🌱'));
+    assert.equal((await user(1,legacyReaction)).rows[0].emoji,'🌱');
+    await user(1,setReaction('🤝'));
+    await user(1,unlike);
+    assert.equal(await count(),0,'legacy delete removes extended reaction');
+    await assert.rejects(user(1,setReaction('invalid')), /check constraint/i);
+    await assert.rejects(user(1,`insert into public.reactions(card_id,user_id,emoji) values('${id(9)}','${id(1)}','🎉')`), /check constraint/i);
+    await assert.rejects(user(2,setReaction('🎉')), /row-level security/i);
+    await assert.rejects(user(4,setReaction('🎉')), /row-level security/i);
+    await user(1,setReaction('🎉'));
+    assert.equal((await user(3,ownReaction)).rows.length,0);
+    await user(3,clearReaction('🎉'));
+    assert.equal(await count(),1);
+    await user(1,clearReaction('🎉'));
     await user(1,like); await user(1,like);
     assert.equal(await count(),1,'double tap must be idempotent');
     await user(3,like);
@@ -54,9 +85,16 @@ async function count() { return Number((await db.query('select count(*) from pub
     await user(1,like);
     await db.query('insert into public.blocks(user_id,target_id) values($1,$2)',[id(2),id(1)]);
     await assert.rejects(user(1,like), /row-level security/i,'block applies to upsert too');
+    await assert.rejects(user(1,setReaction('🎉')), /row-level security/i);
     await db.exec('begin; set local role anon');
     await assert.rejects(db.query(like), /permission denied/i);
     await db.exec('rollback');
-    console.log('PASS: repeated like, undo, independent users, group-only member, peer deletion, self, stranger, block, anonymous access');
+    await db.exec('begin; set local role anon');
+    await assert.rejects(db.query(setReaction('🎉')), /permission denied/i);
+    await db.exec('rollback');
+    await db.exec('begin; set local role anon');
+    await assert.rejects(db.query(ownReaction), /permission denied/i);
+    await db.exec('rollback');
+    console.log('PASS: 12 versioned reactions, legacy projection and replacement, stale removal, count, RLS, group-only member, block, anonymous access');
   } finally { await db.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

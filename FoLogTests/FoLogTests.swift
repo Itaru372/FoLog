@@ -641,6 +641,7 @@ final class FoLogTests: XCTestCase {
                                  subject: "english", completed_at: .now, reactions: 0)
         let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
         var online = true
+        var supportsV2 = false
         var writes: [String] = []
         let config = BackendConfig(url: "https://example.supabase.co", publishableKey: "test-key", webAuthURL: nil)
         let social = SocialService(config: config) { request in
@@ -648,21 +649,23 @@ final class FoLogTests: XCTestCase {
             let url = try XCTUnwrap(request.url)
             var data = Data("[]".utf8)
             switch url.lastPathComponent {
-            case "supports_more_reactions": data = Data("true".utf8)
+            case "supports_more_reactions_v2": data = Data((supportsV2 ? "true" : "false").utf8)
             case "friend_cards": data = try encoder.encode([card, ownCard])
             case "reactions":
-                if request.httpMethod == "POST" {
-                    let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: String])
-                    XCTAssertEqual(body["card_id"], card.id.uuidString)
-                    XCTAssertEqual(body["user_id"], account.uuidString)
-                    writes.append(try XCTUnwrap(body["emoji"]))
-                    XCTAssertEqual(request.value(forHTTPHeaderField: "Prefer"), "resolution=merge-duplicates")
-                } else if request.httpMethod == "DELETE" {
-                    let filters = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
-                    XCTAssertEqual(filters?.first(where: { $0.name == "user_id" })?.value, "eq.\(account)")
-                    writes.append(try XCTUnwrap(filters?.first(where: { $0.name == "emoji" })?.value))
+                XCTAssertFalse(supportsV2)
+                XCTAssertEqual(request.httpMethod, "GET")
+                data = try JSONSerialization.data(withJSONObject: [["card_id": card.id.uuidString, "emoji": "❤️"]])
+            case "own_reactions_v2":
+                XCTAssertTrue(supportsV2)
+                data = try JSONSerialization.data(withJSONObject: [["card_id": card.id.uuidString, "emoji": "🎉"]])
+            case "set_card_reaction_v2":
+                let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+                XCTAssertEqual(body["target_card"] as? String, card.id.uuidString)
+                if let emoji = body["reaction"] as? String {
+                    writes.append(emoji)
                 } else {
-                    data = try JSONSerialization.data(withJSONObject: [["card_id": card.id.uuidString, "emoji": "❤️"]])
+                    XCTAssertTrue(body["reaction"] is NSNull)
+                    writes.append(try XCTUnwrap(body["expected_reaction"] as? String))
                 }
             default: break
             }
@@ -672,7 +675,9 @@ final class FoLogTests: XCTestCase {
         await social.refresh()
         XCTAssertEqual(social.ownReactions[card.id], .heart)
         XCTAssertEqual(social.reactionChoices, CardReaction.original)
-        await social.loadReactionChoices()
+        supportsV2 = true
+        await social.refresh()
+        XCTAssertEqual(social.ownReactions[card.id], .celebrate)
         XCTAssertEqual(Array(social.reactionChoices.prefix(5)), [.heart, .celebrate, .perfect, .surprised, .smile])
         let rotated = try await social.react(card, with: .applause)
         XCTAssertTrue(rotated)
@@ -683,7 +688,7 @@ final class FoLogTests: XCTestCase {
         XCTAssertFalse(selfReaction)
         XCTAssertNil(social.ownReactions[card.id])
         XCTAssertEqual(social.cards.first?.reactions, 2)
-        XCTAssertEqual(writes, ["👏", "eq.👏"])
+        XCTAssertEqual(writes, ["👏", "👏"])
         XCTAssertEqual(social.reactionChoices.first, .applause)
 
         online = false
