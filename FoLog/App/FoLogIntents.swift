@@ -4,11 +4,11 @@ import Observation
 import SwiftData
 
 enum FocusSubjectOption: String, AppEnum {
-    case math, english, japanese, science, social, programming, creative, other, unknown
+    case study, math, english, japanese, science, social, programming, creative, other, unknown
 
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Subject or Activity")
     static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [
-        .math: "Math", .english: "English", .japanese: "Japanese", .science: "Science",
+        .study: "Study", .math: "Math", .english: "English", .japanese: "Japanese", .science: "Science",
         .social: "Social Studies", .programming: "Coding", .creative: "Creative",
         .other: "Other", .unknown: "Auto"
     ]

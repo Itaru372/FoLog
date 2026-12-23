@@ -354,7 +354,7 @@ struct CorrectionView: View {
                         ForEach(Activity.allCases, id: \.self) { Label($0.label, systemImage: $0.symbol).tag($0) }
                     }
                     Divider()
-                    SubjectMenu(subject: $subject)
+                    SubjectMenu(subject: $subject, allowsAllSubjects: true)
                 }
                 .padding(Space.lg).readableContent()
                 Text("Changes apply to your personal log.").font(.footnote).foregroundStyle(Palette.secondary)

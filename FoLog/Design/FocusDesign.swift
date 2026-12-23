@@ -74,6 +74,7 @@ extension FocusState {
 extension Subject {
     var symbol: String {
         switch self {
+        case .study: "pencil.and.outline"
         case .math: "x.squareroot"
         case .english: "bubble.left.and.bubble.right"
         case .japanese: "character.book.closed.ja"
@@ -492,12 +493,28 @@ struct MenuPickerRow<Selection: Hashable, Options: View>: View {
 }
 
 struct SubjectMenu: View {
+    @Environment(\.modelContext) private var context
     @Binding var subject: Subject
+    var allowsAllSubjects = false
+    @State private var discovered: [Subject] = []
+
+    private var choices: [Subject] {
+        allowsAllSubjects
+            ? Subject.allCases
+            : Subject.menuChoices(discovered: discovered, including: subject)
+    }
 
     var body: some View {
         MenuPickerRow(title: "Subject or Activity", selection: $subject) {
-            ForEach(Subject.allCases, id: \.self) { Text($0.label).tag($0) }
+            ForEach(choices, id: \.self) { Text($0.label).tag($0) }
         }
+        .onAppear { refreshDiscovered() }
+        .onChange(of: subject) { refreshDiscovered() }
+    }
+
+    private func refreshDiscovered() {
+        guard !allowsAllSubjects else { return }
+        discovered = Subject.discovered(in: context)
     }
 }
 

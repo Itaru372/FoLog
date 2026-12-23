@@ -32,14 +32,29 @@ extension View {
     }
 }
 
+enum SocialDialogMotion {
+    static let page = Animation.spring(response: 0.30, dampingFraction: 0.86)
+    static let selection = Animation.snappy(duration: 0.24)
+
+    static func pageTransition(back: Bool, reduceMotion: Bool) -> AnyTransition {
+        if reduceMotion { return .opacity }
+        return .asymmetric(
+            insertion: .move(edge: back ? .leading : .trailing).combined(with: .opacity),
+            removal: .move(edge: back ? .trailing : .leading).combined(with: .opacity)
+        )
+    }
+}
+
 struct SocialDialogFrame<Content: View>: View {
     let title: String
     var back: (() -> Void)? = nil
+    var closingRequested = false
     @ViewBuilder let content: Content
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var visible = false
+    @State private var closing = false
 
     var body: some View {
         ZStack {
@@ -49,13 +64,11 @@ struct SocialDialogFrame<Content: View>: View {
                     if let back {
                         Button(action: back) { Image(systemName: "chevron.left").font(.body.bold()).frame(width: 44, height: 44).contentShape(.rect) }
                             .accessibilityLabel("Back")
+                            .transition(reduceMotion ? .opacity : .move(edge: .leading).combined(with: .opacity))
                     }
                     Text(title).font(.title2.bold()).frame(maxWidth: .infinity, alignment: .leading)
-                    Button {
-                        var transaction = Transaction(animation: nil)
-                        transaction.disablesAnimations = true
-                        withTransaction(transaction) { dismiss() }
-                    } label: { Image(systemName: "xmark").font(.body.bold()).frame(width: 44, height: 44).contentShape(.rect) }
+                        .contentTransition(.opacity)
+                    Button { closeDialog() } label: { Image(systemName: "xmark").font(.body.bold()).frame(width: 44, height: 44).contentShape(.rect) }
                         .accessibilityLabel("Close")
                 }
                 content
@@ -63,15 +76,38 @@ struct SocialDialogFrame<Content: View>: View {
             .buttonStyle(.plain)
             .padding(22)
             .frame(maxWidth: horizontalSizeClass == .regular ? 420 : 390)
+            .clipShape(RoundedRectangle(cornerRadius: Radius.xl))
             .glass(in: RoundedRectangle(cornerRadius: Radius.xl))
             .padding(20)
             .opacity(visible ? 1 : 0)
             .scaleEffect(visible || reduceMotion ? 1 : 0.94)
+            .allowsHitTesting(!closing)
         }
         .foregroundStyle(Palette.ink).tint(Palette.interactive)
         .presentationBackground(.clear)
         .interactiveDismissDisabled()
         .onAppear { withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.8)) { visible = true } }
+        .onChange(of: closingRequested) { _, requested in
+            if requested { closeDialog() }
+        }
+    }
+
+    private func closeDialog() {
+        guard !closing else { return }
+        closing = true
+        if reduceMotion {
+            dismissWithoutSystemSlide()
+        } else {
+            withAnimation(.easeIn(duration: 0.16)) { visible = false } completion: {
+                dismissWithoutSystemSlide()
+            }
+        }
+    }
+
+    private func dismissWithoutSystemSlide() {
+        var transaction = Transaction(animation: nil)
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { dismiss() }
     }
 }
 
@@ -113,17 +149,29 @@ typealias SocialDialogAction = SolidButton
 struct SocialPageControls: View {
     @Binding var page: Int
     let count: Int
+    var onChange: ((Int) -> Void)? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         if count > 1 {
             HStack {
-                Button { page = max(0, page - 1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+                Button { select(max(0, page - 1)) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
                     .buttonStyle(TactileSelection()).disabled(page == 0).accessibilityLabel("Previous page")
                 Spacer()
                 Text("\(min(page + 1, count)) / \(count)").font(.caption.monospacedDigit()).foregroundStyle(Palette.secondary)
+                    .contentTransition(.numericText())
                 Spacer()
-                Button { page = min(count - 1, page + 1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
+                Button { select(min(count - 1, page + 1)) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
                     .buttonStyle(TactileSelection()).disabled(page >= count - 1).accessibilityLabel("Next page")
             }
+        }
+    }
+
+    private func select(_ next: Int) {
+        guard next != page else { return }
+        if let onChange {
+            onChange(next)
+        } else {
+            withAnimation(reduceMotion ? nil : SocialDialogMotion.page) { page = next }
         }
     }
 }

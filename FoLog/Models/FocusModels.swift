@@ -17,13 +17,33 @@ enum Activity: String, Codable, CaseIterable {
     } }
 }
 enum Subject: String, Codable, CaseIterable {
-    case math, english, japanese, science, social, programming, creative, other, unknown
+    case study, math, english, japanese, science, social, programming, creative, other, unknown
+    static let aiCases: [Subject] = [.math, .english, .japanese, .science, .social, .programming, .creative, .other, .unknown]
+    static let specificCases: [Subject] = [.math, .english, .japanese, .science, .social, .programming, .creative]
+    var sharedRawValue: String { Self.aiCases.contains(self) ? rawValue : Self.unknown.rawValue }
     var inferredLabel: String { self == .unknown ? String(localized: "Unjudged") : label }
     var label: String { switch self {
+    case .study: String(localized: "Study")
     case .math: String(localized: "Math"); case .english: String(localized: "English"); case .japanese: String(localized: "Japanese"); case .science: String(localized: "Science")
     case .social: String(localized: "Social Studies"); case .programming: String(localized: "Coding"); case .creative: String(localized: "Creative")
     case .other: String(localized: "Other"); case .unknown: String(localized: "Auto")
     } }
+    static func menuChoices(discovered: [Subject], including current: Subject) -> [Subject] {
+        let specificSet = Set(discovered + [current]).intersection(specificCases)
+        let specific = specificCases.filter { specificSet.contains($0) }
+        return [.unknown, .study] + specific + [.other]
+    }
+    @MainActor static func discovered(in context: ModelContext) -> [Subject] {
+        specificCases.filter { candidate in
+            let raw = candidate.rawValue
+            var observationFetch = FetchDescriptor<DeskObservation>(predicate: #Predicate { $0.subject == raw })
+            observationFetch.fetchLimit = 1
+            if (try? context.fetch(observationFetch).isEmpty) == false { return true }
+            var sessionFetch = FetchDescriptor<FocusSession>(predicate: #Predicate { $0.plannedSubject == raw && $0.endedAt != nil })
+            sessionFetch.fetchLimit = 1
+            return (try? context.fetch(sessionFetch).isEmpty) == false
+        }
+    }
 }
 struct DeskResult: Codable, Equatable {
     let activity: Activity
@@ -43,7 +63,7 @@ struct TokenChoiceConstraint: Sendable {
     init(choices: [[Int]], endToken: Int) { self.choices = choices; self.endToken = endToken }
     static func deskChoices(endToken: Int, encode: (String) -> [Int]) -> Self {
         let choices = Activity.allCases.flatMap { activity in
-            Subject.allCases.flatMap { subject in
+            Subject.aiCases.flatMap { subject in
                 VisualCue.allCases.map { cue in
                     encode("{\"activity\":\"\(activity.rawValue)\",\"subject\":\"\(subject.rawValue)\",\"cue\":\"\(cue.rawValue)\"}")
                 }
@@ -110,7 +130,7 @@ struct TokenChoiceConstraint: Sendable {
     var clipSubject: Subject {
         let planned = Subject(rawValue: plannedSubject) ?? .unknown
         if planned != .unknown { return planned }
-        let subjects = observations.compactMap { Subject(rawValue: $0.subject) }.filter { $0 != .unknown && $0 != .other }
+        let subjects = observations.compactMap { Subject(rawValue: $0.subject) }.filter { $0 != .unknown && $0 != .other && $0 != .study }
         return subjects.reduce(into: [Subject: Int]()) { $0[$1, default: 0] += 1 }
             .sorted { $0.value == $1.value ? $0.key.rawValue < $1.key.rawValue : $0.value > $1.value }.first?.key ?? .unknown
     }
@@ -183,6 +203,38 @@ extension FocusSession {
     var focusState: FocusState { FocusState(rawValue: focusStateRaw ?? "") ?? .unknown }
     var focusReason: FocusReason { FocusReason(rawValue: focusReasonRaw ?? "") ?? .unavailable }
 }
+enum ScheduleWeekdays {
+    static let weekdays: Set<Int> = [2, 3, 4, 5, 6]
+    static let weekends: Set<Int> = [1, 7]
+    static let everyDay: Set<Int> = [1, 2, 3, 4, 5, 6, 7]
+
+    static func shortSymbol(_ day: Int, calendar: Calendar = .current) -> String {
+        let symbols = calendar.veryShortWeekdaySymbols
+        return symbols.indices.contains(day - 1) ? symbols[day - 1] : ""
+    }
+
+    static func fullSymbol(_ day: Int, calendar: Calendar = .current) -> String {
+        let symbols = calendar.weekdaySymbols
+        return symbols.indices.contains(day - 1) ? symbols[day - 1] : ""
+    }
+
+    static func summary(_ days: [Int], calendar: Calendar = .current) -> String {
+        let normalized = Set(days.filter { (1...7).contains($0) })
+        if normalized == weekdays { return String(localized: "Weekdays") }
+        if normalized == weekends { return String(localized: "Weekends") }
+        if normalized == everyDay { return String(localized: "Every day") }
+        return normalized.sorted().map { shortSymbol($0, calendar: calendar) }.joined(separator: " ")
+    }
+
+    static func accessibilitySummary(_ days: [Int], calendar: Calendar = .current) -> String {
+        let normalized = Set(days.filter { (1...7).contains($0) })
+        if normalized == weekdays { return String(localized: "Weekdays") }
+        if normalized == weekends { return String(localized: "Weekends") }
+        if normalized == everyDay { return String(localized: "Every day") }
+        return normalized.sorted().map { fullSymbol($0, calendar: calendar) }.joined(separator: ", ")
+    }
+}
+
 @Model final class FocusSchedule {
     @Attribute(.unique) var id: UUID
     var title: String

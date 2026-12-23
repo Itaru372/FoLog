@@ -344,6 +344,7 @@ final class FoLogUITests: XCTestCase {
         if springboard.buttons["許可"].exists { springboard.buttons["許可"].tap() }
         if app.alerts["予定は保存しました"].waitForExistence(timeout: 2) { app.alerts.buttons["閉じる"].tap() }
         XCTAssertTrue(app.staticTexts["自分の時間 · 25分"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["平日"].waitForExistence(timeout: 5))
     }
     func testLargestTextCanStartAndSave() {
         let app = XCUIApplication()
