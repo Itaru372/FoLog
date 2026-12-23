@@ -3,7 +3,8 @@ import Foundation
 enum ClipCaption {
     static func emoji(_ subject: Subject) -> String {
         switch subject {
-        case .study, .math: "✏️"
+        case .math: "📐"
+        case .study: "✏️"
         case .english, .japanese: "📖"
         case .science: "🧪"
         case .social: "🌏"
@@ -13,7 +14,7 @@ enum ClipCaption {
         }
     }
     static func session(subject: Subject) -> String {
-        subject == .unknown ? String(localized: "Today's Log 📚") : String(localized: "\(subject.label) time \(emoji(subject))")
+        subject == .unknown || subject == .other ? String(localized: "Today's Log 📚") : String(localized: "\(subject.label) time \(emoji(subject))")
     }
     static func day(subjects: [Subject]) -> String {
         var unique: [Subject] = []

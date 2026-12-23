@@ -81,7 +81,7 @@ async function check(name, work) {
   try {
     await admin.query(`create database ${database}`);
     db = await connect();
-    await db.query("do $$ begin if not exists(select from pg_roles where rolname='anon') then create role anon nologin; end if; if not exists(select from pg_roles where rolname='authenticated') then create role authenticated nologin; end if; end $$");
+    await db.query("do $$ begin if not exists(select from pg_roles where rolname='service_role') then create role service_role nologin; end if; if not exists(select from pg_roles where rolname='anon') then create role anon nologin; end if; if not exists(select from pg_roles where rolname='authenticated') then create role authenticated nologin; end if; end $$");
     await db.query("create schema auth; create table auth.users(id uuid primary key,aud text,role text); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth to authenticated");
     const migrations = fs.readdirSync(path.join(root, 'migrations')).filter(f => f.endsWith('.sql')).sort();
     // BASELINE_ONLY runs the same regression against the schema before both group fixes.

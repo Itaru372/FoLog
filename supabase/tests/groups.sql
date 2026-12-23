@@ -13,13 +13,13 @@ insert into public.friendships values('11000000-0000-0000-0000-000000000001','11
 select set_config('request.jwt.claim.sub','11000000-0000-0000-0000-000000000001',true);
 set local role authenticated;
 do $$ declare g uuid; extra uuid; bad text; code text; begin
- foreach bad in array array['',' ','abc','1','あ','🌱📚'] loop
+ foreach bad in array array['',' ','abc','1','あ','🌱📚🌙📐','🌱a'] loop
   begin
    perform public.create_group('invalid emoji',bad,'{}'::uuid[]);
    raise exception 'invalid emoji accepted: %', bad;
   exception when check_violation then null; end;
  end loop;
- foreach bad in array array['🫶','✏️','🔤','🧋','🇯🇵','👍🏽','👩‍💻','1️⃣'] loop
+ foreach bad in array array['🌱📚','📐👩‍💻🌙','🫶','✏️','🔤','🧋','🇯🇵','👍🏽','👩‍💻','1️⃣'] loop
   extra:=public.create_group('emoji check',bad,'{}'::uuid[]);
   perform public.leave_group(extra);
  end loop;

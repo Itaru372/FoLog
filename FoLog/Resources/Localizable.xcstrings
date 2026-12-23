@@ -75,13 +75,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ time %@"
+            "value": "%1$@ %2$@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@タイム %2$@"
+            "value": "%1$@ %2$@"
           }
         }
       }
@@ -109,13 +109,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ · %lld min. Tap when you're ready."
+            "value": "%1$@ · %2$lld min"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · %2$lld分。準備できたらタップしてください。"
+            "value": "%1$@・%2$lld分"
           }
         }
       }
@@ -160,13 +160,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@, %@ & more 📚"
+            "value": "%1$@, %2$@ + more"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@・%2$@ほか 📚"
+            "value": "%1$@・%2$@ ほか"
           }
         }
       }
@@ -383,13 +383,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld min left. Tap to return."
+            "value": "%lld min left"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "あと%lld分。タップで戻れます。"
+            "value": "あと%lld分"
           }
         }
       }
@@ -917,13 +917,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activity unclear"
+            "value": "Hard to tell"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "手元や活動がはっきりしない"
+            "value": "判定できず"
           }
         }
       }
@@ -1178,7 +1178,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "離席の様子を確認"
+            "value": "席を外していたかも"
           }
         }
       }
@@ -2583,13 +2583,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't schedule return reminders."
+            "value": "Couldn't set reminders."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "戻る通知を予約できませんでした。"
+            "value": "通知を設定できませんでした"
           }
         }
       }
@@ -2600,13 +2600,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't set up notifications. Check Settings."
+            "value": "Check your notification settings."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "通知を準備できませんでした。設定を確認してください。"
+            "value": "通知設定を確認してください"
           }
         }
       }
@@ -3127,13 +3127,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desk activity detected"
+            "value": "Working at the desk"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "学習・作業の様子を確認"
+            "value": "机で作業中"
           }
         }
       }
@@ -3898,7 +3898,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中のながれ。集中%1$lld秒、停滞%2$lld秒、別のこと・離席%3$lld秒、未判定%4$lld秒"
+            "value": "集中のながれ。集中%1$lld秒、動き少なめ%2$lld秒、別のこと・離席%3$lld秒、未判定%4$lld秒"
           }
         }
       }
@@ -4181,13 +4181,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gentle reminders after 30 sec"
+            "value": "After 30 seconds"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "30秒後から控えめに通知"
+            "value": "30秒後から通知"
           }
         }
       }
@@ -4215,13 +4215,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Get reminders to return to studying when using other apps? You can change this later."
+            "value": "Want a reminder when you switch apps?"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ほかのアプリを使うとき、勉強に戻る通知を受け取りますか？あとで変更できます。"
+            "value": "ほかのアプリを開いたら通知する？"
           }
         }
       }
@@ -4703,13 +4703,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Idle"
+            "value": "Low movement"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "停滞"
+            "value": "動き少なめ"
           }
         }
       }
@@ -4720,13 +4720,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Idle (est.)"
+            "value": "Low movement (est.)"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "停滞（推定）"
+            "value": "動き少なめ（推定）"
           }
         }
       }
@@ -4737,13 +4737,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Idle time is estimated from low movement. Tap any entry below to edit it."
+            "value": "Reading can look still, too. Tap a log to edit."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "停滞は動きの少なさから推定しています。下の記録をタップすると直せます。"
+            "value": "読書中も「動き少なめ」になることがあります。タップで修正できます。"
           }
         }
       }
@@ -5009,13 +5009,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Little hand movement for 30+ sec"
+            "value": "Little movement for 30+ sec"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "手元の変化が30秒以上小さい"
+            "value": "30秒以上、動き少なめ"
           }
         }
       }
@@ -5321,7 +5321,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "グループをつくる"
+            "value": "新しいグループ"
           }
         }
       }
@@ -5434,13 +5434,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No AI check yet"
+            "value": "No checks yet"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIの判定はありません"
+            "value": "まだ判定なし"
           }
         }
       }
@@ -5468,13 +5468,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No focus data"
+            "value": "No data"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中判定のデータなし"
+            "value": "データなし"
           }
         }
       }
@@ -5570,13 +5570,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No logs yet"
+            "value": "Your first log will go here"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "まだログはありません"
+            "value": "最初のログはここに"
           }
         }
       }
@@ -5644,7 +5644,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面の確認も通知もしない"
+            "value": "画面確認・通知なし"
           }
         }
       }
@@ -5689,13 +5689,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non-study app detected on screen"
+            "value": "Non-study app in use"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面で勉強以外の利用を確認"
+            "value": "勉強以外のアプリを使用中"
           }
         }
       }
@@ -5825,13 +5825,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notifications are off. You can allow them in Settings."
+            "value": "Allow notifications in Settings."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "通知がオフです。設定から通知を許可できます。"
+            "value": "設定で通知をオンにしてください"
           }
         }
       }
@@ -6063,13 +6063,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Notification Settings"
+            "value": "Notification Settings"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "通知設定を開く"
+            "value": "通知設定"
           }
         }
       }
@@ -6131,13 +6131,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Past Logs"
+            "value": "History"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "これまでのログ"
+            "value": "履歴"
           }
         }
       }
@@ -6216,13 +6216,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pick up where you left off"
+            "value": "Ready to continue?"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "つづきから始めよう"
+            "value": "続き、やる？"
           }
         }
       }
@@ -6964,13 +6964,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Return reminders are off. You can enable them in Settings."
+            "value": "Return reminders are off."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "戻る通知はオフです。設定から許可できます。"
+            "value": "通知はオフです"
           }
         }
       }
@@ -7389,13 +7389,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Screen check is off. Leaving FoLog pauses your session and sends reminders."
+            "value": "Screen check off. Leaving FoLog pauses the timer and triggers reminders."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面の確認はオフです。FoLogを離れると記録を止めて通知します。"
+            "value": "画面確認はオフ。FoLogを離れると一時停止し、通知します。"
           }
         }
       }
@@ -7406,13 +7406,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Screen check isn't available here. Leaving FoLog pauses your session and sends reminders."
+            "value": "Screen check unavailable. Leaving FoLog pauses the timer and triggers reminders."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面は確認できません。FoLogを離れると記録を一時停止して通知します。"
+            "value": "画面確認は使えません。FoLogを離れると一時停止し、通知します。"
           }
         }
       }
@@ -7525,13 +7525,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sends up to 3 reminders starting 30 sec after you leave. Stops when you return."
+            "value": "After 30 sec, up to 3 times until you return."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "離れて30秒後から最大3回送ります。戻ると止まります。"
+            "value": "戻るまで、30秒後から最大3回"
           }
         }
       }
@@ -7542,13 +7542,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sends up to 6 reminders starting 10 sec after you leave. Stops when you return."
+            "value": "After 10 sec, up to 6 times until you return."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "離れて10秒後から最大6回送ります。戻ると止まります。"
+            "value": "戻るまで、10秒後から最大6回"
           }
         }
       }
@@ -8035,13 +8035,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sooner, more frequent reminders"
+            "value": "Earlier and more often"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "早めに、こまめに通知"
+            "value": "早めにこまめに通知"
           }
         }
       }
@@ -8137,13 +8137,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start with a quick session"
+            "value": "Time to start"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "少しだけ始めてみよう"
+            "value": "そろそろ始める？"
           }
         }
       }
@@ -8256,13 +8256,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Study app detected on screen"
+            "value": "Study app in use"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面で学習の利用を確認"
+            "value": "勉強アプリを使用中"
           }
         }
       }
@@ -8375,13 +8375,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap to return to FoLog."
+            "value": "Tap to return"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "タップでFoLogに戻れます。"
+            "value": "タップで戻る"
           }
         }
       }
@@ -8664,13 +8664,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Today's Log 📚"
+            "value": "My log"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "今日の記録 📚"
+            "value": "今日のログ"
           }
         }
       }
@@ -8727,13 +8727,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Today: %@ %@"
+            "value": "%1$@ %2$@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "今日は%1$@ %2$@"
+            "value": "%1$@ %2$@"
           }
         }
       }
@@ -8744,13 +8744,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Today: %@ & %@ 📚"
+            "value": "%1$@ + %2$@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "今日は%1$@と%2$@ 📚"
+            "value": "%1$@と%2$@"
           }
         }
       }
@@ -8897,13 +8897,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unrelated activity detected"
+            "value": "Possibly off task"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "別の活動の様子を確認"
+            "value": "別のことをしていたかも"
           }
         }
       }
@@ -9288,13 +9288,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When on, friends can see statuses like \"Studying\" while you focus."
+            "value": "Friends can see what you’re doing while you focus."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "オンのときは集中しているあいだ「勉強してる」などが友だちに見えます。"
+            "value": "集中中の「勉強中」などを友だちに表示します。"
           }
         }
       }
@@ -9305,13 +9305,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When you allow sharing, FoLog checks other apps' screens on your device. Images are never saved or uploaded. You'll get reminders if non-study use continues."
+            "value": "With permission, FoLog checks other apps’ screens on this device and nudges you if you stay off task. Images are never saved or sent."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "共有を許可すると、ほかのアプリの画面をこの端末内で確認します。画像は保存も送信もしません。勉強以外の利用が続くと通知します。"
+            "value": "共有を許可すると、ほかのアプリの画面を端末内で確認。勉強以外が続くと通知します。画像の保存・送信はしません。"
           }
         }
       }
@@ -9657,13 +9657,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your session is paused"
+            "value": "Timer paused"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "記録は止まっています"
+            "value": "一時停止中"
           }
         }
       }
@@ -9833,7 +9833,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "カメラの確認は10秒ごとを目標に行いますが、処理速度や端末の発熱などによって間隔が長くなる場合があります。動きが少ない状態が30秒以上続くと停滞と推定するため、考え中や読書中の時間も停滞と判定されることがあります。判定できなかった時間は未判定として扱います。判定は集中力や理解度を測定するものではなく、記録から修正できます。"
+            "value": "カメラの確認は10秒ごとを目標に行いますが、処理速度や端末の発熱などによって間隔が長くなる場合があります。動きが少ない状態が30秒以上続くと動き少なめと推定するため、考え中や読書中の時間も動き少なめと判定されることがあります。判定できなかった時間は未判定として扱います。判定は集中力や理解度を測定するものではなく、記録から修正できます。"
           }
         }
       }
@@ -9901,7 +9901,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中の開始・終了日時、取り組んだ時間、予定、活動や教科の判定、集中・停滞の推定、自己評価、手動で修正した内容をアプリ内に保存します。目標時間やアプリの設定も端末に保存します。個人の記録をアプリから自動で外部に送信することはありません。ただし、iOSのバックアップ設定によってはアプリのデータがバックアップに含まれる場合があります。"
+            "value": "集中の開始・終了日時、取り組んだ時間、予定、活動や教科の判定、集中・動き少なめの推定、自己評価、手動で修正した内容をアプリ内に保存します。目標時間やアプリの設定も端末に保存します。個人の記録をアプリから自動で外部に送信することはありません。ただし、iOSのバックアップ設定によってはアプリのデータがバックアップに含まれる場合があります。"
           }
         }
       }
@@ -10480,6 +10480,329 @@
           "stringUnit": {
             "state": "translated",
             "value": "ログアウトしても端末内の個人ログは残ります。アカウントを完全に消すには「設定 → アカウントを削除」から本人確認を行うと、クラウド上のプロフィール・友だち関係・共有データが削除されます。"
+          }
+        }
+      }
+    },
+    "%@ left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ left"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あと%@"
+          }
+        }
+      }
+    },
+    "Couldn't create image.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't create image."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像を作れませんでした"
+          }
+        }
+      }
+    },
+    "Full marks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full marks"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "満点"
+          }
+        }
+      }
+    },
+    "Group icon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group icon"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アイコン"
+          }
+        }
+      }
+    },
+    "Handshake": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handshake"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "握手"
+          }
+        }
+      }
+    },
+    "Heart hands": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heart hands"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手でハート"
+          }
+        }
+      }
+    },
+    "Invite friends": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite friends"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "友だちを誘う"
+          }
+        }
+      }
+    },
+    "More emoji": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More emoji"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかの絵文字"
+          }
+        }
+      }
+    },
+    "More reactions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More reactions"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかのリアクション"
+          }
+        }
+      }
+    },
+    "Moved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moved"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "感動"
+          }
+        }
+      }
+    },
+    "Name your group": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name your group"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前をつける"
+          }
+        }
+      }
+    },
+    "On fire": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On fire"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "熱い"
+          }
+        }
+      }
+    },
+    "Remove %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を外す"
+          }
+        }
+      }
+    },
+    "Share profile card": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share profile card"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロフィールを共有"
+          }
+        }
+      }
+    },
+    "Up to 3 emoji": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to 3 emoji"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "絵文字は3つまで"
+          }
+        }
+      }
+    },
+    "Weekly goal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekly goal"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1週間の目標"
+          }
+        }
+      }
+    },
+    "Celebrate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celebrate"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "お祝い"
+          }
+        }
+      }
+    },
+    "Smile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smile"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "にっこり"
+          }
+        }
+      }
+    },
+    "Surprised": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Surprised"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "びっくり"
           }
         }
       }

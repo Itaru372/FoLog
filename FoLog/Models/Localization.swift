@@ -17,6 +17,14 @@ enum DurationCopy {
         String(localized: "\(value) min")
     }
 
+    static func goalStatus(minutes: Int, elapsed: Double) -> String {
+        let remaining = Double(minutes * 60) - elapsed
+        if remaining <= 0 { return String(localized: "Goal met") }
+        if elapsed <= 0 { return String(localized: "Goal \(hoursAndMinutes(minutes))") }
+        let time = remaining < 60 ? seconds(Int(ceil(remaining))) : hoursAndMinutes(Int(ceil(remaining / 60)))
+        return String(localized: "\(time) left")
+    }
+
     static func compactMinutes(_ value: Int) -> String {
         String(localized: "\(value)m")
     }

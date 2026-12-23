@@ -298,7 +298,7 @@ private struct TodayCounter: View {
         if reachedGoal {
             Label("Goal met", systemImage: "checkmark").font(.subheadline.bold()).foregroundStyle(Palette.yellow)
         } else {
-            Text("Goal \(DurationCopy.minutes(goalMinutes))").font(.subheadline.bold()).foregroundStyle(.white.opacity(0.7))
+            Text(DurationCopy.goalStatus(minutes: goalMinutes, elapsed: seconds)).font(.subheadline.bold()).foregroundStyle(.white.opacity(0.7))
         }
     }
 

@@ -5,12 +5,12 @@ import Security
 @testable import FoLog
 
 final class FoLogTests: XCTestCase {
-    func testGoalWheelBoundsAndLegacyMinutes() {
-        XCTAssertEqual(GoalPeriod.daily.minuteChoices(hour: 0, preserving: 0), [10, 20, 30, 40, 50])
-        XCTAssertEqual(GoalPeriod.daily.minuteChoices(hour: 10, preserving: 10), [0])
-        XCTAssertEqual(GoalPeriod.weekly.minuteChoices(hour: 0, preserving: 0), [30])
-        XCTAssertEqual(GoalPeriod.weekly.minuteChoices(hour: 70, preserving: 30), [0])
-        XCTAssertEqual(GoalPeriod.weekly.minuteChoices(hour: 5, preserving: 15), [0, 15, 30])
+    func testGoalDialBoundsAndLegacyMinutes() {
+        XCTAssertEqual(GoalPeriod.daily.stops(including: 60), Array(stride(from: 10, through: 600, by: 10)))
+        XCTAssertEqual(GoalPeriod.weekly.stops(including: 300), Array(stride(from: 30, through: 4200, by: 30)))
+        XCTAssertEqual(Array(GoalPeriod.daily.stops(including: 15).prefix(3)), [10, 15, 20])
+        XCTAssertEqual(Array(GoalPeriod.weekly.stops(including: 315)[9...11]), [300, 315, 330])
+
     }
 
     func testOnboardingGoalStopsKeepAnExistingGoalAndStayInsideSettingsBounds() {
@@ -45,7 +45,8 @@ final class FoLogTests: XCTestCase {
         let values = GroupEmojiChoices.values(subjects: [.english, .math, .english, .unknown, .science])
         XCTAssertEqual(Array(values.prefix(3)), ["🔤", "📐", "🔬"])
         XCTAssertEqual(Set(values).count, values.count)
-        XCTAssertEqual(Array(GroupEmojiChoices.values(subjects: [.unknown, .other]).prefix(4)), ["📚", "✏️", "🫶", "🎧"])
+        XCTAssertFalse(GroupEmojiChoices.values(subjects: [.math, .english, .science, .social]).contains("🌏"))
+        XCTAssertEqual(Array(GroupEmojiChoices.values(subjects: [.unknown, .other]).prefix(4)), ["🎧", "🪩", "🧃", "🌙"])
     }
 
     @MainActor func testCustomGroupEmojiCapabilityRequiresServerConfirmation() async throws {
@@ -623,6 +624,15 @@ final class FoLogTests: XCTestCase {
         XCTAssertEqual(writes, [local])
     }
 
+    func testReactionOrderUsesFrequencyThenRecencyWithinSupportedChoices() {
+        let history = ["🫶", "🔥", "👏", "🔥"]
+        XCTAssertEqual(CardReaction.ranked(CardReaction.allCases, history: []), CardReaction.allCases)
+        XCTAssertEqual(Array(CardReaction.ranked(CardReaction.allCases, history: history).prefix(4)),
+                       [.fire, .hands, .applause, .heart])
+        XCTAssertEqual(CardReaction.ranked(CardReaction.original, history: history),
+                       [.applause, .heart, .sprout, .sparkle])
+    }
+
     @MainActor func testReactionsLoadReplaceAndRemoveWhileOwnCardAndOfflineRefreshStayQuiet() async throws {
         let account = UUID()
         let card = FriendCard(id: UUID(), user_id: UUID(), display_name: "はる", avatar: 0, duration_seconds: 1500,
@@ -638,6 +648,7 @@ final class FoLogTests: XCTestCase {
             let url = try XCTUnwrap(request.url)
             var data = Data("[]".utf8)
             switch url.lastPathComponent {
+            case "supports_more_reactions": data = Data("true".utf8)
             case "friend_cards": data = try encoder.encode([card, ownCard])
             case "reactions":
                 if request.httpMethod == "POST" {
@@ -660,6 +671,9 @@ final class FoLogTests: XCTestCase {
         social.authenticateForTesting(userID: account)
         await social.refresh()
         XCTAssertEqual(social.ownReactions[card.id], .heart)
+        XCTAssertEqual(social.reactionChoices, CardReaction.original)
+        await social.loadReactionChoices()
+        XCTAssertEqual(Array(social.reactionChoices.prefix(5)), [.heart, .celebrate, .perfect, .surprised, .smile])
         let rotated = try await social.react(card, with: .applause)
         XCTAssertTrue(rotated)
         XCTAssertEqual(social.ownReactions[card.id], .applause)
@@ -670,6 +684,7 @@ final class FoLogTests: XCTestCase {
         XCTAssertNil(social.ownReactions[card.id])
         XCTAssertEqual(social.cards.first?.reactions, 2)
         XCTAssertEqual(writes, ["👏", "eq.👏"])
+        XCTAssertEqual(social.reactionChoices.first, .applause)
 
         online = false
         await social.refresh()
