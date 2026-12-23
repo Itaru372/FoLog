@@ -371,6 +371,72 @@ final class ClipTests: XCTestCase {
         XCTAssertNotNil(ClipFiles.existing(output.thumbnail))
     }
 
+    @MainActor func testSavedThumbnailRepairUpdatesOnlyCoverAndSkipsPreviouslyCheckedFiles() async throws {
+        let mixedID = UUID(), darkID = UUID(), invalidID = UUID(), brightID = UUID()
+        let ids = [mixedID, darkID, invalidID, brightID]
+        let suite = "SavedThumbnailRepairTests-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer {
+            ids.forEach(remove)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let store = try ModelContainer(for: FocusSession.self, DeskObservation.self,
+            configurations: .init(isStoredInMemoryOnly: true))
+        let context = store.mainContext
+        let black = try solidPixel(red: 0, green: 0, blue: 0)
+        let bright = try pixel()
+        func record(_ id: UUID, later: CVPixelBuffer) async throws {
+            let writer = try TimelapseWriter(id: id)
+            writer.resume(at: 100)
+            writer.append(black, at: 100)
+            try await Task.sleep(for: .milliseconds(30))
+            writer.append(later, at: 105)
+            let result: RecordedClip? = try await withCheckedThrowingContinuation { continuation in
+                writer.finish(at: 110) { continuation.resume(with: $0) }
+            }
+            XCTAssertNotNil(result)
+        }
+        try await record(mixedID, later: bright)
+        try await record(darkID, later: black)
+        _ = try await clip(brightID)
+        let blackJPEG = try Data(contentsOf: ClipFiles.thumbnail(darkID))
+        try blackJPEG.write(to: ClipFiles.thumbnail(mixedID), options: .atomic)
+        try blackJPEG.write(to: ClipFiles.thumbnail(invalidID), options: .atomic)
+        try Data("invalid MP4".utf8).write(to: ClipFiles.video(invalidID))
+        let sessions = ids.map { id in
+            let session = FocusSession(targetMinutes: 25)
+            session.endedAt = .now; session.state = "finished"
+            session.videoFile = ClipFiles.video(id).lastPathComponent
+            session.thumbnailFile = ClipFiles.thumbnail(id).lastPathComponent
+            context.insert(session)
+            return session
+        }
+        try context.save()
+        let originalVideos = try ids.map { try Data(contentsOf: ClipFiles.video($0)) }
+        let originalCovers = try ids.map { try Data(contentsOf: ClipFiles.thumbnail($0)) }
+
+        await SavedThumbnailRepair.repair(in: context, defaults: defaults)
+        let repaired = try XCTUnwrap(sessions[0].thumbnailURL)
+        defer { if repaired != ClipFiles.thumbnail(mixedID) { try? FileManager.default.removeItem(at: repaired) } }
+        XCTAssertNotEqual(repaired, ClipFiles.thumbnail(mixedID))
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(TimelapseWriter.averageLuma(ofImageAt: repaired)),
+                                    TimelapseWriter.darkThumbnailThreshold)
+        for (index, id) in ids.enumerated() {
+            XCTAssertEqual(sessions[index].videoURL, ClipFiles.video(id))
+            XCTAssertEqual(try Data(contentsOf: ClipFiles.video(id)), originalVideos[index])
+            XCTAssertEqual(try Data(contentsOf: ClipFiles.thumbnail(id)), originalCovers[index])
+            if index > 0 { XCTAssertEqual(sessions[index].thumbnailURL, ClipFiles.thumbnail(id)) }
+        }
+        let checked = try XCTUnwrap(defaults.dictionary(forKey: "savedThumbnailRepair.v1"))
+        XCTAssertNotNil(checked[sessions[0].id.uuidString])
+        XCTAssertNotNil(checked[sessions[1].id.uuidString])
+        XCTAssertNil(checked[sessions[2].id.uuidString])
+        XCTAssertNotNil(checked[sessions[3].id.uuidString])
+        await SavedThumbnailRepair.repair(in: context, defaults: defaults)
+        XCTAssertEqual(sessions[0].thumbnailURL, repaired)
+        XCTAssertEqual(sessions[1].thumbnailURL, ClipFiles.thumbnail(darkID))
+    }
+
     func testSegmentJoinPrefersNonDarkThumbnail() async throws {
         let darkID = UUID(), brightID = UUID()
         var joinedURL: URL?

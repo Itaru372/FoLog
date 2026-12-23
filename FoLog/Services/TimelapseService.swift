@@ -227,6 +227,10 @@ final class TimelapseWriter {
             kCGImageSourceThumbnailMaxPixelSize: 64
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return averageLuma(of: image)
+    }
+
+    static func averageLuma(of image: CGImage) -> Double? {
         let size = 32
         var rgba = [UInt8](repeating: 0, count: size * size * 4)
         guard let context = CGContext(data: &rgba, width: size, height: size, bitsPerComponent: 8,
@@ -240,6 +244,102 @@ final class TimelapseWriter {
             sum += 0.299 * Double(rgba[index]) + 0.587 * Double(rgba[index + 1]) + 0.114 * Double(rgba[index + 2])
         }
         return sum / Double(count)
+    }
+}
+
+// Repairs stored covers once per file revision without writing to the source video.
+@MainActor enum SavedThumbnailRepair {
+    private static let cacheKey = "savedThumbnailRepair.v1"
+    private static var running = false
+
+    private enum ScanResult {
+        case unchanged, failed, replacement(Data)
+    }
+
+    static func repair(in context: ModelContext, defaults: UserDefaults = .standard) async {
+        guard !running else { return }
+        running = true
+        defer { running = false }
+        let descriptor = FetchDescriptor<FocusSession>(predicate: #Predicate {
+            $0.endedAt != nil && $0.videoFile != nil && $0.thumbnailFile != nil
+        }, sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
+        guard let sessions = try? context.fetch(descriptor) else { return }
+        var checked = defaults.dictionary(forKey: cacheKey) as? [String: [String]] ?? [:]
+        let ids = Set(sessions.map { $0.id.uuidString })
+        checked = checked.filter { ids.contains($0.key) }
+        defer { defaults.set(checked, forKey: cacheKey) }
+
+        for session in sessions {
+            guard !Task.isCancelled else { return }
+            guard !session.isDeleted, session.modelContext != nil,
+                  session.clipState != "creating", session.clipState != "recording",
+                  let video = session.videoURL, let cover = session.thumbnailURL,
+                  video != cover, let revision = revision(video: video, cover: cover) else { continue }
+            let key = session.id.uuidString
+            guard checked[key] != revision else { continue }
+            let result = await Task.detached(priority: .utility) { await scan(video: video, cover: cover) }.value
+            // A log can be deleted or its clip changed while decoding is in progress.
+            guard !Task.isCancelled, !session.isDeleted, session.modelContext != nil,
+                  session.videoURL == video, session.thumbnailURL == cover,
+                  Self.revision(video: video, cover: cover) == revision else { continue }
+            switch result {
+            case .unchanged:
+                checked[key] = revision
+            case .failed:
+                // Transient read failures may recover on the next launch.
+                continue
+            case .replacement(let jpeg):
+                let destination = ClipFiles.thumbnail(UUID())
+                do {
+                    try jpeg.write(to: destination, options: .atomic)
+                    session.thumbnailFile = destination.lastPathComponent
+                    try context.save()
+                    // The old cover remains available until the regular orphan-file cleanup.
+                    checked[key] = Self.revision(video: video, cover: destination)
+                } catch {
+                    session.thumbnailFile = cover.lastPathComponent
+                    try? FileManager.default.removeItem(at: destination)
+                }
+            }
+        }
+    }
+
+    private static func revision(video: URL, cover: URL) -> [String]? {
+        var values: [String] = []
+        for url in [video, cover] {
+            guard let attributes = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]),
+                  let size = attributes.fileSize, let date = attributes.contentModificationDate else { return nil }
+            values += [url.lastPathComponent, String(size), String(date.timeIntervalSinceReferenceDate)]
+        }
+        return values
+    }
+
+    nonisolated private static func scan(video: URL, cover: URL) async -> ScanResult {
+        guard let luma = TimelapseWriter.averageLuma(ofImageAt: cover) else { return .failed }
+        let threshold = TimelapseWriter.darkThumbnailThreshold
+        guard luma < threshold else { return .unchanged }
+        let asset = AVURLAsset(url: video)
+        guard let duration = try? await asset.load(.duration).seconds, duration.isFinite, duration > 0 else { return .failed }
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 720, height: 1280)
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        var best: CGImage?
+        var bestLuma = threshold
+        // Sample across the whole clip, avoiding the end timestamp, with bounded decoding work.
+        for index in 0..<12 {
+            let time = CMTime(seconds: duration * Double(index) / 12, preferredTimescale: 600)
+            guard let (image, _) = try? await generator.image(at: time),
+                  let brightness = TimelapseWriter.averageLuma(of: image) else { return .failed }
+            if brightness >= bestLuma {
+                best = image
+                bestLuma = brightness
+            }
+        }
+        guard let best else { return .unchanged }
+        guard let jpeg = UIImage(cgImage: best).jpegData(compressionQuality: 0.8) else { return .failed }
+        return .replacement(jpeg)
     }
 }
 
