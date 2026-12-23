@@ -208,6 +208,206 @@ final class AIModelInstallerTests: XCTestCase {
             XCTAssertFalse(FileManager.default.fileExists(atPath: downloadedURL.path))
         }
     }
+
+    func testTransientNetworkFailurePreservesFreshResumeDataAcrossRetries() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let resumeFile = tempDir.appending(path: "model.resume")
+        let initialCheckpoint = Data("checkpoint-1".utf8)
+        let freshCheckpoint = Data("checkpoint-2".utf8)
+        try initialCheckpoint.write(to: resumeFile, options: .atomic)
+
+        let seenResumeData = DataRecorder()
+        let okURL = URL(string: "https://example.invalid/model.bin")!
+        let okResponse = HTTPURLResponse(url: okURL, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!
+
+        let (resultURL, resultResponse) = try await ModelFileDownload.fetchWithRetry(
+            resumeFile: resumeFile,
+            retryDelay: { _ in }
+        ) { attempt, resumeData in
+            seenResumeData.append(resumeData)
+            let active = ActiveDownload(
+                resumeFile: resumeFile,
+                expectedBytes: 100,
+                usedResumeData: resumeData != nil,
+                progressHandler: { _ in }
+            )
+            if attempt == 0 {
+                let transient = NSError(
+                    domain: NSURLErrorDomain,
+                    code: URLError.networkConnectionLost.rawValue,
+                    userInfo: [NSURLSessionDownloadTaskResumeData: freshCheckpoint]
+                )
+                return try await withCheckedThrowingContinuation { continuation in
+                    active.attachContinuation(continuation)
+                    active.didComplete(response: nil, error: transient)
+                }
+            }
+            let sourceFile = tempDir.appending(path: "finished.bin")
+            try Data("ok".utf8).write(to: sourceFile, options: .atomic)
+            return try await withCheckedThrowingContinuation { continuation in
+                active.attachContinuation(continuation)
+                active.didFinishDownloading(to: sourceFile)
+                active.didComplete(response: okResponse, error: nil)
+            }
+        }
+        defer { try? FileManager.default.removeItem(at: resultURL) }
+
+        XCTAssertEqual((resultResponse as? HTTPURLResponse)?.statusCode, 200)
+        XCTAssertEqual(try Data(contentsOf: resultURL), Data("ok".utf8))
+        XCTAssertEqual(seenResumeData.values(), [initialCheckpoint, freshCheckpoint])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: resumeFile.path))
+    }
+
+    func testFinalTransientFailureKeepsFreshResumeDataForManualRetry() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let resumeFile = tempDir.appending(path: "model.resume")
+        try Data("checkpoint-1".utf8).write(to: resumeFile, options: .atomic)
+        let checkpoints = [
+            Data("checkpoint-2".utf8),
+            Data("checkpoint-3".utf8),
+            Data("checkpoint-4".utf8)
+        ]
+        let seenResumeData = DataRecorder()
+
+        do {
+            _ = try await ModelFileDownload.fetchWithRetry(
+                resumeFile: resumeFile,
+                retryDelay: { _ in }
+            ) { attempt, resumeData in
+                seenResumeData.append(resumeData)
+                let active = ActiveDownload(
+                    resumeFile: resumeFile,
+                    expectedBytes: 100,
+                    usedResumeData: resumeData != nil,
+                    progressHandler: { _ in }
+                )
+                let transient = NSError(
+                    domain: NSURLErrorDomain,
+                    code: URLError.networkConnectionLost.rawValue,
+                    userInfo: [NSURLSessionDownloadTaskResumeData: checkpoints[attempt]]
+                )
+                return try await withCheckedThrowingContinuation { continuation in
+                    active.attachContinuation(continuation)
+                    active.didComplete(response: nil, error: transient)
+                }
+            }
+            XCTFail("Expected final transient error to be thrown")
+        } catch let error as NSError {
+            XCTAssertEqual(error.domain, NSURLErrorDomain)
+            XCTAssertEqual(error.code, URLError.networkConnectionLost.rawValue)
+        }
+
+        XCTAssertEqual(
+            seenResumeData.values(),
+            [Data("checkpoint-1".utf8), checkpoints[0], checkpoints[1]]
+        )
+        XCTAssertEqual(try Data(contentsOf: resumeFile), checkpoints[2])
+    }
+
+    func testUnusableResumeDataAndHTTP416DiscardResumeFileAndFallbackToFreshRequest() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let url = URL(string: "https://example.invalid/model.bin")!
+        let resumeFile = tempDir.appending(path: "model.resume")
+
+        // (a) HTTP 416 discards stale resume data and throws a retryable error.
+        try Data("stale-416".utf8).write(to: resumeFile, options: .atomic)
+        let response416 = HTTPURLResponse(url: url, statusCode: 416, httpVersion: "HTTP/1.1", headerFields: nil)!
+        let body416 = tempDir.appending(path: "416.bin")
+        try Data("range".utf8).write(to: body416, options: .atomic)
+        do {
+            let active = ActiveDownload(
+                resumeFile: resumeFile,
+                expectedBytes: 100,
+                usedResumeData: true,
+                progressHandler: { _ in }
+            )
+            _ = try await withCheckedThrowingContinuation { continuation in
+                active.attachContinuation(continuation)
+                active.didFinishDownloading(to: body416)
+                active.didComplete(response: response416, error: nil)
+            }
+            XCTFail("Expected URLError(.resourceUnavailable) for HTTP 416")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .resourceUnavailable)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: resumeFile.path))
+
+        // (b) Non-cancelled error without resume data discards resumeFile and retries fresh.
+        try Data("corrupt-resume".utf8).write(to: resumeFile, options: .atomic)
+        let seenResumeData = DataRecorder()
+        let okResponse = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!
+        let (resultURL, _) = try await ModelFileDownload.fetchWithRetry(
+            resumeFile: resumeFile,
+            retryDelay: { _ in }
+        ) { attempt, resumeData in
+            seenResumeData.append(resumeData)
+            let active = ActiveDownload(
+                resumeFile: resumeFile,
+                expectedBytes: 100,
+                usedResumeData: resumeData != nil,
+                progressHandler: { _ in }
+            )
+            if attempt == 0 {
+                return try await withCheckedThrowingContinuation { continuation in
+                    active.attachContinuation(continuation)
+                    active.didComplete(response: nil, error: URLError(.cannotDecodeRawData))
+                }
+            }
+            let freshFile = tempDir.appending(path: "fresh.bin")
+            try Data("fresh".utf8).write(to: freshFile, options: .atomic)
+            return try await withCheckedThrowingContinuation { continuation in
+                active.attachContinuation(continuation)
+                active.didFinishDownloading(to: freshFile)
+                active.didComplete(response: okResponse, error: nil)
+            }
+        }
+        defer { try? FileManager.default.removeItem(at: resultURL) }
+        XCTAssertEqual(seenResumeData.values(), [Data("corrupt-resume".utf8), nil])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: resumeFile.path))
+
+        // (c) Cancelled error without resume data preserves the existing resumeFile.
+        let preserved = Data("keep-on-cancel".utf8)
+        try preserved.write(to: resumeFile, options: .atomic)
+        let cancelledDownload = ActiveDownload(
+            resumeFile: resumeFile,
+            expectedBytes: 100,
+            usedResumeData: true,
+            progressHandler: { _ in }
+        )
+        cancelledDownload.cancel()
+        do {
+            _ = try await withCheckedThrowingContinuation { continuation in
+                cancelledDownload.attachContinuation(continuation)
+                cancelledDownload.didComplete(response: nil, error: URLError(.cancelled))
+            }
+            XCTFail("Expected URLError(.cancelled)")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .cancelled)
+        }
+        XCTAssertEqual(try Data(contentsOf: resumeFile), preserved)
+    }
+}
+
+private final class DataRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var samples: [Data?] = []
+
+    func append(_ value: Data?) {
+        lock.withLock { samples.append(value) }
+    }
+
+    func values() -> [Data?] {
+        lock.withLock { samples }
+    }
 }
 
 private final class ProgressRecorder: @unchecked Sendable {

@@ -286,40 +286,49 @@ enum ModelFileDownload {
         defer {
             if configuration != nil { center.invalidate() }
         }
+        return try await fetchWithRetry(resumeFile: resumeFile) { _, resumeData in
+            let active = ActiveDownload(
+                resumeFile: resumeFile,
+                expectedBytes: expectedBytes,
+                usedResumeData: resumeData != nil,
+                progressHandler: progress
+            )
+            return try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    active.start(
+                        request: request,
+                        resumeData: resumeData,
+                        in: center,
+                        continuation: continuation
+                    )
+                }
+            } onCancel: {
+                active.cancel()
+            }
+        }
+    }
+
+    static func fetchWithRetry(
+        resumeFile: URL,
+        retryDelay: @Sendable (Int) async throws -> Void = { try await Task.sleep(for: .seconds($0 + 1)) },
+        attemptOperation: @Sendable (Int, Data?) async throws -> (URL, URLResponse)
+    ) async throws -> (URL, URLResponse) {
         var lastError: Error = URLError(.networkConnectionLost)
         for attempt in 0..<3 {
             let resumeData = try? Data(contentsOf: resumeFile)
             let usedResumeData = resumeData != nil
-            let active = ActiveDownload(
-                resumeFile: resumeFile,
-                expectedBytes: expectedBytes,
-                usedResumeData: usedResumeData,
-                progressHandler: progress
-            )
             do {
-                return try await withTaskCancellationHandler {
-                    try await withCheckedThrowingContinuation { continuation in
-                        active.start(
-                            request: request,
-                            resumeData: resumeData,
-                            in: center,
-                            continuation: continuation
-                        )
-                    }
-                } onCancel: {
-                    active.cancel()
-                }
+                return try await attemptOperation(attempt, resumeData)
             } catch let error as CancellationError {
                 throw error
             } catch let error as URLError where error.code == .cancelled {
                 throw error
             } catch {
                 lastError = error
-                if usedResumeData {
-                    try? FileManager.default.removeItem(at: resumeFile)
-                }
+                // ActiveDownload.didComplete already updates or removes resumeFile based on
+                // whether usable resume data exists; keep fresh checkpoints across retries.
                 if (error is URLError || usedResumeData) && attempt < 2 {
-                    try await Task.sleep(for: .seconds(attempt + 1))
+                    try await retryDelay(attempt)
                     continue
                 }
                 throw error
@@ -329,7 +338,7 @@ enum ModelFileDownload {
     }
 }
 
-private final class ActiveDownload: @unchecked Sendable {
+final class ActiveDownload: @unchecked Sendable {
     let resumeFile: URL
     let expectedBytes: Int64
     let usedResumeData: Bool
@@ -355,7 +364,7 @@ private final class ActiveDownload: @unchecked Sendable {
         self.progressHandler = progressHandler
     }
 
-    func start(
+    fileprivate func start(
         request: URLRequest,
         resumeData: Data?,
         in center: DownloadSessionCenter,
@@ -392,6 +401,10 @@ private final class ActiveDownload: @unchecked Sendable {
                 try? data.write(to: resumeFile, options: .atomic)
             }
         })
+    }
+
+    func attachContinuation(_ continuation: CheckedContinuation<(URL, URLResponse), Error>) {
+        lock.withLock { self.continuation = continuation }
     }
 
     func didResume(atOffset fileOffset: Int64, expectedTotalBytes: Int64) {
