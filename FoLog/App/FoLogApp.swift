@@ -102,6 +102,16 @@ struct RootView: View {
             await Task.yield()
             FoLogShortcuts.updateAppShortcutParameters()
         }
+        .task(priority: .utility) {
+            #if DEBUG
+            guard !LaunchFlags.isUITesting, !LaunchFlags.isDesignPreview,
+                  NSClassFromString("XCTestCase") == nil else { return }
+            #endif
+            // Let the initial screen and normal launch work proceed before inspecting old media.
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            await SavedThumbnailRepair.repair(in: context)
+        }
         .task {
             let testingOrPreviewing: Bool = {
                 #if DEBUG
