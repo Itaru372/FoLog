@@ -33,7 +33,7 @@ struct ModelDownloadControl: View {
     private var note: String {
         switch phase {
         case .ready: String(localized: readyNote)
-        case .loading: installer.progress >= 0.999 ? String(localized: "Finishing up…") : String(localized: "Keep the app open")
+        case .loading: installer.clampedProgress >= 0.999 ? String(localized: "Finishing up…") : String(localized: "Keep the app open")
         case .idle: installer.errorMessage ?? (installer.progress > 0 ? String(localized: "Resume where you left off") : String(localized: idleNote))
         }
     }
@@ -63,7 +63,7 @@ struct ModelDownloadControl: View {
                         .accessibilityIdentifier(identifier)
                     case .loading:
                         HStack(spacing: Space.sm) {
-                            FocusMeter(progress: installer.progress, count: 24)
+                            FocusMeter(progress: installer.clampedProgress, count: 24)
                             Text("\(percent)%").font(.headline).monospacedDigit()
                                 .contentTransition(.numericText(value: Double(percent)))
                                 .frame(minWidth: 48, alignment: .trailing)
