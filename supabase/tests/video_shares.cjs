@@ -250,7 +250,116 @@ const asAnon = fn => asRole('anon', null, fn);
       /recipient_inbox_limit/,
     );
 
-    console.log('PASS: video_shares schema, bucket, RLS, quotas, block cancellation, download limit, idempotency, cleanup, and tombstone purge');
+    // Drain the prior block-cancelled share (shareId 60) so cleanup assertions below stay isolated.
+    const priorClosed = (await asService(() => db.query('select id from public.claim_video_shares_for_cleanup(100)'))).rows;
+    assert.deepEqual(priorClosed.map(r => r.id), [shareId(60)]);
+    await asService(() => db.query('select public.mark_video_shares_storage_deleted($1::uuid[])', [priorClosed.map(r => r.id)]));
+
+    // Account deletion preserves delayed-upload cleanup records independently of auth.users / profiles.
+    // Case 1: sender deletes account while signed upload URL is still live after delete-account ran its first sweep.
+    for (const n of [200, 201]) {
+      await db.query('insert into auth.users(id, aud, role) values($1, $2, $3)', [userId(n), 'authenticated', 'authenticated']);
+      await db.query('insert into public.profiles(id, display_name) values($1, $2)', [userId(n), `del${n}`]);
+      await asUser(n, () => db.query('select public.upsert_video_share_key($1, $2)', [keyId(n), pubKey('d')]));
+    }
+    await db.query('insert into public.friendships values($1, $2)', [userId(200), userId(201)]);
+    await asService(() => db.query('select * from public.prepare_video_share($1,$2,$3,$4,$5,1024,5000,$6)', [userId(200), shareId(200), userId(201), keyId(201), pubKey('e'), 'math']));
+    const recordedLive = Number((await asService(() => db.query(
+      'select public.record_account_deletion_video_share_cleanup($1, $2::uuid[]) as n',
+      [userId(200), [shareId(200)]],
+    ))).rows[0].n);
+    assert.equal(recordedLive, 1);
+    const liveBeforeDelete = (await db.query('select status, last_cleanup_attempt_at, storage_deleted_at from public.video_shares where id = $1', [shareId(200)])).rows[0];
+    assert.equal(liveBeforeDelete.status, 'cancelled');
+    assert.ok(liveBeforeDelete.last_cleanup_attempt_at, 'delete-account must record first cleanup attempt');
+    assert.equal(liveBeforeDelete.storage_deleted_at, null, 'storage_deleted_at must stay null while upload URL is live');
+    await db.query('delete from auth.users where id = $1', [userId(200)]);
+    assert.equal((await db.query('select count(*)::int as c from public.video_shares where id = $1', [shareId(200)])).rows[0].c, 0);
+    const orphan1 = (await db.query('select storage_path, last_cleanup_attempt_at from private.video_share_orphan_cleanup where id = $1', [shareId(200)])).rows;
+    assert.equal(orphan1.length, 1, 'live share must be preserved in orphan cleanup queue on cascade delete');
+    assert.equal(orphan1[0].storage_path, `${userId(200)}/${shareId(200)}.bin`);
+    assert.ok(orphan1[0].last_cleanup_attempt_at, 'first cleanup attempt timestamp must carry over to orphan queue');
+    assert.equal((await asService(() => db.query('select * from public.claim_video_shares_for_cleanup(100)'))).rows.length, 0, 'orphan already swept must not busy-spin before upload URL expiry');
+    await db.query("update private.video_share_orphan_cleanup set upload_url_expires_at = now() - interval '1 minute' where id = $1", [shareId(200)]);
+    const orphanClaim1 = (await asService(() => db.query('select id, storage_path, status from public.claim_video_shares_for_cleanup(100)'))).rows;
+    assert.equal(orphanClaim1.length, 1);
+    assert.equal(orphanClaim1[0].id, shareId(200));
+    assert.equal(orphanClaim1[0].status, 'orphaned');
+    const orphanMarked1 = Number((await asService(() => db.query('select public.mark_video_shares_storage_deleted($1::uuid[]) as n', [[shareId(200)]]))).rows[0].n);
+    assert.equal(orphanMarked1, 1);
+    assert.equal((await db.query('select count(*)::int as c from private.video_share_orphan_cleanup where id = $1', [shareId(200)])).rows[0].c, 0, 'finalized orphan cleanup row must be deleted');
+
+    // Case 2: recipient deletes account before record_account_deletion_video_share_cleanup runs (race).
+    for (const n of [202, 203]) {
+      await db.query('insert into auth.users(id, aud, role) values($1, $2, $3)', [userId(n), 'authenticated', 'authenticated']);
+      await db.query('insert into public.profiles(id, display_name) values($1, $2)', [userId(n), `del${n}`]);
+      await asUser(n, () => db.query('select public.upsert_video_share_key($1, $2)', [keyId(n), pubKey('d')]));
+    }
+    await db.query('insert into public.friendships values($1, $2)', [userId(202), userId(203)]);
+    await asService(() => db.query('select * from public.prepare_video_share($1,$2,$3,$4,$5,1024,5000,$6)', [userId(202), shareId(202), userId(203), keyId(203), pubKey('e'), 'math']));
+    await db.query('delete from auth.users where id = $1', [userId(203)]);
+    const orphan2 = (await db.query('select last_cleanup_attempt_at from private.video_share_orphan_cleanup where id = $1', [shareId(202)])).rows;
+    assert.equal(orphan2.length, 1);
+    assert.equal(orphan2[0].last_cleanup_attempt_at, null);
+    const orphanEarlyClaim2 = (await asService(() => db.query('select id, status from public.claim_video_shares_for_cleanup(100)'))).rows;
+    assert.equal(orphanEarlyClaim2.length, 1);
+    assert.equal(orphanEarlyClaim2[0].id, shareId(202));
+    assert.equal(orphanEarlyClaim2[0].status, 'orphaned');
+    const orphanEarlyMarked2 = Number((await asService(() => db.query('select public.mark_video_shares_storage_deleted($1::uuid[]) as n', [[shareId(202)]]))).rows[0].n);
+    assert.equal(orphanEarlyMarked2, 1);
+    const orphan2AfterFirst = (await db.query('select last_cleanup_attempt_at from private.video_share_orphan_cleanup where id = $1', [shareId(202)])).rows;
+    assert.equal(orphan2AfterFirst.length, 1, 'orphan row must persist until upload URL expires');
+    assert.ok(orphan2AfterFirst[0].last_cleanup_attempt_at);
+    assert.equal((await asService(() => db.query('select * from public.claim_video_shares_for_cleanup(100)'))).rows.length, 0);
+    await db.query("update private.video_share_orphan_cleanup set upload_url_expires_at = now() - interval '1 minute' where id = $1", [shareId(202)]);
+    const orphanFinalClaim2 = (await asService(() => db.query('select id, status from public.claim_video_shares_for_cleanup(100)'))).rows;
+    assert.equal(orphanFinalClaim2.length, 1);
+    assert.equal(orphanFinalClaim2[0].id, shareId(202));
+    const orphanFinalMarked2 = Number((await asService(() => db.query('select public.mark_video_shares_storage_deleted($1::uuid[]) as n', [[shareId(202)]]))).rows[0].n);
+    assert.equal(orphanFinalMarked2, 1);
+    assert.equal((await db.query('select count(*)::int as c from private.video_share_orphan_cleanup where id = $1', [shareId(202)])).rows[0].c, 0);
+
+    // Case 3: share whose signed upload URL already expired is finalized immediately and not orphaned.
+    for (const n of [204, 205]) {
+      await db.query('insert into auth.users(id, aud, role) values($1, $2, $3)', [userId(n), 'authenticated', 'authenticated']);
+      await db.query('insert into public.profiles(id, display_name) values($1, $2)', [userId(n), `del${n}`]);
+      await asUser(n, () => db.query('select public.upsert_video_share_key($1, $2)', [keyId(n), pubKey('d')]));
+    }
+    await db.query('insert into public.friendships values($1, $2)', [userId(204), userId(205)]);
+    await asService(() => db.query('select * from public.prepare_video_share($1,$2,$3,$4,$5,1024,5000,$6)', [userId(204), shareId(204), userId(205), keyId(205), pubKey('e'), 'math']));
+    await db.query("update public.video_shares set upload_url_expires_at = now() - interval '1 minute' where id = $1", [shareId(204)]);
+    const recordedExpired = Number((await asService(() => db.query(
+      'select public.record_account_deletion_video_share_cleanup($1, $2::uuid[]) as n',
+      [userId(204), [shareId(204)]],
+    ))).rows[0].n);
+    assert.equal(recordedExpired, 1);
+    const expiredBeforeDelete = (await db.query('select storage_deleted_at from public.video_shares where id = $1', [shareId(204)])).rows[0];
+    assert.ok(expiredBeforeDelete.storage_deleted_at, 'expired upload URL share must finalize storage_deleted_at');
+    await db.query('delete from auth.users where id = $1', [userId(204)]);
+    assert.equal((await db.query('select count(*)::int as c from private.video_share_orphan_cleanup where id = $1', [shareId(204)])).rows[0].c, 0, 'already-finalized share must not enter orphan queue');
+
+    // Privilege checks for new orphan cleanup table, trigger function, and RPCs.
+    const privCheck = (await db.query(`
+      select
+        has_function_privilege('anon', 'private.preserve_video_share_for_cleanup_on_delete()', 'execute') as anon_trig,
+        has_function_privilege('authenticated', 'private.preserve_video_share_for_cleanup_on_delete()', 'execute') as auth_trig,
+        has_function_privilege('anon', 'private.record_account_deletion_video_share_cleanup(uuid, uuid[])', 'execute') as anon_priv_rpc,
+        has_function_privilege('authenticated', 'private.record_account_deletion_video_share_cleanup(uuid, uuid[])', 'execute') as auth_priv_rpc,
+        has_function_privilege('anon', 'public.record_account_deletion_video_share_cleanup(uuid, uuid[])', 'execute') as anon_pub_rpc,
+        has_function_privilege('authenticated', 'public.record_account_deletion_video_share_cleanup(uuid, uuid[])', 'execute') as auth_pub_rpc,
+        has_table_privilege('anon', 'private.video_share_orphan_cleanup', 'select,insert,update,delete') as anon_tbl,
+        has_table_privilege('authenticated', 'private.video_share_orphan_cleanup', 'select,insert,update,delete') as auth_tbl
+    `)).rows[0];
+    assert.equal(privCheck.anon_trig, false);
+    assert.equal(privCheck.auth_trig, false);
+    assert.equal(privCheck.anon_priv_rpc, false);
+    assert.equal(privCheck.auth_priv_rpc, false);
+    assert.equal(privCheck.anon_pub_rpc, false);
+    assert.equal(privCheck.auth_pub_rpc, false);
+    assert.equal(privCheck.anon_tbl, false);
+    assert.equal(privCheck.auth_tbl, false);
+
+    console.log('PASS: video_shares schema, bucket, RLS, quotas, block cancellation, download limit, idempotency, cleanup, tombstone purge, and account-deletion orphan cleanup');
   } finally {
     await db.close();
   }

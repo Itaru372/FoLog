@@ -90,15 +90,18 @@ Deno.serve(async (request: Request) => {
     const signout = await admin.auth.admin.signOut(auth.slice(7), "global");
     if (signout.error) return reply(502, "Session revocation failed");
     const videoCleanup = await deleteUserVideoShareObjects({
-      async listUserStoragePaths(userId) {
+      async listUserShares(userId) {
         const { data, error } = await admin
           .from("video_shares")
-          .select("storage_path")
+          .select("id, storage_path")
           .is("storage_deleted_at", null)
           .or(`sender_id.eq.${userId},recipient_id.eq.${userId}`);
         return {
           data: Array.isArray(data)
-            ? data.map((row: { storage_path: string }) => row.storage_path)
+            ? data.map((row: { id: string; storage_path: string }) => ({
+              id: row.id,
+              storage_path: row.storage_path,
+            }))
             : [],
           error: error ? { code: error.code, message: error.message } : null,
         };
@@ -108,6 +111,15 @@ Deno.serve(async (request: Request) => {
           .from(VIDEO_SHARE_BUCKET)
           .remove(paths);
         return { error: error ? { message: error.message } : null };
+      },
+      async recordCleanupAttempt(userId, shareIds) {
+        const { error } = await admin.rpc(
+          "record_account_deletion_video_share_cleanup",
+          { p_user_id: userId, p_share_ids: shareIds },
+        );
+        return {
+          error: error ? { code: error.code, message: error.message } : null,
+        };
       },
     }, user.id);
     if (!videoCleanup.ok) return reply(502, "Video share cleanup failed");

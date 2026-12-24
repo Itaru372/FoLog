@@ -10,7 +10,7 @@
 2. **端末間エンドツーエンド暗号化（E2EE）**: 受信者の公開鍵（P-256 `x963`）に対して送信ごとに一時鍵ペアを生成し、`ECDH + HKDF-SHA256 + AES-256-GCM` で動画本体とキャプション・教科・記録日時・尺のJSONをまとめて暗号化。Supabase 側は平文動画やキャプションを復号できません。
 3. **非公開 Storage へ一時預かり**: バケット `video-shares`（`public = false`、上限 `2 MiB`、`application/octet-stream` のみ）。クライアントへの `storage.objects` RLS ポリシーは作らず、Edge Function が発行する短期署名付き URL（アップロード / ダウンロード120秒）経由でのみ転送します。
 4. **受け取り後即時削除＋24時間期限＋定期クリーンアップ**: 受信端末が復号・再生検証・ローカル保存を終えた時点で `confirm_received` を呼び、クラウド上の暗号文を即時削除します。未受け取り分は 24 時間でアクセスを拒否し、`cleanup-video-shares` Edge Function（`pg_cron` + `pg_net` + Vault 推奨）が期限切れと残存オブジェクトを削除します。署名付きアップロード URL（2 時間有効）が失効するまでは `storage_deleted_at` を確定させないため（`upload_url_expires_at` = 作成から 2 時間 5 分）、キャンセル直後の遅延アップロードも最終クリーンアップで回収されます。確定済みメタデータは 7 日後に削除します。
-5. **ブロック・アカウント削除との連動**: `public.blocks` 挿入トリガーで進行中・受け取り待ちの共有を即時 `cancelled` に遷移。`delete-account` は `auth.users` 削除前に該当ユーザーの未削除 Storage オブジェクトを削除します。
+5. **ブロック・アカウント削除との連動**: `public.blocks` 挿入トリガーで進行中・受け取り待ちの共有を即時 `cancelled` に遷移。`delete-account` は `auth.users` 削除前に該当ユーザーの未削除 Storage オブジェクトを削除して掃除試行を記録します。さらに `public.video_shares` の `BEFORE DELETE` トリガーで `storage_deleted_at` 未確定のパスと `upload_url_expires_at` をアカウント非依存の `private.video_share_orphan_cleanup` へ退避し、署名付きアップロード URL 失効後に `cleanup-video-shares` が最終削除してキュー行も破棄します。
 
 ## 暗号仕様（v1）
 

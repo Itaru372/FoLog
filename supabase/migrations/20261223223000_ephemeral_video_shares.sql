@@ -57,6 +57,20 @@ create index video_shares_tombstone_purge
   on public.video_shares (updated_at)
   where storage_deleted_at is not null;
 
+-- Account-independent cleanup queue for shares deleted (e.g. ON DELETE CASCADE
+-- during account deletion) before their signed upload URL expired.
+create table private.video_share_orphan_cleanup (
+  id uuid primary key,
+  storage_path text not null unique,
+  upload_url_expires_at timestamptz not null,
+  last_cleanup_attempt_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index video_share_orphan_cleanup_ready
+  on private.video_share_orphan_cleanup (upload_url_expires_at, updated_at);
+
 -- Private Storage bucket (guarded so local PGlite tests without storage schema succeed).
 -- No client-facing storage.objects policies are created; access is via signed URLs only.
 do $$
@@ -114,6 +128,49 @@ $$;
 create trigger video_shares_cancel_on_block
   after insert on public.blocks
   for each row execute function private.cancel_video_shares_on_block();
+
+create function private.preserve_video_share_for_cleanup_on_delete() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if old.storage_deleted_at is null then
+    insert into private.video_share_orphan_cleanup (
+      id,
+      storage_path,
+      upload_url_expires_at,
+      last_cleanup_attempt_at,
+      created_at,
+      updated_at
+    ) values (
+      old.id,
+      old.storage_path,
+      old.upload_url_expires_at,
+      old.last_cleanup_attempt_at,
+      now(),
+      now()
+    )
+    on conflict (id) do update
+      set storage_path = excluded.storage_path,
+          upload_url_expires_at = greatest(
+            private.video_share_orphan_cleanup.upload_url_expires_at,
+            excluded.upload_url_expires_at
+          ),
+          last_cleanup_attempt_at = case
+            when private.video_share_orphan_cleanup.last_cleanup_attempt_at is null then excluded.last_cleanup_attempt_at
+            when excluded.last_cleanup_attempt_at is null then private.video_share_orphan_cleanup.last_cleanup_attempt_at
+            else greatest(
+              private.video_share_orphan_cleanup.last_cleanup_attempt_at,
+              excluded.last_cleanup_attempt_at
+            )
+          end,
+          updated_at = now();
+  end if;
+  return old;
+end;
+$$;
+
+create trigger video_shares_preserve_cleanup_on_delete
+  before delete on public.video_shares
+  for each row execute function private.preserve_video_share_for_cleanup_on_delete();
 
 create function private.upsert_video_share_key(p_key_id uuid, p_public_key text) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -459,10 +516,46 @@ begin
 end;
 $$;
 
-create function private.mark_video_shares_storage_deleted(p_share_ids uuid[]) returns integer
+create function private.record_account_deletion_video_share_cleanup(
+  p_user_id uuid,
+  p_share_ids uuid[]
+) returns integer
 language plpgsql security definer set search_path = '' as $$
 declare
   v_updated integer;
+begin
+  if p_user_id is null or p_share_ids is null or cardinality(p_share_ids) = 0 then
+    return 0;
+  end if;
+  update public.video_shares s
+     set status = case
+           when s.status in ('pending_upload', 'available') then 'cancelled'
+           else s.status
+         end,
+         cancelled_at = case
+           when s.status in ('pending_upload', 'available') then coalesce(s.cancelled_at, now())
+           else s.cancelled_at
+         end,
+         last_cleanup_attempt_at = now(),
+         storage_deleted_at = case
+           when s.upload_url_expires_at <= now() then coalesce(s.storage_deleted_at, now())
+           else s.storage_deleted_at
+         end,
+         updated_at = now()
+   where s.id = any(p_share_ids)
+     and s.storage_deleted_at is null
+     and (s.sender_id = p_user_id or s.recipient_id = p_user_id);
+  get diagnostics v_updated = row_count;
+  return v_updated;
+end;
+$$;
+
+create function private.mark_video_shares_storage_deleted(p_share_ids uuid[]) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_shares_updated integer;
+  v_orphans_updated integer;
+  v_orphans_deleted integer;
 begin
   if p_share_ids is null or cardinality(p_share_ids) = 0 then
     return 0;
@@ -478,8 +571,21 @@ begin
          updated_at = now()
    where s.id = any(p_share_ids)
      and s.status in ('consumed', 'cancelled', 'expired');
-  get diagnostics v_updated = row_count;
-  return v_updated;
+  get diagnostics v_shares_updated = row_count;
+
+  update private.video_share_orphan_cleanup o
+     set last_cleanup_attempt_at = now(),
+         updated_at = now()
+   where o.id = any(p_share_ids)
+     and o.upload_url_expires_at > now();
+  get diagnostics v_orphans_updated = row_count;
+
+  delete from private.video_share_orphan_cleanup o
+   where o.id = any(p_share_ids)
+     and o.upload_url_expires_at <= now();
+  get diagnostics v_orphans_deleted = row_count;
+
+  return v_shares_updated + v_orphans_updated + v_orphans_deleted;
 end;
 $$;
 
@@ -500,12 +606,20 @@ begin
      and s.updated_at < now() - interval '7 days';
 
   return query
-    select s.id, s.storage_path, s.status
-      from public.video_shares s
-     where s.status in ('consumed', 'cancelled', 'expired')
-       and s.storage_deleted_at is null
-       and (s.last_cleanup_attempt_at is null or s.upload_url_expires_at <= now())
-     order by s.updated_at asc
+    select q.id, q.storage_path, q.status
+      from (
+        select s.id, s.storage_path, s.status, s.updated_at
+          from public.video_shares s
+         where s.status in ('consumed', 'cancelled', 'expired')
+           and s.storage_deleted_at is null
+           and (s.last_cleanup_attempt_at is null or s.upload_url_expires_at <= now())
+        union all
+        select o.id, o.storage_path, 'orphaned'::text as status, o.updated_at
+          from private.video_share_orphan_cleanup o
+         where o.last_cleanup_attempt_at is null
+            or o.upload_url_expires_at <= now()
+      ) q
+     order by q.updated_at asc
      limit v_limit;
 end;
 $$;
@@ -688,6 +802,14 @@ language sql security invoker set search_path = '' as $$
   select * from private.cancel_video_share(p_sender_id, p_share_id);
 $$;
 
+create function public.record_account_deletion_video_share_cleanup(
+  p_user_id uuid,
+  p_share_ids uuid[]
+) returns integer
+language sql security invoker set search_path = '' as $$
+  select private.record_account_deletion_video_share_cleanup(p_user_id, p_share_ids);
+$$;
+
 create function public.mark_video_shares_storage_deleted(p_share_ids uuid[]) returns integer
 language sql security invoker set search_path = '' as $$
   select private.mark_video_shares_storage_deleted(p_share_ids);
@@ -752,16 +874,21 @@ create policy video_shares_read_recipient on public.video_shares
 
 grant usage on schema private to service_role;
 
+revoke all on table private.video_share_orphan_cleanup from public, anon, authenticated;
+grant select, insert, update, delete on table private.video_share_orphan_cleanup to service_role;
+
 revoke all on function
   private.are_active_friends(uuid, uuid),
   private.is_active_friend(uuid),
   private.cancel_video_shares_on_block(),
+  private.preserve_video_share_for_cleanup_on_delete(),
   private.upsert_video_share_key(uuid, text),
   private.prepare_video_share(uuid, uuid, uuid, uuid, text, integer, integer, text),
   private.commit_video_share(uuid, uuid, bigint),
   private.authorize_video_share_download(uuid, uuid),
   private.confirm_video_share_received(uuid, uuid),
   private.cancel_video_share(uuid, uuid),
+  private.record_account_deletion_video_share_cleanup(uuid, uuid[]),
   private.mark_video_shares_storage_deleted(uuid[]),
   private.claim_video_shares_for_cleanup(integer),
   private.video_share_object_size(text)
@@ -778,6 +905,7 @@ grant execute on function
   private.authorize_video_share_download(uuid, uuid),
   private.confirm_video_share_received(uuid, uuid),
   private.cancel_video_share(uuid, uuid),
+  private.record_account_deletion_video_share_cleanup(uuid, uuid[]),
   private.mark_video_shares_storage_deleted(uuid[]),
   private.claim_video_shares_for_cleanup(integer),
   private.video_share_object_size(text)
@@ -794,6 +922,7 @@ revoke all on function
   public.authorize_video_share_download(uuid, uuid),
   public.confirm_video_share_received(uuid, uuid),
   public.cancel_video_share(uuid, uuid),
+  public.record_account_deletion_video_share_cleanup(uuid, uuid[]),
   public.mark_video_shares_storage_deleted(uuid[]),
   public.claim_video_shares_for_cleanup(integer),
   public.video_share_object_size(text)
@@ -813,6 +942,7 @@ grant execute on function
   public.authorize_video_share_download(uuid, uuid),
   public.confirm_video_share_received(uuid, uuid),
   public.cancel_video_share(uuid, uuid),
+  public.record_account_deletion_video_share_cleanup(uuid, uuid[]),
   public.mark_video_shares_storage_deleted(uuid[]),
   public.claim_video_shares_for_cleanup(integer),
   public.video_share_object_size(text)
