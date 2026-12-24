@@ -537,6 +537,23 @@
         }
       }
     },
+    "%lldh left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lldh left"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あと%lld時間"
+          }
+        }
+      }
+    },
     "%lldm": {
       "extractionState": "manual",
       "localizations": {
@@ -567,6 +584,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld分%lld秒"
+          }
+        }
+      }
+    },
+    "%lldm left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lldm left"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あと%lld分"
           }
         }
       }
@@ -635,6 +669,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "今日の動画 3本"
+          }
+        }
+      }
+    },
+    "Add a friend first": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a friend first"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先に友だちを追加しよう"
           }
         }
       }
@@ -1489,6 +1540,40 @@
         }
       }
     },
+    "Cancel Send": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送るのをやめる"
+          }
+        }
+      }
+    },
+    "Cancel sending to %@?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel sending to %@?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@への送信を取り消す？"
+          }
+        }
+      }
+    },
     "Change BGM from files": {
       "extractionState": "manual",
       "localizations": {
@@ -1740,6 +1825,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "確認中…"
+          }
+        }
+      }
+    },
+    "Choose a friend": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a friend"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送る友だちを選んでね"
           }
         }
       }
@@ -2152,6 +2254,23 @@
         }
       }
     },
+    "Couldn't decrypt the received video.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't open this video."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "届いた動画を開けなかったよ"
+          }
+        }
+      }
+    },
     "Couldn't delete": {
       "extractionState": "manual",
       "localizations": {
@@ -2199,6 +2318,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "ライセンスを開けなかったよ"
+          }
+        }
+      }
+    },
+    "Couldn't encrypt the video.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't get the video ready to send."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画を送る準備ができなかったよ"
           }
         }
       }
@@ -2369,6 +2505,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "シェアの準備ができなかったよ"
+          }
+        }
+      }
+    },
+    "Couldn't prepare the video to send.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't get your clip ready to send."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送る動画の準備ができなかったよ"
           }
         }
       }
@@ -2624,6 +2777,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "ロック画面の表示を出せなかったよ"
+          }
+        }
+      }
+    },
+    "Couldn't shrink the video enough to send.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This clip is too big to send."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画が大きすぎて送れなかったよ"
           }
         }
       }
@@ -3049,6 +3219,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "ログを削除"
+          }
+        }
+      }
+    },
+    "Delete this video?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this video?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この動画を削除する？"
           }
         }
       }
@@ -5292,6 +5479,23 @@
         }
       }
     },
+    "New": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新着"
+          }
+        }
+      }
+    },
     "New Code": {
       "extractionState": "manual",
       "localizations": {
@@ -5356,6 +5560,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "はじめての人はメール確認からスタートだよ"
+          }
+        }
+      }
+    },
+    "New video from %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New video from %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@から新しい動画"
           }
         }
       }
@@ -5989,6 +6210,23 @@
         }
       }
     },
+    "Only they can pick it up, within 24 hours": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only they can open it, and it disappears in 24h"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "24時間以内に相手だけが受け取れるよ"
+          }
+        }
+      }
+    },
     "Only you can see your icon photo.": {
       "extractionState": "manual",
       "localizations": {
@@ -6002,6 +6240,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "この写真は自分にしか見えないよ"
+          }
+        }
+      }
+    },
+    "Open and play": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watch clip"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画を見る"
           }
         }
       }
@@ -6087,6 +6342,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "設定を開く"
+          }
+        }
+      }
+    },
+    "Opening…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み込み中…"
           }
         }
       }
@@ -6597,6 +6869,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "準備できました。オフラインでも使えます。"
+          }
+        }
+      }
+    },
+    "Received an invalid response while sharing the video.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something went wrong while sharing your clip."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シェアの途中でうまく通信できなかったよ"
           }
         }
       }
@@ -7519,6 +7808,57 @@
         }
       }
     },
+    "Send to %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send to %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@に送る"
+          }
+        }
+      }
+    },
+    "Send to a Friend": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send to a Friend"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "友だちに送る"
+          }
+        }
+      }
+    },
+    "Sending…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送信中…"
+          }
+        }
+      }
+    },
     "Sends up to 3 reminders starting 30 sec after you leave. Stops when you return.": {
       "extractionState": "manual",
       "localizations": {
@@ -7549,6 +7889,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "離れて10秒後から最大6回お知らせするよ"
+          }
+        }
+      }
+    },
+    "Sent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送ったよ"
+          }
+        }
+      }
+    },
+    "Sent video menu": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent clip"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送った動画"
           }
         }
       }
@@ -8437,6 +8811,23 @@
         }
       }
     },
+    "They won't be able to open it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They won't be able to open it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相手は見られなくなるよ"
+          }
+        }
+      }
+    },
     "This audio file can't be used. Choose another file.": {
       "extractionState": "manual",
       "localizations": {
@@ -8552,6 +8943,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "まだシェア中だよ。シェアしたアカウントで「シェアしたログ」からやめてね"
+          }
+        }
+      }
+    },
+    "This video can't be decrypted with this device's key.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This video can't be opened on this device."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このスマホではこの動画を開けないよ"
+          }
+        }
+      }
+    },
+    "This video is no longer available.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This clip is gone now."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この動画はもう見れないよ"
+          }
+        }
+      }
+    },
+    "This video share has expired.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This clip expired"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この動画の期限が切れちゃったよ"
           }
         }
       }
@@ -9027,6 +9469,23 @@
         }
       }
     },
+    "Video from %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video from %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@からの動画"
+          }
+        }
+      }
+    },
     "Video menu": {
       "extractionState": "manual",
       "localizations": {
@@ -9057,6 +9516,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "動画が見つかりません。"
+          }
+        }
+      }
+    },
+    "Video sharing isn't available yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video sharing isn't available yet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画の共有はまだ使えません。"
+          }
+        }
+      }
+    },
+    "Video sharing limit reached. Try again later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You hit the video share limit for now. Try again later."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今日はもう動画を送れないみたい。またあとでね"
+          }
+        }
+      }
+    },
+    "Videos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videos"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画"
           }
         }
       }
@@ -9112,6 +9622,40 @@
         }
       }
     },
+    "Vocab sprint done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vocab sprint done"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "単語ダッシュ完了"
+          }
+        }
+      }
+    },
+    "Waiting for %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@さんがまだ見てないよ"
+          }
+        }
+      }
+    },
     "Waiting for AI": {
       "extractionState": "manual",
       "localizations": {
@@ -9125,6 +9669,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "AIがチェック中"
+          }
+        }
+      }
+    },
+    "Waiting to be opened": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not opened yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相手がまだ見てないよ"
           }
         }
       }
@@ -9469,6 +10030,40 @@
         }
       }
     },
+    "You can only share videos with friends.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can only share videos with friends."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画は友だちにだけ送れます。"
+          }
+        }
+      }
+    },
+    "You can't undo this.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can't undo this."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元に戻せないよ"
+          }
+        }
+      }
+    },
     "You logged %lld sessions for %@ today.": {
       "extractionState": "manual",
       "localizations": {
@@ -9596,6 +10191,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "おたがいのシェアしたログや勉強中が見えるようになるよ"
+          }
+        }
+      }
+    },
+    "your friend": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "your friend"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "友だち"
+          }
+        }
+      }
+    },
+    "Your friend needs to open FoLog once to receive videos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your friend needs to open FoLog once to receive videos."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画を受け取るには、友だちも一回FoLogを開く必要があるよ"
           }
         }
       }

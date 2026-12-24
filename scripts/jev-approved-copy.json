@@ -320,6 +320,15 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::%lldh left": {
+      "hash": "6e931f12b9cf31726e024381",
+      "ja_youth_fit": 0.94,
+      "ja_youth_score": 3.26,
+      "en_youth_fit": 0.78,
+      "en_youth_score": 3.08,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::%lldm": {
       "hash": "ff12655efdb4a50ca28f9f44",
       "ja_youth_fit": 0.95,
@@ -335,6 +344,15 @@
       "ja_youth_score": 3.35,
       "en_youth_fit": 0.94,
       "en_youth_score": 3.31,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::%lldm left": {
+      "hash": "b6918532db035b9237bc9e88",
+      "ja_youth_fit": 0.97,
+      "ja_youth_score": 3.5,
+      "en_youth_fit": 0.83,
+      "en_youth_score": 3.11,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -542,6 +560,15 @@
       "ja_youth_score": 2.52,
       "en_youth_fit": 0.93,
       "en_youth_score": 2.99,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Add a friend first": {
+      "hash": "a01c57cdbabb706468e8731a",
+      "ja_youth_fit": 0.92,
+      "ja_youth_score": 3.11,
+      "en_youth_fit": 0.97,
+      "en_youth_score": 3.26,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -815,12 +842,30 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::Cancel Send": {
+      "hash": "363be725fa1e3334ec29a4e9",
+      "ja_youth_fit": 0.67,
+      "ja_youth_score": 2.55,
+      "en_youth_fit": 0.96,
+      "en_youth_score": 3.38,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::Cancel download": {
       "hash": "f9bed1a9727b967cc5b6c3c3",
       "ja_youth_fit": 0.68,
       "ja_youth_score": 2.47,
       "en_youth_fit": 0.94,
       "en_youth_score": 2.84,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Cancel sending to %@?": {
+      "hash": "5b384fddb6dd2346297a5314",
+      "ja_youth_fit": 0.78,
+      "ja_youth_score": 2.61,
+      "en_youth_fit": 0.9,
+      "en_youth_score": 2.61,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -1022,6 +1067,15 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::Choose a friend": {
+      "hash": "f99a225ee9076b4c457c730b",
+      "ja_youth_fit": 0.79,
+      "ja_youth_score": 2.96,
+      "en_youth_fit": 0.97,
+      "en_youth_score": 3.11,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::Choose a reaction": {
       "hash": "7b311c19a98e1576a653a082",
       "ja_youth_fit": 0.7,
@@ -1202,6 +1256,15 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::Couldn't decrypt the received video.": {
+      "hash": "2228672f05b199c985874d63",
+      "ja_youth_fit": 0.92,
+      "ja_youth_score": 3.27,
+      "en_youth_fit": 0.95,
+      "en_youth_score": 3.07,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::Couldn't delete": {
       "hash": "84fa83c2179765410b46f1d0",
       "ja_youth_fit": 0.94,
@@ -1226,6 +1289,15 @@
       "ja_youth_score": 3.07,
       "en_youth_fit": 0.9,
       "en_youth_score": 2.83,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Couldn't encrypt the video.": {
+      "hash": "bdc3cfa9a574dcb4e229e8a7",
+      "ja_youth_fit": 0.9,
+      "ja_youth_score": 3.15,
+      "en_youth_fit": 0.93,
+      "en_youth_score": 2.98,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -1316,6 +1388,15 @@
       "ja_youth_score": 2.71,
       "en_youth_fit": 0.89,
       "en_youth_score": 2.79,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Couldn't prepare the video to send.": {
+      "hash": "cf73452f61822a7bd2b25d9a",
+      "ja_youth_fit": 0.83,
+      "ja_youth_score": 2.76,
+      "en_youth_fit": 0.94,
+      "en_youth_score": 3.19,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -1451,6 +1532,15 @@
       "ja_youth_score": 2.86,
       "en_youth_fit": 0.86,
       "en_youth_score": 2.7,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Couldn't shrink the video enough to send.": {
+      "hash": "e8632cc867ff33c42d1f41d9",
+      "ja_youth_fit": 0.95,
+      "ja_youth_score": 3.32,
+      "en_youth_fit": 0.95,
+      "en_youth_score": 3.29,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -1694,6 +1784,15 @@
       "ja_youth_score": 3.05,
       "en_youth_fit": 0.98,
       "en_youth_score": 3.22,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Delete this video?": {
+      "hash": "66ed31b4685533d7a48f1398",
+      "ja_youth_fit": 0.86,
+      "ja_youth_score": 2.9,
+      "en_youth_fit": 0.98,
+      "en_youth_score": 3.43,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -2948,6 +3047,15 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::New": {
+      "hash": "89305caa5fc511c12b5b458c",
+      "ja_youth_fit": 0.86,
+      "ja_youth_score": 3.08,
+      "en_youth_fit": 0.99,
+      "en_youth_score": 3.78,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::New Code": {
       "hash": "aa728048e202f9ecaed888cb",
       "ja_youth_fit": 0.76,
@@ -2981,6 +3089,15 @@
       "ja_youth_score": 2.95,
       "en_youth_fit": 0.93,
       "en_youth_score": 2.75,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::New video from %@": {
+      "hash": "a2097997c886e6007b956db7",
+      "ja_youth_fit": 0.77,
+      "ja_youth_score": 2.72,
+      "en_youth_fit": 0.97,
+      "en_youth_score": 3.2,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -3326,6 +3443,15 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::Only they can pick it up, within 24 hours": {
+      "hash": "de66ab282aaca64000b748f0",
+      "ja_youth_fit": 0.73,
+      "ja_youth_score": 2.75,
+      "en_youth_fit": 0.88,
+      "en_youth_score": 2.94,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::Only you can see your icon photo.": {
       "hash": "73aa737fcbd2635f37ee3eab",
       "ja_youth_fit": 0.9,
@@ -3395,6 +3521,24 @@
       "ja_youth_score": 2.8,
       "en_youth_fit": 0.95,
       "en_youth_score": 2.83,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Open and play": {
+      "hash": "051c92c46dc1b3de9ade4193",
+      "ja_youth_fit": 0.93,
+      "ja_youth_score": 3.12,
+      "en_youth_fit": 0.88,
+      "en_youth_score": 3.04,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Opening…": {
+      "hash": "64a934be1fae3686a58acec1",
+      "ja_youth_fit": 0.88,
+      "ja_youth_score": 2.73,
+      "en_youth_fit": 0.82,
+      "en_youth_score": 2.47,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -3665,6 +3809,15 @@
       "ja_youth_score": 2.43,
       "en_youth_fit": 0.8,
       "en_youth_score": 2.26,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Received an invalid response while sharing the video.": {
+      "hash": "aad0e265c9a21e9fb353ba41",
+      "ja_youth_fit": 0.79,
+      "ja_youth_score": 2.87,
+      "en_youth_fit": 0.96,
+      "en_youth_score": 3.14,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -4163,6 +4316,33 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::Send to %@": {
+      "hash": "90888fbfd27a90c07b2384e3",
+      "ja_youth_fit": 0.97,
+      "ja_youth_score": 3.36,
+      "en_youth_fit": 0.94,
+      "en_youth_score": 3.04,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Send to a Friend": {
+      "hash": "04ed1c016895971b3f44e6f9",
+      "ja_youth_fit": 0.96,
+      "ja_youth_score": 3.43,
+      "en_youth_fit": 0.8,
+      "en_youth_score": 2.51,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Sending…": {
+      "hash": "956d7cea948f5b5ee2bfd324",
+      "ja_youth_fit": 0.94,
+      "ja_youth_score": 2.78,
+      "en_youth_fit": 0.99,
+      "en_youth_score": 3.04,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::Sends up to 3 reminders starting 30 sec after you leave. Stops when you return.": {
       "hash": "c0d28639387f5b6d862ac60a",
       "ja_youth_fit": 0.84,
@@ -4178,6 +4358,24 @@
       "ja_youth_score": 2.94,
       "en_youth_fit": 0.76,
       "en_youth_score": 2.41,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Sent": {
+      "hash": "6692912c808ec881e1da1e79",
+      "ja_youth_fit": 0.93,
+      "ja_youth_score": 3.56,
+      "en_youth_fit": 0.97,
+      "en_youth_score": 3.39,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Sent video menu": {
+      "hash": "f95dd26b7a1d1710a43061f9",
+      "ja_youth_fit": 0.84,
+      "ja_youth_score": 2.83,
+      "en_youth_fit": 0.78,
+      "en_youth_score": 2.73,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -4703,6 +4901,15 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::They won't be able to open it.": {
+      "hash": "ffd7e91390a6c74123e3d851",
+      "ja_youth_fit": 0.71,
+      "ja_youth_score": 2.77,
+      "en_youth_fit": 0.86,
+      "en_youth_score": 2.46,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::This audio file can't be used. Choose another file.": {
       "hash": "5523004c995a8145c20f6905",
       "ja_youth_fit": 0.92,
@@ -4763,6 +4970,33 @@
       "ja_youth_score": 3.06,
       "en_youth_fit": 0.89,
       "en_youth_score": 2.9,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::This video can't be decrypted with this device's key.": {
+      "hash": "4247c01b43895fd46d338074",
+      "ja_youth_fit": 0.94,
+      "ja_youth_score": 3.34,
+      "en_youth_fit": 0.91,
+      "en_youth_score": 2.69,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::This video is no longer available.": {
+      "hash": "e09b501fabf4b37cd430014f",
+      "ja_youth_fit": 0.92,
+      "ja_youth_score": 3.35,
+      "en_youth_fit": 0.93,
+      "en_youth_score": 3.36,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::This video share has expired.": {
+      "hash": "c4067d5ba4a998da5e61d2a9",
+      "ja_youth_fit": 0.89,
+      "ja_youth_score": 3.2,
+      "en_youth_fit": 0.92,
+      "en_youth_score": 3.18,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -5009,6 +5243,15 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::Video from %@": {
+      "hash": "a1124cf19d4d4bcf55569665",
+      "ja_youth_fit": 0.76,
+      "ja_youth_score": 2.59,
+      "en_youth_fit": 0.9,
+      "en_youth_score": 2.61,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::Video menu": {
       "hash": "dc593a9bede3b68ec69f8074",
       "ja_youth_fit": 0.66,
@@ -5024,6 +5267,33 @@
       "ja_youth_score": 2.33,
       "en_youth_fit": 0.96,
       "en_youth_score": 3.31,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Video sharing isn't available yet.": {
+      "hash": "7dd178beccb84b55c245559a",
+      "ja_youth_fit": 0.91,
+      "ja_youth_score": 2.69,
+      "en_youth_fit": 0.94,
+      "en_youth_score": 2.64,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Video sharing limit reached. Try again later.": {
+      "hash": "100eb8a99bee5c56702d2e93",
+      "ja_youth_fit": 0.93,
+      "ja_youth_score": 3.42,
+      "en_youth_fit": 0.9,
+      "en_youth_score": 2.8,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Videos": {
+      "hash": "46247fe1fb1ca72988a9c73a",
+      "ja_youth_fit": 0.99,
+      "ja_youth_score": 3.61,
+      "en_youth_fit": 0.99,
+      "en_youth_score": 3.61,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -5054,12 +5324,39 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::Vocab sprint done": {
+      "hash": "ec79928bb5ed3f97c21ca9e8",
+      "ja_youth_fit": 0.71,
+      "ja_youth_score": 2.85,
+      "en_youth_fit": 0.88,
+      "en_youth_score": 3.19,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Waiting for %@": {
+      "hash": "ae061268c9fadbf24948266d",
+      "ja_youth_fit": 0.83,
+      "ja_youth_score": 3.17,
+      "en_youth_fit": 0.88,
+      "en_youth_score": 2.8,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::Waiting for AI": {
       "hash": "222b908fb20a8669ec34085f",
       "ja_youth_fit": 0.85,
       "ja_youth_score": 2.8,
       "en_youth_fit": 0.81,
       "en_youth_score": 2.59,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Waiting to be opened": {
+      "hash": "d373a9bccbd2c1a2bd8f69d7",
+      "ja_youth_fit": 0.85,
+      "ja_youth_score": 3.21,
+      "en_youth_fit": 0.88,
+      "en_youth_score": 2.81,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -5252,6 +5549,24 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::You can only share videos with friends.": {
+      "hash": "5d5a7ad6382d0b66e24be8a6",
+      "ja_youth_fit": 0.91,
+      "ja_youth_score": 3.03,
+      "en_youth_fit": 0.94,
+      "en_youth_score": 2.62,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::You can't undo this.": {
+      "hash": "89d72e242ba654e412fa9220",
+      "ja_youth_fit": 0.94,
+      "ja_youth_score": 3.23,
+      "en_youth_fit": 0.97,
+      "en_youth_score": 2.94,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::You logged %lld sessions for %@ today.": {
       "hash": "8d8e941064a0a61ccd07e5ff",
       "ja_youth_fit": 0.78,
@@ -5311,6 +5626,15 @@
       "ja_youth_fit": 0.67,
       "ja_youth_score": 2.7,
       "en_youth_fit": 0.86,
+      "en_youth_score": 2.38,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Your friend needs to open FoLog once to receive videos.": {
+      "hash": "c35a07f5ff41d8044672fa4d",
+      "ja_youth_fit": 0.84,
+      "ja_youth_score": 2.76,
+      "en_youth_fit": 0.83,
       "en_youth_score": 2.38,
       "model": "jev-1.16.0",
       "exempt": false
@@ -5690,6 +6014,15 @@
       "ja_youth_score": 2.51,
       "en_youth_fit": 0.89,
       "en_youth_score": 2.37,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::your friend": {
+      "hash": "fa0565489056abac5d472e7d",
+      "ja_youth_fit": 0.9,
+      "ja_youth_score": 3.07,
+      "en_youth_fit": 0.95,
+      "en_youth_score": 3.13,
       "model": "jev-1.16.0",
       "exempt": false
     },

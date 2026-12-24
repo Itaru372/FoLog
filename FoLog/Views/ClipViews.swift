@@ -27,6 +27,8 @@ struct ClipShareSheet: UIViewControllerRepresentable {
 
 struct ClipDetailView: View {
     @Environment(AIModelInstaller.self) private var installer
+    @Environment(SocialService.self) private var social
+    @Environment(VideoShareService.self) private var videoShare
     let sessions: [FocusSession]
     var isDay = false
     @Environment(\.modelContext) private var context
@@ -50,6 +52,17 @@ struct ClipDetailView: View {
     @State private var previewRequest = UUID()
     @State private var heartFeedback = 0
     @State private var containerSize = CGSize.zero
+    @State private var showSendToFriend = false
+    private var previewing: Bool {
+        #if DEBUG
+        LaunchFlags.isDesignPreview
+        #else
+        false
+        #endif
+    }
+    private var canSendToFriend: Bool {
+        !isDay && clips.first?.videoURL != nil && ((social.userID != nil && videoShare.supported) || previewing)
+    }
     private var clips: [FocusSession] { sessions.filter { $0.videoURL != nil }.sorted { $0.startedAt < $1.startedAt } }
     private var seconds: Double { sessions.reduce(0) { $0 + $1.activeSeconds } }
     private var likeAnchor: FocusSession? { sessions.min { $0.startedAt < $1.startedAt } }
@@ -159,6 +172,12 @@ struct ClipDetailView: View {
             ClipShareSheet(url: item.url, caption: caption)
                 .presentationDetents([.medium, .large])
         }
+        .fullScreenCover(isPresented: $showSendToFriend) {
+            if let session = sessions.first, let url = clips.first?.videoURL {
+                SendVideoShareDialog(videoURL: url, thumbnailURL: clips.first?.thumbnailURL, subject: session.clipSubject,
+                                     caption: caption, recordedAt: session.startedAt, focusLabel: clipDuration(seconds))
+            }
+        }
         .onDisappear {
             if captionSave != nil { persist(); captionSave = nil }
             preparation?.cancel()
@@ -206,12 +225,22 @@ struct ClipDetailView: View {
     @ViewBuilder private var detailsPane: some View {
         if !clips.isEmpty {
             captionField
-            let actionLayout = layout(stacked: typeSize >= .xxLarge)
-            actionLayout {
+            let stacked = typeSize >= .xxLarge
+            let actionLayout = layout(stacked: stacked)
+            if canSendToFriend {
+                // Friends first: the cobalt action leads, the system share sheet rides alongside.
+                actionLayout {
+                    Button { pauseToken = UUID(); setSocialDialog($showSendToFriend, true) } label: {
+                        Label("Send to a Friend", systemImage: "paperplane.fill")
+                    }.buttonStyle(PrimaryButton()).accessibilityIdentifier("sendClipToFriend")
+                    if stacked { shareButton } else { compactShareButton }
+                }
                 if music != nil { soundtrackRow }
-                Button { prepareShare() } label: {
-                    Label(working ? String(localized: "Preparing…") : String(localized: "Share"), systemImage: "square.and.arrow.up")
-                }.buttonStyle(PrimaryButton()).disabled(working || previewSource == nil).accessibilityIdentifier("shareClip")
+            } else {
+                actionLayout {
+                    if music != nil { soundtrackRow }
+                    shareButton
+                }
             }
         }
         if let error {
@@ -219,6 +248,27 @@ struct ClipDetailView: View {
             if !clips.isEmpty { Button("Try Again") { preparePreview() }.font(.subheadline.bold()).tapTarget() }
         }
         if !isDay, let session = sessions.first { recordStrip(session) }
+    }
+    @ViewBuilder private var shareButton: some View {
+        let button = Button { prepareShare() } label: {
+            Label(working ? String(localized: "Preparing…") : String(localized: "Share"), systemImage: "square.and.arrow.up")
+        }
+        Group {
+            if canSendToFriend { button.buttonStyle(SecondaryButton()) } else { button.buttonStyle(PrimaryButton()) }
+        }.disabled(working || previewSource == nil).accessibilityIdentifier("shareClip")
+    }
+    private var compactShareButton: some View {
+        Button { prepareShare() } label: {
+            ZStack {
+                if working { ProgressView() }
+                else { Image(systemName: "square.and.arrow.up").font(.title3.weight(.semibold)).offset(y: -1) }
+            }
+            .foregroundStyle(Palette.ink).frame(width: 56, height: 56).contentShape(.circle)
+            .glass(interactive: true, in: Circle())
+        }.buttonStyle(TactileSelection())
+            .disabled(working || previewSource == nil)
+            .accessibilityLabel(working ? String(localized: "Preparing…") : String(localized: "Share"))
+            .accessibilityIdentifier("shareClip")
     }
     private func layout(stacked: Bool) -> AnyLayout {
         stacked

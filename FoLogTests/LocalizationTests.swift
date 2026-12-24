@@ -122,6 +122,11 @@ final class LocalizationTests: XCTestCase {
             ModelInstallError.versionCheckFailed, ModelInstallError.missingFiles, ModelInstallError.insufficientSpace("2 GB"), ModelInstallError.verificationFailed, ModelInstallError.serverUnavailable, ModelInstallError.prepareFailed,
             LFMError.simulatorUnsupported, LFMError.downloadRequired, LFMError.setupRequired,
             ScheduleError.notificationsDisabled, ScheduleError.updateFailed,
+            VideoShareError.unavailable, VideoShareError.recipientKeyMissing, VideoShareError.keyMismatch,
+            VideoShareError.videoTooLarge, VideoShareError.compressionFailed, VideoShareError.encryptionFailed,
+            VideoShareError.decryptionFailed, VideoShareError.expired, VideoShareError.rateLimited,
+            VideoShareError.invalidResponse, VideoShareError.notFriends, VideoShareError.shareUnavailable,
+            VideoShareError.failed(500),
         ]
         for error in errors {
             assertSeparated(error.localizedDescription, isJapanese: isJa, context: "Error(\(error))")
@@ -138,6 +143,7 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(SocialError.userMessage(for: foreign), SocialError.failed(0).localizedDescription)
         XCTAssertEqual(ModelInstallError.userMessage(for: foreign), ModelInstallError.prepareFailed.localizedDescription)
         XCTAssertEqual(ScheduleError.userMessage(for: foreign), ScheduleError.updateFailed.localizedDescription)
+        XCTAssertEqual(VideoShareError.userMessage(for: foreign), VideoShareError.failed(0).localizedDescription)
         XCTAssertEqual(ClipError.userMessage(for: foreign, fallback: "fallback"), "fallback")
     }
 }

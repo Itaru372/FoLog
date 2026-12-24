@@ -2,6 +2,7 @@ import SwiftUI
 
 struct FriendsView: View {
     @Environment(SocialService.self) private var social
+    @Environment(VideoShareService.self) private var videoShare
     @Environment(FocusCoordinator.self) private var focus
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showInvite = false
@@ -32,12 +33,22 @@ struct FriendsView: View {
                         }
                         if social.hasLoadedFeed || previewing {
                             AdaptiveColumns(width: geometry.size.width) {
-                                VStack(alignment: .leading, spacing: 28) { nowStage; groups }
+                                VStack(alignment: .leading, spacing: 28) {
+                                    nowStage
+                                    if videoShare.hasVisibleShares { FriendsVideoStrip().transition(.opacity) }
+                                    groups
+                                }
                                     .frame(maxWidth: .infinity, alignment: .topLeading)
+                                    .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: videoShare.hasVisibleShares)
                                 sharedLogs.frame(maxWidth: .infinity, alignment: .topLeading)
                             }
-                        } else if !social.refreshFailed {
-                            ProgressView().accessibilityLabel("Loading")
+                        } else {
+                            if !social.refreshFailed {
+                                ProgressView().accessibilityLabel("Loading")
+                            }
+                            if !videoShare.receivedClips.isEmpty {
+                                FriendsVideoStrip().transition(.opacity)
+                            }
                         }
                     } else if !social.available {
                         EmptyCard(title: "Friends isn't available", symbol: "person.2.slash")
@@ -48,7 +59,7 @@ struct FriendsView: View {
                     .readableContent(maxWidth: signedIn ? 1080 : 640)
                     .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: social.hasLoadedFeed)
             }
-        }.background(Palette.background).navigationTitle("Friends").refreshable { if !previewing { await social.refresh() } }
+        }.background(Palette.background).navigationTitle("Friends").refreshable { if !previewing { await social.refresh(); await refreshVideos() } }
         .toolbar {
             if signedIn {
                 ToolbarItem(placement: .primaryAction) {
@@ -59,11 +70,17 @@ struct FriendsView: View {
         }
         .task(id: social.userID) { if !previewing { await social.loadReactionChoices() } }
         // Restarts after signing in, so the list is current without a manual pull.
-        .task(id: social.userID) { guard social.userID != nil, !previewing else { return }; while !Task.isCancelled { await social.refresh(); try? await Task.sleep(for: .seconds(20)) } }
+        .task(id: social.userID) { guard social.userID != nil, !previewing else { return }; while !Task.isCancelled { await social.refresh(); await refreshVideos(); try? await Task.sleep(for: .seconds(20)) } }
         .fullScreenCover(isPresented: $showInvite) { FriendInviteView() }
         .fullScreenCover(isPresented: $showCreateGroup) { CreateGroupView() }
         .alert("Current Activity", isPresented: Binding(get: { selectedActivity != nil }, set: { if !$0 { selectedActivity = nil } })) { Button("OK") { selectedActivity = nil } } message: { Text(String(localized: "\(selectedActivity?.emoji ?? "") \(selectedActivity?.label ?? "")\nAI estimates are approximate.")) }
         .socialAlert(when: !showInvite && !showCreateGroup)
+    }
+
+    private func refreshVideos() async {
+        videoShare.loadLocalReceivedClips()
+        guard videoShare.supported else { return }
+        try? await videoShare.refresh()
     }
 
     // Who is at their desk right now. The people come first; managing the list is one tap away.
