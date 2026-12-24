@@ -1030,33 +1030,72 @@ function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+function isSameItem(prev, next) {
+  return prev.hash === next.hash
+    && prev.model === next.model
+    && prev.approved === next.approved
+    && prev.ja_youth_fit === next.ja_youth_fit
+    && prev.en_youth_fit === next.en_youth_fit
+    && prev.ja_youth_score === next.ja_youth_score
+    && prev.en_youth_score === next.en_youth_score
+    && prev.ja_issue === next.ja_issue
+    && prev.en_issue === next.en_issue
+    && (prev.usage_input_tokens || 0) === (next.usage_input_tokens || 0)
+    && (prev.latency_ms || 0) === (next.latency_ms || 0)
+    && Boolean(prev.exempt) === Boolean(next.exempt)
+    && Boolean(prev.rewritten) === Boolean(next.rewritten);
+}
+
 function upsertItem(item) {
   const prev = state.byId.get(item.id);
+  const nextTokens = Number(item.usage_input_tokens || 0);
+  const nextLatency = Number(item.latency_ms || 0);
+  const record = { ...item, usage_input_tokens: nextTokens, latency_ms: nextLatency };
+
   if (prev) {
-    Object.assign(prev, item);
+    if (isSameItem(prev, record)) {
+      return false;
+    }
+    const prevTokens = Number(prev.usage_input_tokens || 0);
+    const prevLatency = Number(prev.latency_ms || 0);
+    if (prevTokens) state.totalTokens -= prevTokens;
+    if (prevLatency) {
+      state.latencySum -= prevLatency;
+      state.latencyCount -= 1;
+    }
+    const idx = state.items.indexOf(prev);
+    if (idx !== -1) state.items[idx] = record;
+    state.byId.set(record.id, record);
   } else {
-    state.items.push(item);
-    state.byId.set(item.id, item);
+    state.items.push(record);
+    state.byId.set(record.id, record);
   }
-  if (item.usage_input_tokens) state.totalTokens += item.usage_input_tokens;
-  if (item.latency_ms) {
-    state.latencySum += item.latency_ms;
+
+  if (nextTokens) state.totalTokens += nextTokens;
+  if (nextLatency) {
+    state.latencySum += nextLatency;
     state.latencyCount += 1;
   }
-  if (item.model) state.model = item.model;
+  if (record.model) state.model = record.model;
 
   const evals = state.items.filter(x => !x.exempt);
   if (evals.length > 0) {
     const passCount = evals.filter(x => x.approved).length;
     const jaAvg = evals.reduce((s, x) => s + x.ja_youth_fit, 0) / evals.length;
     const enAvg = evals.reduce((s, x) => s + x.en_youth_fit, 0) / evals.length;
-    state.history.push({
+    const point = {
       n: evals.length,
       passRate: passCount / evals.length,
       jaAvg,
       enAvg
-    });
+    };
+    if (!prev) {
+      state.history.push(point);
+    } else if (state.history.length > 0 && state.history[state.history.length - 1].n === point.n) {
+      state.history[state.history.length - 1] = point;
+    }
   }
+  return true;
 }
 
 function renderStats() {
