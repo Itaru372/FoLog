@@ -21,6 +21,7 @@
 | Social Client | `FoLog/Services/SocialService.swift`, `FoLog/Services/WebAuthentication.swift`, `FoLog/Models/SocialModels.swift` |
 | On-device AI | `FoLog/Services/AIModelInstaller.swift`, `LFMService.swift`, `CameraService.swift`, `TimelapseService.swift`, `Native/` |
 | Supabase DB | `supabase/migrations/`（RLS、`public`/`private` スキーマの SECURITY DEFINER RPC） |
+| Video Share Backend & Client Layer | `supabase/migrations/20261223223000_ephemeral_video_shares.sql`, `supabase/functions/video-shares/`, `supabase/functions/cleanup-video-shares/`, `FoLog/Services/VideoShare*.swift`, `FoLog/Services/ReceivedClipStore.swift`, `FoLog/Views/VideoShareViews.swift`（本番Supabase未反映） |
 | Delete Account Function | `supabase/functions/delete-account/` |
 | Web Auth | `web/auth/`（静的 HTML/JS、Vercel 配信、CSP 付き） |
 | Dev Tooling | `scripts/`, `docs/`, テスト |
@@ -56,7 +57,8 @@
 - `can_read`/`social_can_read` で友だち・同一グループかつ非ブロックに限定。
 - 招待: 12 桁ランダム、24 時間・1 回限り、試行 1 分 5 回。
 - Web 認証: CSP（`connect-src` を Supabase に限定）、no-store、no-referrer、frame 拒否、fragment を即時除去、stateと公開鍵で暗号化コールバック、10 分有効。
-- `delete-account`: JWT 検証、AMR の鮮度確認、全セッション取消後に削除。
+- `delete-account`: JWT 検証、AMR の鮮度確認、全セッション取消・未削除動画共有オブジェクト掃除後に削除。
+- 一時動画共有（本番Supabase未反映）: 明示的な友だちのみ（グループ同席のみ・ブロックは拒否）、P-256 ECDH + HKDF-SHA256 + AES-256-GCM で動画・キャプションを端末内暗号化（AADで共有ID・送信者・受信者・鍵IDを束縛）、非公開バケット `video-shares` はクライアント直接RLSなし・短期署名付きURLのみ、クォータ（同時5件/24h 20件/受信箱20件/DL8回/2 MiB上限）、受け取り後即時削除＋24時間期限＋定数時間シークレット検証の定期削除。詳細は `docs/platform/ephemeral-video-sharing.md`。
 - モデル DL: 固定リビジョン・サイズ・SHA-256 検証。
 
 ## ユーザーが重視する資産（ユーザー回答）
