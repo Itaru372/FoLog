@@ -8,6 +8,8 @@ docs   Every file a Markdown document points at exists.
 dev    Every launch argument a scripts/dev.sh preset uses is read by the app.
 loop   The AI sampling loop clears its task handle only when the task itself ends.
 i18n   Strict English/Japanese localization separation and String Catalog integrity.
+jev    Every user-facing string must have a Jev youth-fit approval hash in
+       scripts/jev-approved-copy.json (verified via scripts/jev_copy_gate.py).
 
 usage: scripts/lint.py [--update-baseline]
 """
@@ -367,13 +369,34 @@ def loop_findings():
     return found
 
 
+def jev_gate_findings():
+    lock_path = ROOT / "scripts" / "jev-approved-copy.json"
+    if not lock_path.exists():
+        return [("jev-gate", "scripts/jev-approved-copy.json", "missing Jev approval lockfile", "Run: python3 scripts/jev_copy_gate.py verify")]
+    try:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import jev_copy_gate as jg
+    except Exception as exc:
+        return [("jev-gate", "scripts/jev_copy_gate.py", "failed to load Jev gate", str(exc))]
+    lock = json.loads(lock_path.read_text(encoding="utf-8"))
+    approved_map = lock.get("approved", {})
+    found = []
+    for it in jg.load_all_strings():
+        if it["exempt"]:
+            continue
+        rec = approved_map.get(it["id"])
+        if not rec or rec.get("hash") != it["hash"]:
+            found.append(("jev-gate", it["catalog"], "unapproved or modified copy (run python3 scripts/jev_copy_gate.py verify)", it["key"]))
+    return found
+
+
 def main():
-    findings = copy_findings() + i18n_findings() + doc_findings() + dev_findings() + loop_findings()
+    findings = copy_findings() + i18n_findings() + doc_findings() + dev_findings() + loop_findings() + jev_gate_findings()
     keys = sorted({f"{kind}|{path}|{rule}|{detail}" for kind, path, rule, detail in findings})
     if "--update-baseline" in sys.argv:
-        non_i18n = [k for k in keys if not k.startswith("i18n|")]
-        BASELINE.write_text(json.dumps(non_i18n, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-        print(f"lint: baseline now lists {len(non_i18n)} existing non-i18n findings")
+        non_strict = [k for k in keys if not k.startswith(("i18n|", "jev-gate|"))]
+        BASELINE.write_text(json.dumps(non_strict, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(f"lint: baseline now lists {len(non_strict)} existing non-i18n/non-jev findings")
         return 0
     known = set(json.loads(BASELINE.read_text(encoding="utf-8"))) if BASELINE.exists() else set()
     new = [k for k in keys if k not in known]
