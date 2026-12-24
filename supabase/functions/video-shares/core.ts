@@ -427,6 +427,9 @@ export async function handleVideoSharesRequest(
 
       let cloudDeleted = cancelled.data.storage_deleted_at !== null;
       if (!cloudDeleted) {
+        // Attempt immediate removal now; mark_video_shares_storage_deleted keeps
+        // storage_deleted_at null until upload_url_expires_at passes so a delayed PUT
+        // using Supabase's 2-hour signed upload URL is swept by the final cleanup run.
         const removal = await deps.removeStorageObjects([
           cancelled.data.storage_path,
         ]);

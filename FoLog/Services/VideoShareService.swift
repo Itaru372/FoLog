@@ -60,6 +60,18 @@ extension SocialService: VideoShareSessionProviding {}
         self.clipStore = clipStore
         self.compressor = compressor
         self.transport = transport
+        loadLocalReceivedClips()
+    }
+
+    func loadLocalReceivedClips() {
+        #if DEBUG
+        if previewing { return }
+        #endif
+        guard let account = session.userID else {
+            receivedClips = []
+            return
+        }
+        receivedClips = clipStore.list(for: account)
     }
 
     private func requireSession() throws -> (account: UUID, config: BackendConfig) {
@@ -176,6 +188,7 @@ extension SocialService: VideoShareSessionProviding {}
     }
 
     func refresh() async throws {
+        loadLocalReceivedClips()
         let (account, config) = try requireSession()
         async let incomingData = authedRequest("/rest/v1/rpc/incoming_video_shares", body: [:], account: account, config: config)
         async let outgoingData = authedRequest("/rest/v1/rpc/outgoing_video_shares", body: [:], account: account, config: config)

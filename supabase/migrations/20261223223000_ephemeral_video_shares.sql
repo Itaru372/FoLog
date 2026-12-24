@@ -28,10 +28,12 @@ create table public.video_shares (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   upload_expires_at timestamptz not null,
+  upload_url_expires_at timestamptz not null,
   committed_at timestamptz,
   expires_at timestamptz not null,
   received_at timestamptz,
   cancelled_at timestamptz,
+  last_cleanup_attempt_at timestamptz,
   storage_deleted_at timestamptz,
   check (sender_id <> recipient_id)
 );
@@ -45,6 +47,10 @@ create index video_shares_sender_created
 
 create index video_shares_cleanup_pending
   on public.video_shares (expires_at)
+  where storage_deleted_at is null;
+
+create index video_shares_cleanup_post_upload_url
+  on public.video_shares (upload_url_expires_at, updated_at)
   where storage_deleted_at is null;
 
 create index video_shares_tombstone_purge
@@ -150,6 +156,7 @@ declare
   v_inbox_count integer;
   v_storage_path text;
   v_upload_expires_at timestamptz;
+  v_upload_url_expires_at timestamptz;
   v_expires_at timestamptz;
 begin
   if p_sender_id is null or p_recipient_id is null or p_sender_id = p_recipient_id then
@@ -232,16 +239,18 @@ begin
 
   v_storage_path := p_sender_id::text || '/' || p_share_id::text || '.bin';
   v_upload_expires_at := now() + interval '15 minutes';
+  -- Supabase signed upload URLs remain valid for 2 hours; keep 5 minutes of clock-skew margin.
+  v_upload_url_expires_at := now() + interval '2 hours 5 minutes';
   v_expires_at := now() + interval '24 hours';
 
   insert into public.video_shares (
     id, sender_id, recipient_id, recipient_key_id, ephemeral_public_key,
     crypto_version, storage_path, ciphertext_bytes, duration_ms, subject,
-    status, upload_expires_at, expires_at
+    status, upload_expires_at, upload_url_expires_at, expires_at
   ) values (
     p_share_id, p_sender_id, p_recipient_id, p_recipient_key_id, p_ephemeral_public_key,
     1, v_storage_path, p_ciphertext_bytes, p_duration_ms, p_subject,
-    'pending_upload', v_upload_expires_at, v_expires_at
+    'pending_upload', v_upload_expires_at, v_upload_url_expires_at, v_expires_at
   );
 
   return query select p_share_id, v_storage_path, v_upload_expires_at, v_expires_at;
@@ -255,15 +264,28 @@ create function private.commit_video_share(
 ) returns table(id uuid, recipient_id uuid, committed_at timestamptz, expires_at timestamptz)
 language plpgsql security definer set search_path = '' as $$
 declare
+  v_recipient_id uuid;
   v_row public.video_shares%rowtype;
+  v_inbox_count integer;
   v_committed_at timestamptz;
   v_expires_at timestamptz;
 begin
+  select s.recipient_id into v_recipient_id
+    from public.video_shares s
+   where s.id = p_share_id
+     and s.sender_id = p_sender_id;
+  if v_recipient_id is null then
+    raise exception 'share_not_found' using errcode = 'P0001';
+  end if;
+
+  -- Serialize concurrent commits targeting the same recipient before locking the share row.
+  perform 1 from public.profiles where profiles.id = v_recipient_id for no key update;
+
   select * into v_row
     from public.video_shares s
    where s.id = p_share_id
    for update;
-  if not found or v_row.sender_id <> p_sender_id then
+  if not found or v_row.sender_id <> p_sender_id or v_row.recipient_id <> v_recipient_id then
     raise exception 'share_not_found' using errcode = 'P0001';
   end if;
   if v_row.status <> 'pending_upload' then
@@ -280,6 +302,24 @@ begin
      or p_actual_size < 64
      or p_actual_size > 2097152 then
     raise exception 'upload_size_mismatch' using errcode = 'P0001';
+  end if;
+
+  -- Expire stale available shares for this recipient before enforcing the inbox cap.
+  update public.video_shares s
+     set status = 'expired',
+         updated_at = now()
+   where s.recipient_id = v_row.recipient_id
+     and s.status = 'available'
+     and s.expires_at <= now();
+
+  select count(*) into v_inbox_count
+    from public.video_shares s
+   where s.recipient_id = v_row.recipient_id
+     and s.status = 'available'
+     and s.expires_at > now()
+     and s.storage_deleted_at is null;
+  if v_inbox_count >= 20 then
+    raise exception 'recipient_inbox_limit' using errcode = 'P0001';
   end if;
 
   v_committed_at := now();
@@ -427,8 +467,14 @@ begin
   if p_share_ids is null or cardinality(p_share_ids) = 0 then
     return 0;
   end if;
+  -- Record every removal attempt immediately so cleanup doesn't busy-spin,
+  -- but only finalize storage_deleted_at after the signed upload URL expires.
   update public.video_shares s
-     set storage_deleted_at = coalesce(s.storage_deleted_at, now()),
+     set last_cleanup_attempt_at = now(),
+         storage_deleted_at = case
+           when s.upload_url_expires_at <= now() then coalesce(s.storage_deleted_at, now())
+           else s.storage_deleted_at
+         end,
          updated_at = now()
    where s.id = any(p_share_ids)
      and s.status in ('consumed', 'cancelled', 'expired');
@@ -458,6 +504,7 @@ begin
       from public.video_shares s
      where s.status in ('consumed', 'cancelled', 'expired')
        and s.storage_deleted_at is null
+       and (s.last_cleanup_attempt_at is null or s.upload_url_expires_at <= now())
      order by s.updated_at asc
      limit v_limit;
 end;

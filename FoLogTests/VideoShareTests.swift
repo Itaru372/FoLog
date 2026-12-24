@@ -528,4 +528,59 @@ final class VideoShareTests: XCTestCase {
         }
         XCTAssertEqual(cancelledIDs.count, 1)
     }
+
+    @MainActor func testOfflineLaunchHydratesSavedReceivedClipsWithoutBackend() async throws {
+        let sampleVideo = try await makeSyntheticVideo(durationSeconds: 1.0, width: 360, height: 640, frameCount: 4)
+        defer { try? FileManager.default.removeItem(at: sampleVideo) }
+        let mp4Data = try Data(contentsOf: sampleVideo)
+
+        let root = FileManager.default.temporaryDirectory.appending(path: "FoLog-OfflineHydrate-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let account = UUID()
+        let store = ReceivedClipStore(baseDirectory: root)
+        let share = IncomingVideoShare(
+            id: UUID(),
+            sender_id: UUID(),
+            sender_display_name: "Alice",
+            sender_avatar: 0,
+            recipient_key_id: UUID(),
+            ephemeral_public_key: "B" + String(repeating: "e", count: 86),
+            crypto_version: 1,
+            ciphertext_bytes: mp4Data.count,
+            duration_ms: 1_000,
+            subject: "english",
+            committed_at: .now,
+            expires_at: .now.addingTimeInterval(3600)
+        )
+        let meta = VideoShareEncryptedMetadata.sanitized(caption: "Saved clip", subject: "english", recordedAt: .now, durationMs: 1_000)
+        let saved = try await store.save(share: share, metadata: meta, mp4Data: mp4Data, account: account)
+
+        // Relaunch while backend requests fail (offline outage).
+        let offlineService = VideoShareService(
+            session: MockVideoShareSession(available: true, userID: account),
+            keyStore: InMemoryVideoShareKeyStore(),
+            clipStore: store
+        ) { _ in throw URLError(.notConnectedToInternet) }
+
+        XCTAssertEqual(offlineService.receivedClips.map(\.id), [saved.id])
+        let supported = await offlineService.checkSupport()
+        XCTAssertFalse(supported)
+        XCTAssertEqual(offlineService.receivedClips.map(\.id), [saved.id])
+        do {
+            try await offlineService.refresh()
+            XCTFail("Expected offline refresh error")
+        } catch {}
+        XCTAssertEqual(offlineService.receivedClips.map(\.id), [saved.id])
+
+        // Even when backend availability is disabled (LOCAL_ONLY), saved clips remain accessible.
+        let localOnlyService = VideoShareService(
+            session: MockVideoShareSession(available: false, userID: account),
+            keyStore: InMemoryVideoShareKeyStore(),
+            clipStore: store
+        ) { _ in throw URLError(.badURL) }
+        XCTAssertEqual(localOnlyService.receivedClips.map(\.id), [saved.id])
+        localOnlyService.loadLocalReceivedClips()
+        XCTAssertEqual(localOnlyService.receivedClips.map(\.id), [saved.id])
+    }
 }

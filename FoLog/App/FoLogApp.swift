@@ -167,6 +167,7 @@ struct RootView: View {
             if LaunchFlags.isDesignPreview || LaunchFlags.isUITesting { return }
             #endif
             guard social.userID != nil else { videoShare.resetDisplayedState(); return }
+            videoShare.loadLocalReceivedClips()
             var registered = false
             while !Task.isCancelled {
                 if await videoShare.checkSupport() {

@@ -42,8 +42,13 @@ struct FriendsView: View {
                                     .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: videoShare.hasVisibleShares)
                                 sharedLogs.frame(maxWidth: .infinity, alignment: .topLeading)
                             }
-                        } else if !social.refreshFailed {
-                            ProgressView().accessibilityLabel("Loading")
+                        } else {
+                            if !social.refreshFailed {
+                                ProgressView().accessibilityLabel("Loading")
+                            }
+                            if !videoShare.receivedClips.isEmpty {
+                                FriendsVideoStrip().transition(.opacity)
+                            }
                         }
                     } else if !social.available {
                         EmptyCard(title: "Friends isn't available", symbol: "person.2.slash")
@@ -73,6 +78,7 @@ struct FriendsView: View {
     }
 
     private func refreshVideos() async {
+        videoShare.loadLocalReceivedClips()
         guard videoShare.supported else { return }
         try? await videoShare.refresh()
     }
