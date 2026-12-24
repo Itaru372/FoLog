@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FoLog — Jev Youth-Fit Copy Auditor</title>
+<style>
+  :root {
+    --bg-deep: #0f0f10;
+    --bg-page: #141415;
+    --bg-card: #19191b;
+    --bg-raised: #232325;
+    --border: rgba(237, 237, 237, 0.08);
+    --border-strong: rgba(237, 237, 237, 0.14);
+    --text-primary: #ededed;
+    --text-secondary: #a1a1a6;
+    --text-muted: #85858b;
+    --accent: #3d6eff;
+    --accent-soft: rgba(61, 110, 255, 0.14);
+    --positive: #4cc38a;
+    --positive-soft: rgba(76, 195, 138, 0.14);
+    --negative: #e5484d;
+    --negative-soft: rgba(229, 72, 77, 0.14);
+    --warning: #ff8a5c;
+    --warning-soft: rgba(255, 138, 92, 0.14);
+    --shutter: #ffe64d;
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Inter", system-ui, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: var(--bg-page);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100%;
+  }
+
+  .app-shell {
+    display: grid;
+    grid-template-columns: 256px 1fr;
+    min-height: 100vh;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    background: var(--bg-deep);
+    border-right: 1px solid var(--border);
+    padding: 20px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 4px;
+  }
+
+  .brand-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: var(--accent);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+
+  .brand-title {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--text-primary);
+  }
+
+  .brand-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+  }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .status-dot.live { background: var(--shutter); }
+  .status-dot.done { background: var(--positive); }
+  .status-dot.error { background: var(--negative); }
+
+  .nav-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .nav-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    padding: 0 8px 4px;
+    font-weight: 500;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: var(--radius-md);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 400;
+    cursor: pointer;
+    text-align: left;
+    width: 100%;
+    transition: background-color 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
+  }
+
+  .nav-item:hover {
+    background: var(--bg-card);
+    color: var(--text-primary);
+  }
+
+  .nav-item.active {
+    background: var(--bg-raised);
+    border-color: var(--border-strong);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    color: var(--text-primary);
+    font-weight: 500;
+  }
+
+  .nav-item .count {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .nav-item.active .count { color: var(--text-secondary); }
+
+  .icon {
+    width: 16px;
+    height: 16px;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    fill: none;
+    flex-shrink: 0;
+  }
+
+  .meta-box {
+    margin-top: auto;
+    padding: 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  .meta-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-muted);
+  }
+
+  .meta-row .val {
+    font-family: var(--font-mono);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  /* Main */
+  .main {
+    padding: 16px 28px 40px;
+    max-width: 1440px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 44px;
+  }
+
+  .page-heading {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .page-title {
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+  }
+
+  .page-subtitle {
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-raised);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: background-color 140ms var(--ease), border-color 140ms var(--ease), transform 120ms var(--ease);
+  }
+
+  .btn:hover { background: #2c2c2f; }
+  .btn:active { transform: scale(0.98); }
+
+  .btn-primary {
+    background: var(--text-primary);
+    color: var(--bg-deep);
+    border-color: transparent;
+  }
+
+  .btn-primary:hover { background: #ffffff; }
+
+  .progress-strip {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .progress-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+  }
+
+  .progress-active-text {
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 720px;
+  }
+
+  .progress-active-text strong {
+    color: var(--text-primary);
+    font-weight: 500;
+  }
+
+  .progress-pct {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+
+  .progress-track {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--bg-raised);
+    overflow: hidden;
+    display: flex;
+  }
+
+  .progress-pass {
+    background: var(--positive);
+    height: 100%;
+    transition: width 240ms var(--ease);
+  }
+
+  .progress-fail {
+    background: var(--negative);
+    height: 100%;
+    transition: width 240ms var(--ease);
+  }
+
+  /* Stat cards */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+
+  .stat-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .stat-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  .stat-value {
+    font-size: 30px;
+    line-height: 32px;
+    font-weight: 500;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+  }
+
+  .stat-value.accent { color: var(--accent); }
+  .stat-value.positive { color: var(--positive); }
+  .stat-value.negative { color: var(--negative); }
+
+  .stat-delta {
+    font-size: 12px;
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Telemetry + Issues row */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 16px;
+  }
+
+  .panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .panel-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+
+  .panel-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+  }
+
+  .chart-wrap {
+    position: relative;
+    height: 224px;
+    width: 100%;
+  }
+
+  .chart-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* Distribution + Issues list */
+  .rank-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .rank-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .rank-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .rank-meta .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+  }
+
+  .rank-track {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--bg-raised);
+    overflow: hidden;
+  }
+
+  .rank-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: var(--accent);
+    transition: width 260ms var(--ease);
+  }
+
+  .rank-fill.neg { background: var(--negative); }
+  .rank-fill.pos { background: var(--positive); }
+  .rank-fill.warn { background: var(--warning); }
+
+  /* Score histogram strip */
+  .hist-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+
+  .hist-col {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .hist-bar-box {
+    height: 52px;
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    padding: 0 2px;
+  }
+
+  .hist-bar {
+    flex: 1;
+    border-radius: 3px 3px 0 0;
+    min-height: 2px;
+    transition: height 240ms var(--ease);
+  }
+
+  .hist-bar.ja { background: var(--accent); }
+  .hist-bar.en { background: #6b6b72; }
+
+  .hist-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  /* Table controls */
+  .controls-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .search-input {
+    height: 36px;
+    width: 300px;
+    padding: 0 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 140ms var(--ease);
+  }
+
+  .search-input:focus { border-color: var(--accent); }
+  .search-input::placeholder { color: var(--text-muted); }
+
+  .pill-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .chip {
+    height: 30px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-deep);
+    color: var(--text-secondary);
+    font-size: 12px;
+    cursor: pointer;
+    font-family: var(--font-sans);
+    transition: background-color 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
+  }
+
+  .chip:hover { color: var(--text-primary); border-color: var(--border-strong); }
+  .chip.active {
+    background: var(--bg-raised);
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+  }
+
+  /* Data table */
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-deep);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  thead th {
+    text-align: left;
+    padding: 10px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-card);
+    white-space: nowrap;
+  }
+
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background-color 120ms var(--ease);
+  }
+
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--bg-card); }
+  tbody tr.selected { background: var(--bg-raised); }
+
+  tbody td {
+    padding: 10px 12px;
+    vertical-align: top;
+  }
+
+  .col-num {
+    text-align: right;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .copy-cell {
+    max-width: 300px;
+    color: var(--text-primary);
+    word-break: break-word;
+  }
+
+  .copy-key {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    display: block;
+    max-width: 260px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .copy-before {
+    font-size: 11px;
+    color: var(--text-muted);
+    text-decoration: line-through;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 5px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .badge-pass { background: var(--positive-soft); color: var(--positive); }
+  .badge-fail { background: var(--negative-soft); color: var(--negative); }
+  .badge-rewritten { background: var(--accent-soft); color: #8ab0ff; }
+  .badge-exempt { background: var(--bg-raised); color: var(--text-muted); }
+
+  .pct-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+
+  .mini-bar {
+    width: 44px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--bg-raised);
+    overflow: hidden;
+    display: inline-block;
+  }
+
+  .mini-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+  }
+
+  /* Inspector Drawer */
+  .inspector {
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    display: none;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .inspector.open { display: flex; }
+
+  .inspector-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .inspect-card {
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .inspect-quote {
+    font-size: 15px;
+    line-height: 22px;
+    color: var(--text-primary);
+  }
+
+  .inspect-metrics {
+    display: flex;
+    gap: 16px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .toast-feed {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .live-card {
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: border-color 180ms var(--ease);
+  }
+
+  .live-card.fail { border-color: rgba(229, 72, 77, 0.35); }
+  .live-card.pass { border-color: rgba(76, 195, 138, 0.25); }
+
+  .live-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .live-card-copy {
+    font-size: 13px;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .live-card-en {
+    font-size: 12px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  @media (max-width: 1120px) {
+    .app-shell { grid-template-columns: 1fr; }
+    .sidebar { position: static; height: auto; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .charts-grid { grid-template-columns: 1fr; }
+    .toast-feed { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg class="icon" style="color:#fff" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3"/></svg>
+      </div>
+      <div>
+        <div class="brand-title">FoLog Jev Gate</div>
+        <div class="brand-sub" id="sidebarModel">jev-latest</div>
+      </div>
+    </div>
+
+    <div class="status-pill">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">Waiting for stream</span>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Verdicts</div>
+      <button class="nav-item active" data-filter="all">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span>All strings</span>
+        <span class="count" id="cntAll">0</span>
+      </button>
+      <button class="nav-item" data-filter="pass">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>
+        <span>Approved</span>
+        <span class="count" id="cntPass">0</span>
+      </button>
+      <button class="nav-item" data-filter="fail">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        <span>Needs rewrite</span>
+        <span class="count" id="cntFail">0</span>
+      </button>
+      <button class="nav-item" data-filter="rewritten">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+        <span>Rewritten &amp; re-judged</span>
+        <span class="count" id="cntRewritten">0</span>
+      </button>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Language fails</div>
+      <button class="nav-item" data-filter="ja_fail">
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>
+        <span>Japanese failed</span>
+        <span class="count" id="cntJaFail">0</span>
+      </button>
+      <button class="nav-item" data-filter="en_fail">
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>
+        <span>English failed</span>
+        <span class="count" id="cntEnFail">0</span>
+      </button>
+    </div>
+
+    <div class="meta-box">
+      <div class="meta-row"><span>Round</span><span class="val" id="metaRound">Round 1</span></div>
+      <div class="meta-row"><span>Threshold</span><span class="val">Noul &ge; 65%</span></div>
+      <div class="meta-row"><span>Min score</span><span class="val">2.20 / 4.00</span></div>
+      <div class="meta-row"><span>Input tokens</span><span class="val" id="metaTokens">0</span></div>
+      <div class="meta-row"><span>Avg latency</span><span class="val" id="metaLatency">0 ms</span></div>
+      <div class="meta-row"><span>Est. cost</span><span class="val" id="metaCost">$0.0000</span></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="page-heading">
+        <h1 class="page-title">Youth-fit copy audit</h1>
+        <div class="page-subtitle" id="pageSubtitle">Live TypeSafe Jev judgment across FoLog Japanese and English catalogs</div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn" id="btnReplay" style="display:none">
+          <svg class="icon" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <span>Replay live</span>
+        </button>
+        <button class="btn" id="btnExportJson">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
+          <span>Export JSON</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="progress-strip">
+      <div class="progress-head">
+        <div class="progress-active-text" id="activeBanner">Connecting to Jev stream...</div>
+        <div class="progress-pct" id="progressText">0 / 0 (0.0%)</div>
+      </div>
+      <div class="progress-track">
+        <div class="progress-pass" id="barPass" style="width:0%"></div>
+        <div class="progress-fail" id="barFail" style="width:0%"></div>
+      </div>
+    </section>
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Overall approval rate</div>
+        <div class="stat-value accent" id="statPassRate">0.0%</div>
+        <div class="stat-delta" id="statPassSub">0 of 0 evaluated</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Japanese youth-fit avg</div>
+        <div class="stat-value positive" id="statJaPct">0.0%</div>
+        <div class="stat-delta" id="statJaScore">Score 0.00 / 4.00</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">English youth-fit avg</div>
+        <div class="stat-value" id="statEnPct">0.0%</div>
+        <div class="stat-delta" id="statEnScore">Score 0.00 / 4.00</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Flagged for rewrite</div>
+        <div class="stat-value negative" id="statFlagged">0</div>
+        <div class="stat-delta" id="statFlaggedSub">0 rewritten passed</div>
+      </div>
+    </section>
+
+    <section class="charts-grid">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">Live judgment telemetry</div>
+            <div class="panel-sub">Cumulative youth-fit probability and approval rate as Jev responds</div>
+          </div>
+          <div class="legend">
+            <span class="legend-item"><span class="legend-dot" style="background:var(--accent)"></span>JA youth-fit %</span>
+            <span class="legend-item"><span class="legend-dot" style="background:#a1a1a6"></span>EN youth-fit %</span>
+            <span class="legend-item"><span class="legend-dot" style="background:var(--positive)"></span>Pass rate %</span>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <svg class="chart-svg" id="telemetrySvg" viewBox="0 0 820 260" preserveAspectRatio="none"></svg>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">Issue breakdown</div>
+            <div class="panel-sub">Top reasons Jev flagged strings</div>
+          </div>
+        </div>
+        <div class="rank-list" id="issueBars"></div>
+        <div class="hist-grid" id="scoreHist"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="liveFeedPanel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">Latest Jev verdicts</div>
+          <div class="panel-sub">Real-time stream of incoming System One probabilities</div>
+        </div>
+      </div>
+      <div class="toast-feed" id="liveFeed"></div>
+    </section>
+
+    <section class="inspector" id="inspectorPanel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title" id="inspKey">Selected string</div>
+          <div class="panel-sub" id="inspMeta">Catalog and category</div>
+        </div>
+        <button class="chip" id="btnCloseInsp">Close</button>
+      </div>
+      <div class="inspector-grid" id="inspBody"></div>
+    </section>
+
+    <section class="panel">
+      <div class="controls-bar">
+        <input class="search-input" id="searchInput" type="search" placeholder="Search key, Japanese, or English">
+        <div class="pill-group" id="catChips">
+          <button class="chip active" data-cat="all">All categories</button>
+          <button class="chip" data-cat="short_ui">Short UI</button>
+          <button class="chip" data-cat="sentence_ui">Sentences</button>
+          <button class="chip" data-cat="web_auth">Web auth</button>
+          <button class="chip" data-cat="privacy_or_permission">Privacy &amp; permissions</button>
+          <button class="chip" data-cat="support_faq">Support</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Japanese copy</th>
+              <th>English copy</th>
+              <th class="col-num">JA fit</th>
+              <th class="col-num">EN fit</th>
+              <th>Issue</th>
+              <th>Category</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const ISSUE_LABELS = {
+  none: 'Clean',
+  too_stiff: 'Too stiff / formal',
+  too_technical: 'Too technical',
+  too_wordy: 'Too wordy',
+  awkward_or_robotic: 'Awkward / robotic',
+  preachy_or_cringe: 'Preachy / cringe'
+};
+
+const state = window.state = {
+  total: 0,
+  model: 'jev-latest',
+  round: 'Round 1',
+  status: 'connecting',
+  items: [],
+  byId: new Map(),
+  history: [],
+  filter: 'all',
+  category: 'all',
+  query: '',
+  selectedId: null,
+  totalTokens: 0,
+  latencySum: 0,
+  latencyCount: 0,
+  replayTimer: null
+};
+
+const $ = (id) => document.getElementById(id);
+
+function pct(v) {
+  return (v * 100).toFixed(1) + '%';
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function isSameItem(prev, next) {
+  return prev.hash === next.hash
+    && prev.model === next.model
+    && prev.approved === next.approved
+    && prev.ja_youth_fit === next.ja_youth_fit
+    && prev.en_youth_fit === next.en_youth_fit
+    && prev.ja_youth_score === next.ja_youth_score
+    && prev.en_youth_score === next.en_youth_score
+    && prev.ja_issue === next.ja_issue
+    && prev.en_issue === next.en_issue
+    && (prev.usage_input_tokens || 0) === (next.usage_input_tokens || 0)
+    && (prev.latency_ms || 0) === (next.latency_ms || 0)
+    && Boolean(prev.exempt) === Boolean(next.exempt)
+    && Boolean(prev.rewritten) === Boolean(next.rewritten);
+}
+
+function upsertItem(item) {
+  const prev = state.byId.get(item.id);
+  const nextTokens = Number(item.usage_input_tokens || 0);
+  const nextLatency = Number(item.latency_ms || 0);
+  const record = { ...item, usage_input_tokens: nextTokens, latency_ms: nextLatency };
+
+  if (prev) {
+    if (isSameItem(prev, record)) {
+      return false;
+    }
+    const prevTokens = Number(prev.usage_input_tokens || 0);
+    const prevLatency = Number(prev.latency_ms || 0);
+    if (prevTokens) state.totalTokens -= prevTokens;
+    if (prevLatency) {
+      state.latencySum -= prevLatency;
+      state.latencyCount -= 1;
+    }
+    const idx = state.items.indexOf(prev);
+    if (idx !== -1) state.items[idx] = record;
+    state.byId.set(record.id, record);
+  } else {
+    state.items.push(record);
+    state.byId.set(record.id, record);
+  }
+
+  if (nextTokens) state.totalTokens += nextTokens;
+  if (nextLatency) {
+    state.latencySum += nextLatency;
+    state.latencyCount += 1;
+  }
+  if (record.model) state.model = record.model;
+
+  const evals = state.items.filter(x => !x.exempt);
+  if (evals.length > 0) {
+    const passCount = evals.filter(x => x.approved).length;
+    const jaAvg = evals.reduce((s, x) => s + x.ja_youth_fit, 0) / evals.length;
+    const enAvg = evals.reduce((s, x) => s + x.en_youth_fit, 0) / evals.length;
+    const point = {
+      n: evals.length,
+      passRate: passCount / evals.length,
+      jaAvg,
+      enAvg
+    };
+    if (!prev) {
+      state.history.push(point);
+    } else if (state.history.length > 0 && state.history[state.history.length - 1].n === point.n) {
+      state.history[state.history.length - 1] = point;
+    }
+  }
+  return true;
+}
+
+function renderStats() {
+  const all = state.items;
+  const evals = all.filter(x => !x.exempt);
+  const passItems = all.filter(x => x.approved);
+  const failItems = evals.filter(x => !x.approved);
+  const jaFails = evals.filter(x => !x.ja_pass);
+  const enFails = evals.filter(x => !x.en_pass);
+  const rewritten = all.filter(x => x.rewritten);
+  const rewrittenPass = rewritten.filter(x => x.approved);
+
+  $('cntAll').textContent = all.length;
+  $('cntPass').textContent = passItems.length;
+  $('cntFail').textContent = failItems.length;
+  $('cntRewritten').textContent = rewritten.length;
+  $('cntJaFail').textContent = jaFails.length;
+  $('cntEnFail').textContent = enFails.length;
+
+  const denom = Math.max(state.total, all.length, 1);
+  const donePct = (all.length / denom) * 100;
+  $('progressText').textContent = `${all.length} / ${state.total || all.length} (${donePct.toFixed(1)}%)`;
+  $('barPass').style.width = ((passItems.length / denom) * 100).toFixed(2) + '%';
+  $('barFail').style.width = ((failItems.length / denom) * 100).toFixed(2) + '%';
+
+  const evalN = evals.length || 1;
+  const passRate = evals.length ? (evals.filter(x => x.approved).length / evalN) : 0;
+  const jaAvg = evals.length ? evals.reduce((s, x) => s + x.ja_youth_fit, 0) / evalN : 0;
+  const enAvg = evals.length ? evals.reduce((s, x) => s + x.en_youth_fit, 0) / evalN : 0;
+  const jaScoreAvg = evals.length ? evals.reduce((s, x) => s + x.ja_youth_score, 0) / evalN : 0;
+  const enScoreAvg = evals.length ? evals.reduce((s, x) => s + x.en_youth_score, 0) / evalN : 0;
+
+  $('statPassRate').textContent = pct(passRate);
+  $('statPassSub').textContent = `${evals.filter(x => x.approved).length} of ${evals.length} judged`;
+  $('statJaPct').textContent = pct(jaAvg);
+  $('statJaScore').textContent = `Score ${jaScoreAvg.toFixed(2)} / 4.00`;
+  $('statEnPct').textContent = pct(enAvg);
+  $('statEnScore').textContent = `Score ${enScoreAvg.toFixed(2)} / 4.00`;
+  $('statFlagged').textContent = failItems.length;
+  $('statFlaggedSub').textContent = rewritten.length ? `${rewrittenPass.length} / ${rewritten.length} rewritten passed` : `${jaFails.length} JA · ${enFails.length} EN`;
+
+  $('sidebarModel').textContent = state.model;
+  $('metaRound').textContent = state.round;
+  $('metaTokens').textContent = state.totalTokens.toLocaleString();
+  const avgLat = state.latencyCount ? Math.round(state.latencySum / state.latencyCount) : 0;
+  $('metaLatency').textContent = `${avgLat} ms`;
+  const estCost = (state.totalTokens / 1_000_000) * 0.042;
+  $('metaCost').textContent = `$${estCost.toFixed(4)}`;
+}
+
+function renderTelemetryChart() {
+  const svg = $('telemetrySvg');
+  const W = 820, H = 260, padL = 44, padR = 16, padT = 14, padB = 28;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const gridLines = [0, 0.25, 0.5, 0.65, 0.75, 1.0].map(v => {
+    const y = padT + plotH * (1 - v);
+    const isThresh = v === 0.65;
+    return `
+      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}"
+        stroke="${isThresh ? 'rgba(61,110,255,0.45)' : 'rgba(237,237,237,0.07)'}"
+        stroke-dasharray="${isThresh ? '4 4' : 'none'}" stroke-width="1"/>
+      <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end"
+        fill="${isThresh ? '#8ab0ff' : '#85858b'}" font-size="10" font-family="var(--font-mono)">${Math.round(v * 100)}%</text>
+    `;
+  }).join('');
+
+  const hist = state.history;
+  if (hist.length < 2) {
+    svg.innerHTML = gridLines + `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#85858b" font-size="12">Waiting for Jev responses...</text>`;
+    return;
+  }
+
+  const step = Math.max(1, Math.floor(hist.length / 180));
+  const pts = hist.filter((_, i) => i % step === 0 || i === hist.length - 1);
+  const maxN = Math.max(state.total, hist[hist.length - 1].n, 10);
+
+  const pathFor = (key) => pts.map((p, i) => {
+    const x = padL + (p.n / maxN) * plotW;
+    const y = padT + plotH * (1 - Math.max(0, Math.min(1, p[key])));
+    return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(' ');
+
+  const last = pts[pts.length - 1];
+  const lx = padL + (last.n / maxN) * plotW;
+  const dot = (key, color) => {
+    const ly = padT + plotH * (1 - Math.max(0, Math.min(1, last[key])));
+    return `<circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3.5" fill="${color}"/>`;
+  };
+
+  svg.innerHTML = `
+    ${gridLines}
+    <path d="${pathFor('enAvg')}" fill="none" stroke="#a1a1a6" stroke-width="1.6"/>
+    <path d="${pathFor('passRate')}" fill="none" stroke="#4cc38a" stroke-width="1.8"/>
+    <path d="${pathFor('jaAvg')}" fill="none" stroke="#3d6eff" stroke-width="2.2"/>
+    ${dot('enAvg', '#a1a1a6')}
+    ${dot('passRate', '#4cc38a')}
+    ${dot('jaAvg', '#3d6eff')}
+    <text x="${padL}" y="${H - 6}" fill="#85858b" font-size="10" font-family="var(--font-mono)">0</text>
+    <text x="${W - padR}" y="${H - 6}" text-anchor="end" fill="#85858b" font-size="10" font-family="var(--font-mono)">${maxN} strings</text>
+  `;
+}
+
+function renderIssueBreakdown() {
+  const evals = state.items.filter(x => !x.exempt);
+  const counts = { too_stiff: 0, too_wordy: 0, too_technical: 0, awkward_or_robotic: 0, preachy_or_cringe: 0 };
+  for (const it of evals) {
+    if (!it.ja_pass && it.ja_issue && counts[it.ja_issue] !== undefined) counts[it.ja_issue]++;
+    if (!it.en_pass && it.en_issue && counts[it.en_issue] !== undefined) counts[it.en_issue]++;
+  }
+  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const maxVal = Math.max(1, ...entries.map(e => e[1]));
+
+  $('issueBars').innerHTML = entries.map(([k, v]) => `
+    <div class="rank-row">
+      <div class="rank-meta">
+        <span>${ISSUE_LABELS[k] || k}</span>
+        <span class="mono">${v}</span>
+      </div>
+      <div class="rank-track">
+        <div class="rank-fill ${v > 0 ? 'neg' : ''}" style="width:${((v / maxVal) * 100).toFixed(1)}%"></div>
+      </div>
+    </div>
+  `).join('');
+
+  // Score histogram 0..4
+  const jaBuckets = [0, 0, 0, 0, 0];
+  const enBuckets = [0, 0, 0, 0, 0];
+  for (const it of evals) {
+    jaBuckets[Math.min(4, Math.max(0, Math.round(it.ja_youth_score)))]++;
+    enBuckets[Math.min(4, Math.max(0, Math.round(it.en_youth_score)))]++;
+  }
+  const maxB = Math.max(1, ...jaBuckets, ...enBuckets);
+  $('scoreHist').innerHTML = [0, 1, 2, 3, 4].map(i => `
+    <div class="hist-col">
+      <div class="hist-bar-box">
+        <div class="hist-bar ja" style="height:${Math.max(4, (jaBuckets[i] / maxB) * 100).toFixed(1)}%" title="JA score ${i}: ${jaBuckets[i]}"></div>
+        <div class="hist-bar en" style="height:${Math.max(4, (enBuckets[i] / maxB) * 100).toFixed(1)}%" title="EN score ${i}: ${enBuckets[i]}"></div>
+      </div>
+      <div class="hist-label">Lv.${i}</div>
+    </div>
+  `).join('');
+}
+
+function renderLiveFeed() {
+  const recent = state.items.filter(x => !x.exempt).slice(-6).reverse();
+  $('liveFeed').innerHTML = recent.map(it => {
+    const cls = it.approved ? 'pass' : 'fail';
+    const badge = it.rewritten
+      ? `<span class="badge badge-rewritten">Re-judged ${it.approved ? 'PASS' : 'FAIL'}</span>`
+      : it.approved
+        ? `<span class="badge badge-pass">PASS</span>`
+        : `<span class="badge badge-fail">FAIL</span>`;
+    return `
+      <div class="live-card ${cls}">
+        <div class="live-card-top">
+          ${badge}
+          <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-secondary)">JA ${pct(it.ja_youth_fit)} · EN ${pct(it.en_youth_fit)}</span>
+        </div>
+        <div class="live-card-copy">${escapeHtml(it.ja)}</div>
+        <div class="live-card-en">${escapeHtml(it.en)}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function getFilteredItems() {
+  const q = state.query.trim().toLowerCase();
+  return state.items.filter(it => {
+    if (state.filter === 'pass' && !it.approved) return false;
+    if (state.filter === 'fail' && (it.approved || it.exempt)) return false;
+    if (state.filter === 'rewritten' && !it.rewritten) return false;
+    if (state.filter === 'ja_fail' && (it.ja_pass || it.exempt)) return false;
+    if (state.filter === 'en_fail' && (it.en_pass || it.exempt)) return false;
+    if (state.category !== 'all' && it.category !== state.category) return false;
+    if (q) {
+      const hay = `${it.key} ${it.ja} ${it.en} ${it.ja_before || ''} ${it.en_before || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderTable() {
+  const rows = getFilteredItems();
+  // Sort fails first when done, latest first while live
+  const sorted = state.status === 'live'
+    ? rows.slice().reverse().slice(0, 120)
+    : rows.slice().sort((a, b) => {
+        if (!!a.approved !== !!b.approved) return a.approved ? 1 : -1;
+        return Math.min(a.ja_youth_fit ?? 1, a.en_youth_fit ?? 1) - Math.min(b.ja_youth_fit ?? 1, b.en_youth_fit ?? 1);
+      }).slice(0, 250);
+
+  $('tableBody').innerHTML = sorted.map(it => {
+    const badge = it.exempt
+      ? `<span class="badge badge-exempt">Format</span>`
+      : it.rewritten
+        ? `<span class="badge ${it.approved ? 'badge-rewritten' : 'badge-fail'}">${it.approved ? 'Rewritten' : 'Retry fail'}</span>`
+        : it.approved
+          ? `<span class="badge badge-pass">Pass</span>`
+          : `<span class="badge badge-fail">Fail</span>`;
+
+    const jaColor = it.exempt ? '#85858b' : (it.ja_pass ? 'var(--positive)' : 'var(--negative)');
+    const enColor = it.exempt ? '#85858b' : (it.en_pass ? 'var(--positive)' : 'var(--negative)');
+    const issueText = it.exempt ? '—' : [
+      !it.ja_pass && it.ja_issue !== 'none' ? `JA: ${ISSUE_LABELS[it.ja_issue] || it.ja_issue}` : '',
+      !it.en_pass && it.en_issue !== 'none' ? `EN: ${ISSUE_LABELS[it.en_issue] || it.en_issue}` : ''
+    ].filter(Boolean).join(' · ') || 'Clean';
+
+    const jaBefore = it.ja_before && it.ja_before !== it.ja ? `<span class="copy-before">${escapeHtml(it.ja_before)}</span>` : '';
+    const enBefore = it.en_before && it.en_before !== it.en ? `<span class="copy-before">${escapeHtml(it.en_before)}</span>` : '';
+
+    return `
+      <tr data-id="${escapeHtml(it.id)}" class="${state.selectedId === it.id ? 'selected' : ''}">
+        <td>${badge}</td>
+        <td class="copy-cell">${jaBefore}${escapeHtml(it.ja)}<span class="copy-key">${escapeHtml(it.key)}</span></td>
+        <td class="copy-cell">${enBefore}${escapeHtml(it.en)}</td>
+        <td class="col-num">
+          <span class="pct-cell">
+            <span class="mini-bar"><span style="width:${((it.ja_youth_fit || 0) * 100).toFixed(0)}%;background:${jaColor}"></span></span>
+            <span>${it.exempt ? '—' : pct(it.ja_youth_fit)}</span>
+          </span>
+        </td>
+        <td class="col-num">
+          <span class="pct-cell">
+            <span class="mini-bar"><span style="width:${((it.en_youth_fit || 0) * 100).toFixed(0)}%;background:${enColor}"></span></span>
+            <span>${it.exempt ? '—' : pct(it.en_youth_fit)}</span>
+          </span>
+        </td>
+        <td style="color:var(--text-secondary);font-size:12px">${escapeHtml(issueText)}</td>
+        <td style="color:var(--text-muted);font-family:var(--font-mono);font-size:11px">${escapeHtml(it.category)}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function renderInspector() {
+  const panel = $('inspectorPanel');
+  if (!state.selectedId || !state.byId.has(state.selectedId)) {
+    panel.classList.remove('open');
+    return;
+  }
+  const it = state.byId.get(state.selectedId);
+  panel.classList.add('open');
+  $('inspKey').textContent = it.key;
+  $('inspMeta').textContent = `${it.catalog} · ${it.category} · ${it.model || state.model}`;
+  $('inspBody').innerHTML = `
+    <div class="inspect-card">
+      <div class="stat-label">Japanese</div>
+      ${it.ja_before && it.ja_before !== it.ja ? `<div class="copy-before">${escapeHtml(it.ja_before)} (${pct(it.ja_youth_fit_before || 0)})</div>` : ''}
+      <div class="inspect-quote">${escapeHtml(it.ja)}</div>
+      <div class="inspect-metrics">
+        <span>Youth-fit: ${it.exempt ? '—' : pct(it.ja_youth_fit)}</span>
+        <span>Score: ${it.exempt ? '—' : it.ja_youth_score.toFixed(2) + ' / 4.00'}</span>
+        <span>Issue: ${ISSUE_LABELS[it.ja_issue] || it.ja_issue || '—'}</span>
+      </div>
+    </div>
+    <div class="inspect-card">
+      <div class="stat-label">English</div>
+      ${it.en_before && it.en_before !== it.en ? `<div class="copy-before">${escapeHtml(it.en_before)} (${pct(it.en_youth_fit_before || 0)})</div>` : ''}
+      <div class="inspect-quote">${escapeHtml(it.en)}</div>
+      <div class="inspect-metrics">
+        <span>Youth-fit: ${it.exempt ? '—' : pct(it.en_youth_fit)}</span>
+        <span>Score: ${it.exempt ? '—' : it.en_youth_score.toFixed(2) + ' / 4.00'}</span>
+        <span>Issue: ${ISSUE_LABELS[it.en_issue] || it.en_issue || '—'}</span>
+      </div>
+    </div>
+  `;
+}
+
+let renderScheduled = false;
+function scheduleRender() {
+  if (renderScheduled) return;
+  renderScheduled = true;
+  requestAnimationFrame(() => {
+    renderScheduled = false;
+    renderStats();
+    renderTelemetryChart();
+    renderIssueBreakdown();
+    renderLiveFeed();
+    renderTable();
+    renderInspector();
+  });
+}
+
+function setStatus(mode, text) {
+  state.status = mode;
+  const dot = $('statusDot');
+  dot.className = 'status-dot ' + (mode === 'live' ? 'live' : mode === 'done' ? 'done' : mode === 'error' ? 'error' : '');
+  $('statusText').textContent = text;
+}
+
+// Wire controls
+document.querySelectorAll('.nav-item').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.filter = btn.dataset.filter;
+    renderTable();
+  });
+});
+
+document.querySelectorAll('#catChips .chip').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#catChips .chip').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.category = btn.dataset.cat;
+    renderTable();
+  });
+});
+
+$('searchInput').addEventListener('input', (e) => {
+  state.query = e.target.value;
+  renderTable();
+});
+
+$('tableBody').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr[data-id]');
+  if (!tr) return;
+  state.selectedId = tr.dataset.id;
+  renderTable();
+  renderInspector();
+});
+
+$('btnCloseInsp').addEventListener('click', () => {
+  state.selectedId = null;
+  renderInspector();
+  renderTable();
+});
+
+$('btnExportJson').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify({ model: state.model, round: state.round, items: state.items }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'folog-jev-audit.json';
+  a.click();
+});
+
+function startReplay(report) {
+  if (state.replayTimer) clearInterval(state.replayTimer);
+  state.items = [];
+  state.byId.clear();
+  state.history = [];
+  state.totalTokens = 0;
+  state.latencySum = 0;
+  state.latencyCount = 0;
+  state.total = report.items.length;
+  state.model = report.model || 'jev-latest';
+  state.round = report.round || 'Audit Replay';
+  setStatus('live', 'Replaying Jev audit');
+
+  let idx = 0;
+  const batchSize = Math.max(1, Math.ceil(report.items.length / 180));
+  state.replayTimer = setInterval(() => {
+    for (let k = 0; k < batchSize && idx < report.items.length; k++, idx++) {
+      const it = report.items[idx];
+      upsertItem(it);
+      $('activeBanner').innerHTML = `Judging <strong>${escapeHtml(it.ja)}</strong> · JA ${it.exempt ? 'format' : pct(it.ja_youth_fit)} / EN ${it.exempt ? 'format' : pct(it.en_youth_fit)}`;
+    }
+    scheduleRender();
+    if (idx >= report.items.length) {
+      clearInterval(state.replayTimer);
+      state.replayTimer = null;
+      setStatus('done', 'Audit complete');
+      $('activeBanner').innerHTML = `Completed <strong>${state.items.length}</strong> strings on <strong>${escapeHtml(state.model)}</strong>`;
+      scheduleRender();
+    }
+  }, 55);
+}
+
+// Bootstrap: embedded snapshot or live SSE
+if (window.__INITIAL_REPORT__) {
+  const rep = window.__INITIAL_REPORT__;
+  $('btnReplay').style.display = 'inline-flex';
+  $('btnReplay').addEventListener('click', () => startReplay(rep));
+  if (new URLSearchParams(location.search).get('autoplay') === '1') {
+    startReplay(rep);
+  } else {
+    state.total = rep.items.length;
+    state.model = rep.model || 'jev-latest';
+    state.round = rep.round || 'Completed';
+    for (const it of rep.items) upsertItem(it);
+    setStatus('done', 'Audit complete');
+    $('activeBanner').innerHTML = `Completed <strong>${state.items.length}</strong> strings on <strong>${escapeHtml(state.model)}</strong>`;
+    scheduleRender();
+  }
+} else {
+  const es = new EventSource('/events');
+  es.addEventListener('init', (e) => {
+    const d = JSON.parse(e.data);
+    state.total = d.total || 0;
+    state.model = d.model || 'jev-latest';
+    state.round = d.round || 'Round 1';
+    setStatus('live', `Evaluating (${state.round})`);
+    $('activeBanner').innerHTML = `Starting Jev evaluation for <strong>${state.total}</strong> strings...`;
+    scheduleRender();
+  });
+  es.addEventListener('round_start', (e) => {
+    const d = JSON.parse(e.data);
+    state.round = d.round || state.round;
+    setStatus('live', `Evaluating (${state.round})`);
+    $('activeBanner').innerHTML = `<strong>${escapeHtml(state.round)}</strong> — judging ${d.count || 0} strings...`;
+    scheduleRender();
+  });
+  es.addEventListener('item', (e) => {
+    const it = JSON.parse(e.data);
+    upsertItem(it);
+    $('activeBanner').innerHTML = `Judging <strong>${escapeHtml(it.ja)}</strong> · JA ${it.exempt ? 'format' : pct(it.ja_youth_fit)} / EN ${it.exempt ? 'format' : pct(it.en_youth_fit)}`;
+    scheduleRender();
+  });
+  es.addEventListener('complete', (e) => {
+    const d = JSON.parse(e.data);
+    if (d.model) state.model = d.model;
+    setStatus('done', 'Audit complete');
+    $('activeBanner').innerHTML = `Completed <strong>${state.items.length}</strong> strings on <strong>${escapeHtml(state.model)}</strong>`;
+    scheduleRender();
+    es.close();
+  });
+  es.onerror = () => {
+    if (state.status !== 'done') setStatus('error', 'Stream disconnected');
+  };
+}
+</script>
+</body>
+</html>

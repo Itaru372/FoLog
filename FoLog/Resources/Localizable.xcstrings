@@ -7,7 +7,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "\"Focusing now\" shows only when turned on"
+            "value": "Only shows \"Focusing now\" when you turn it on"
           }
         },
         "ja": {
@@ -24,7 +24,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ %@\nAI estimates are approximate."
+            "value": "%@ %@\nAI checks are just a rough guide"
           }
         },
         "ja": {
@@ -228,13 +228,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld %@, goal met"
+            "value": "%lld %@, goal hit"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld%2$@、目標達成"
+            "value": "%1$lld%2$@・目標クリア"
           }
         }
       }
@@ -251,7 +251,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld人"
+            "value": "%lld人が勉強中"
           }
         }
       }
@@ -291,7 +291,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld focusing now"
+            "value": "%lld studying right now"
           }
         },
         "ja": {
@@ -326,7 +326,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld人"
+            "value": "友だち%lld人"
           }
         }
       }
@@ -400,7 +400,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld percent"
+            "value": "%lld%% done"
           }
         },
         "ja": {
@@ -594,13 +594,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "24 hours · 1 use"
+            "value": "Good for 24h · 1 use"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "24時間・1人まで"
+            "value": "24時間・1回だけ使える"
           }
         }
       }
@@ -645,13 +645,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI Auto-Tag"
+            "value": "AI Smart Tags"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI自動分類"
+            "value": "AIおまかせタグ"
           }
         }
       }
@@ -662,13 +662,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI Auto-Tag setup is required."
+            "value": "Set up AI Smart Tags first"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI自動分類の準備が必要です。"
+            "value": "先にAIおまかせタグを準備しよう"
           }
         }
       }
@@ -679,13 +679,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI Estimates"
+            "value": "AI insights"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIによる推定"
+            "value": "AIのチェック"
           }
         }
       }
@@ -696,13 +696,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI check %lld%%"
+            "value": "AI score %lld%%"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI判定 %lld%%"
+            "value": "AIスコア %lld%%"
           }
         }
       }
@@ -719,7 +719,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIの判定"
+            "value": "AIチェック"
           }
         }
       }
@@ -736,7 +736,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIで判定できませんでした"
+            "value": "AIがチェックできなかったよ"
           }
         }
       }
@@ -753,7 +753,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIも準備完了"
+            "value": "AIつかえるよ"
           }
         }
       }
@@ -770,7 +770,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "撮影中の様子から、AIが教科や作業を記録します。"
+            "value": "撮ってるあいだにAIが教科を自動でタグ付けするよ"
           }
         }
       }
@@ -787,7 +787,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIの推定：%@"
+            "value": "AI：%@"
           }
         }
       }
@@ -804,7 +804,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "約%@"
+            "value": "%@くらい"
           }
         }
       }
@@ -815,13 +815,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "About %@ of free storage is needed to prepare AI."
+            "value": "You need about %@ of free space to get AI ready"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIの準備には約%@の空き容量が必要です。"
+            "value": "AIを入れるには%@くらいの空きがいるよ"
           }
         }
       }
@@ -832,13 +832,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "About %lld sessions of %lld min"
+            "value": "About %lld × %lld min"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%2$lld分の集中を約%1$lld回分"
+            "value": "%2$lld分×%1$lld回くらい"
           }
         }
       }
@@ -872,7 +872,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アカウントとプロフィール"
+            "value": "プロフィール・アカウント"
           }
         }
       }
@@ -889,7 +889,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "取り組み中"
+            "value": "作業中"
           }
         }
       }
@@ -923,7 +923,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "判定できず"
+            "value": "よくわからず"
           }
         }
       }
@@ -951,13 +951,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add Icon Photo"
+            "value": "Add profile photo"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アイコンに写真を追加"
+            "value": "プロフィール写真を追加"
           }
         }
       }
@@ -985,13 +985,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add how it felt to see your score"
+            "value": "Rate your session to unlock your score"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "実感を選ぶとスコアが出ます"
+            "value": "気分を選ぶとスコアが出るよ"
           }
         }
       }
@@ -1002,7 +1002,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add schedule"
+            "value": "Add a plan"
           }
         },
         "ja": {
@@ -1070,13 +1070,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow camera access in Settings to take an icon photo."
+            "value": "Turn on camera access in Settings to snap a profile photo"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "写真を撮るには、設定でカメラの使用を許可してください。"
+            "value": "写真を撮るには設定でカメラをオンにしてね"
           }
         }
       }
@@ -1087,13 +1087,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow camera access in Settings."
+            "value": "Turn on camera access in Settings"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "設定でカメラへのアクセスを許可してください。"
+            "value": "設定でカメラをオンにしてね"
           }
         }
       }
@@ -1104,7 +1104,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ao"
+            "value": "Alex"
           }
         },
         "ja": {
@@ -1138,13 +1138,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auto-track focus score and subject"
+            "value": "Auto-tag your subject and focus score"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中スコアと教科を自動で記録"
+            "value": "スコアと教科を自動でつけるよ"
           }
         }
       }
@@ -1161,7 +1161,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "離席"
+            "value": "ちょっと離れてた"
           }
         }
       }
@@ -1172,13 +1172,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Away from desk"
+            "value": "Might be away"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "席を外していたかも"
+            "value": "ちょっと席を離れてたかも"
           }
         }
       }
@@ -1195,7 +1195,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "席を外してる"
+            "value": "ちょっと離席中"
           }
         }
       }
@@ -1240,7 +1240,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Become friends?"
+            "value": "Add as friend?"
           }
         },
         "ja": {
@@ -1359,7 +1359,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Break Over"
+            "value": "Break's over"
           }
         },
         "ja": {
@@ -1382,7 +1382,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "休憩が終わりました"
+            "value": "休憩おわりだよ"
           }
         }
       }
@@ -1393,13 +1393,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Camera AI works on a physical device. Only the timer is available in Simulator."
+            "value": "Camera AI runs on a real iPhone. Only the timer works here."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画像AIは実機で使えます。シミュレーターではタイマーだけ使えます。"
+            "value": "カメラAIはiPhone実機で使えるよ。ここではタイマーだけ使える"
           }
         }
       }
@@ -1410,7 +1410,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Camera unavailable"
+            "value": "Camera isn't working"
           }
         },
         "ja": {
@@ -1444,13 +1444,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Camera unavailable. Your time is still recording."
+            "value": "Camera isn't working, but your timer is still going"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "カメラを使えません。時間は記録しています。"
+            "value": "カメラが使えないけど、時間はそのまま記録してるよ"
           }
         }
       }
@@ -1495,13 +1495,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Change BGM from files"
+            "value": "Pick new music"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ファイルからBGMを変更"
+            "value": "BGMを変える"
           }
         }
       }
@@ -1512,13 +1512,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Change Icon Photo"
+            "value": "Change profile photo"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アイコンの写真を変更"
+            "value": "プロフィール写真を変更"
           }
         }
       }
@@ -1546,13 +1546,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Changes apply to your personal log."
+            "value": "Edits only update your own log"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "変更は自分の記録に反映されます"
+            "value": "直した内容は自分のログだけに反映されるよ"
           }
         }
       }
@@ -1580,13 +1580,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check Today's Focus Time"
+            "value": "See today's study time"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "今日の集中時間を確認する"
+            "value": "今日の勉強時間を見る"
           }
         }
       }
@@ -1597,13 +1597,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check available storage and reopen the app. Your logs were not deleted."
+            "value": "Check your free space and reopen the app. Your logs are still safe."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "空き容量を確認してアプリを開き直してください。記録は削除していません。"
+            "value": "空き容量を見てアプリを開き直してね。ログは消えてないよ"
           }
         }
       }
@@ -1614,13 +1614,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check available storage and try again."
+            "value": "Free up some space on your phone and try again."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "空き容量を確認してもう一度試してください。"
+            "value": "スマホの空き容量を増やしてもう一回ためしてね"
           }
         }
       }
@@ -1637,7 +1637,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "コードを確認してください"
+            "value": "コードがあってるか見てね"
           }
         }
       }
@@ -1654,7 +1654,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "招待を確認してください"
+            "value": "この招待リンクを確認してね"
           }
         }
       }
@@ -1665,13 +1665,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checked focus rate %lld%% · Focused %@"
+            "value": "Focus %lld%% · Locked in %@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "判定できた時間の集中率 %1$lld%% · 集中 %2$@"
+            "value": "集中 %1$lld%%（%2$@）"
           }
         }
       }
@@ -1682,13 +1682,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking AI files…"
+            "value": "Checking AI…"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIのファイルを確認しています…"
+            "value": "AIをチェック中…"
           }
         }
       }
@@ -1699,13 +1699,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking sharing status"
+            "value": "Checking if it's shared…"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "共有状況を確認中"
+            "value": "シェアしてるか確認中…"
           }
         }
       }
@@ -1750,7 +1750,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose BGM from files"
+            "value": "Pick music from files"
           }
         },
         "ja": {
@@ -1801,13 +1801,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose Friends, %lld selected"
+            "value": "Pick friends (%lld selected)"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "友だちを選ぶ、%lld人"
+            "value": "友だちを選ぶ（%lld人）"
           }
         }
       }
@@ -1818,13 +1818,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a duration and subject to open the FoLog setup screen. Camera and start are confirmed in the app."
+            "value": "Pick a time and subject to open FoLog. You'll confirm the camera and start inside the app."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "時間と教科を選んでFoLogの準備画面を開きます。カメラと開始はアプリで確認します。"
+            "value": "時間と教科を選んでFoLogを開くよ。カメラとスタートはアプリの中で決めるよ"
           }
         }
       }
@@ -1835,13 +1835,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a focus duration between 5 and 180 minutes."
+            "value": "Pick a time between 5 and 180 minutes"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中する時間を5〜180分で指定してください。"
+            "value": "時間は5〜180分のあいだで選んでね"
           }
         }
       }
@@ -1920,13 +1920,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear schedule name"
+            "value": "Clear"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "予定の名前を消す"
+            "value": "名前を消す"
           }
         }
       }
@@ -2028,7 +2028,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "共有を取り消す"
+            "value": "シェアをやめる"
           }
         }
       }
@@ -2073,13 +2073,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't check sharing status."
+            "value": "Couldn't check if this is shared."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "共有状況を確認できませんでした。"
+            "value": "シェア状態を確認できなかったよ"
           }
         }
       }
@@ -2090,13 +2090,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't check sharing status. Please try again."
+            "value": "Couldn't check if this is shared. Try again."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "共有状況を確認できませんでした。もう一度試してください。"
+            "value": "シェア状態を確認できなかったよ。もう一回ためしてね"
           }
         }
       }
@@ -2107,13 +2107,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't connect to the download server."
+            "value": "Couldn't reach the download. Check your connection."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ダウンロード先に接続できませんでした。"
+            "value": "ダウンロード先につながらなかったよ"
           }
         }
       }
@@ -2130,7 +2130,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "接続できませんでした。少し待ってもう一度試してください。"
+            "value": "つながらなかったよ。少し待ってもう一回ためしてね"
           }
         }
       }
@@ -2147,7 +2147,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "つくれませんでした"
+            "value": "グループをつくれなかったよ"
           }
         }
       }
@@ -2164,7 +2164,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "削除できませんでした"
+            "value": "消せなかったよ"
           }
         }
       }
@@ -2192,13 +2192,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't display the license text."
+            "value": "Couldn't open the license info."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ライセンスの本文を表示できませんでした。"
+            "value": "ライセンスを開けなかったよ"
           }
         }
       }
@@ -2215,7 +2215,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "読み込めませんでした"
+            "value": "読み込めなかったよ"
           }
         }
       }
@@ -2226,13 +2226,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't load the audio file."
+            "value": "Couldn't load that song."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "音源を読み込めませんでした。"
+            "value": "このBGMを読み込めなかったよ"
           }
         }
       }
@@ -2249,7 +2249,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "記録を開けませんでした"
+            "value": "ログを開けなかったよ"
           }
         }
       }
@@ -2260,13 +2260,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't open the sign-in screen. Please try again."
+            "value": "Couldn't open sign-in. Try again."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ログイン画面を開けませんでした。もう一度試してください。"
+            "value": "ログイン画面を開けなかったよ。もう一回ためしてね"
           }
         }
       }
@@ -2283,7 +2283,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "動画を開けませんでした"
+            "value": "動画を開けなかったよ"
           }
         }
       }
@@ -2317,7 +2317,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この画像を開けませんでした。別の画像を選んでください。"
+            "value": "この写真を開けなかったよ。別のを選んでね"
           }
         }
       }
@@ -2334,7 +2334,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "動画を再生できませんでした。"
+            "value": "動画を再生できなかったよ"
           }
         }
       }
@@ -2345,13 +2345,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't prepare AI. Please try again."
+            "value": "Couldn't set up AI. Try again."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIを準備できませんでした。もう一度試してください。"
+            "value": "AIの準備がうまくいかなかったよ。もう一回ためしてね"
           }
         }
       }
@@ -2362,13 +2362,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't prepare sharing."
+            "value": "Couldn't get sharing ready."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "共有の準備ができませんでした。"
+            "value": "シェアの準備ができなかったよ"
           }
         }
       }
@@ -2385,7 +2385,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "動画を準備できませんでした。"
+            "value": "動画を準備できなかったよ"
           }
         }
       }
@@ -2402,7 +2402,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "友だちの情報を更新できませんでした"
+            "value": "友だちを読み込めなかったよ"
           }
         }
       }
@@ -2419,7 +2419,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "メンバーを更新できませんでした"
+            "value": "メンバーを読み込めなかったよ"
           }
         }
       }
@@ -2436,7 +2436,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存できませんでした"
+            "value": "保存できなかったよ"
           }
         }
       }
@@ -2447,13 +2447,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't save like."
+            "value": "Like didn't go through."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "いいねを保存できませんでした。"
+            "value": "いいねが送れなかったよ"
           }
         }
       }
@@ -2470,7 +2470,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "予定を保存できませんでした。"
+            "value": "予定を保存できなかったよ"
           }
         }
       }
@@ -2487,7 +2487,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "動画を保存できませんでした"
+            "value": "動画を保存できなかったよ"
           }
         }
       }
@@ -2504,7 +2504,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "動画を保存できませんでした。"
+            "value": "動画を保存できなかったよ"
           }
         }
       }
@@ -2521,7 +2521,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "動画を保存できません。時間は記録しています。"
+            "value": "動画は保存できないけど、時間はそのまま記録してるよ"
           }
         }
       }
@@ -2538,7 +2538,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "記録を保存できませんでした。空き容量を確認してください。"
+            "value": "ログを保存できなかったよ。空き容量を見てね"
           }
         }
       }
@@ -2555,7 +2555,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存できませんでした。"
+            "value": "保存できなかったよ"
           }
         }
       }
@@ -2572,7 +2572,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存できませんでした。もう一度試してください。"
+            "value": "保存できなかったよ。もう一回ためしてね"
           }
         }
       }
@@ -2589,7 +2589,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "通知を設定できませんでした"
+            "value": "通知をセットできなかったよ"
           }
         }
       }
@@ -2606,7 +2606,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "通知設定を確認してください"
+            "value": "設定で通知をオンにしてね"
           }
         }
       }
@@ -2617,13 +2617,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't show Live Activity."
+            "value": "Couldn't show the Lock Screen timer."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ライブアクティビティを表示できませんでした。"
+            "value": "ロック画面の表示を出せなかったよ"
           }
         }
       }
@@ -2640,7 +2640,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "撮影を開始できませんでした。"
+            "value": "撮影をはじめられなかったよ"
           }
         }
       }
@@ -2657,7 +2657,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "カメラを開始できませんでした。招待リンクでも追加できます。"
+            "value": "カメラを開けなかったよ。招待リンクでも追加できるよ"
           }
         }
       }
@@ -2668,13 +2668,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't stop sharing. Check your connection and try again."
+            "value": "Couldn't unshare right now. Check your Wi-Fi and try again."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "共有を取り消せませんでした。接続してからもう一度試してください。"
+            "value": "シェアを止められなかったよ。電波を確認してもう一回ね"
           }
         }
       }
@@ -2685,13 +2685,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't stop sharing. Please try again in a moment."
+            "value": "Couldn't unshare right now. Try again in a bit."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "共有を取り消せませんでした。少し待ってもう一度試してください。"
+            "value": "シェアをやめられなかったよ。少し待ってもう一回ためしてね"
           }
         }
       }
@@ -2702,13 +2702,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't stop sharing. Please try again."
+            "value": "Couldn't unshare. Try again."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "共有を取り消せませんでした。もう一度試してください。"
+            "value": "シェアをやめられなかったよ。もう一回ためしてね"
           }
         }
       }
@@ -2725,7 +2725,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "プロフィールを同期できませんでした"
+            "value": "プロフィールを更新できなかったよ"
           }
         }
       }
@@ -2742,7 +2742,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "リアクションを更新できませんでした"
+            "value": "リアクションを送れなかったよ"
           }
         }
       }
@@ -2759,7 +2759,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "予定の通知を更新できませんでした。"
+            "value": "予定の通知を更新できなかったよ"
           }
         }
       }
@@ -2770,13 +2770,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't verify sign-in. Please try again."
+            "value": "Couldn't sign you in. Try again."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ログインを確認できませんでした。もう一度試してください。"
+            "value": "ログインできなかったよ。もう一回ためしてね"
           }
         }
       }
@@ -2787,13 +2787,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't verify the AI version."
+            "value": "Couldn't check for AI updates."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIのバージョンを確認できませんでした。"
+            "value": "AIのアップデートを確認できなかったよ"
           }
         }
       }
@@ -2804,13 +2804,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't verify the downloaded AI. Please try again."
+            "value": "AI download didn't finish right. Try again."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ダウンロードしたAIを確認できませんでした。もう一度試してください。"
+            "value": "AIのダウンロードがうまくいかなかったよ。もう一回ためしてね"
           }
         }
       }
@@ -2844,7 +2844,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "招待をつくっています…"
+            "value": "招待リンクをつくってるよ…"
           }
         }
       }
@@ -2895,7 +2895,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "制作"
+            "value": "クリエイティブ"
           }
         }
       }
@@ -2906,13 +2906,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current Activity"
+            "value": "What you're doing"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "いまの活動"
+            "value": "いまやってること"
           }
         }
       }
@@ -2963,7 +2963,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "目標は1日%@"
+            "value": "1日の目標：%@"
           }
         }
       }
@@ -2974,13 +2974,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Data Stored on Device"
+            "value": "Saved on your phone"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "端末に保存する情報"
+            "value": "スマホの中に残るもの"
           }
         }
       }
@@ -2991,7 +2991,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Decline"
+            "value": "Skip"
           }
         },
         "ja": {
@@ -3082,7 +3082,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このログを削除？"
+            "value": "このログを消す？"
           }
         }
       }
@@ -3110,7 +3110,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deleting Videos & Logs"
+            "value": "Deleting clips & logs"
           }
         },
         "ja": {
@@ -3161,13 +3161,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Device is warm, so camera and AI are paused. Your time is still recording."
+            "value": "Your phone got warm, so camera & AI took a breather. Your timer is still running."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "本体が熱いため、カメラとAIを休ませています。時間の記録は続いています。"
+            "value": "本体が熱いからカメラとAIはお休み中。時間はそのまま記録してるよ"
           }
         }
       }
@@ -3184,7 +3184,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "完了"
+            "value": "おわり"
           }
         }
       }
@@ -3201,7 +3201,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld人で完了"
+            "value": "おわり（%lld人）"
           }
         }
       }
@@ -3229,13 +3229,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download AI Auto-Tag in Settings first."
+            "value": "Download AI Smart Tags in Settings first"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "設定の「AI自動分類」からダウンロードしてください。"
+            "value": "先に設定からAIおまかせタグを入れてね"
           }
         }
       }
@@ -3246,13 +3246,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download AI to see\nyour score next time"
+            "value": "Turn on AI to see\nyour focus score"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIをダウンロードすると\n次回から集中スコアが出ます"
+            "value": "AIを入れると\n次から集中スコアが見れるよ"
           }
         }
       }
@@ -3263,13 +3263,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download AI to see your score next time"
+            "value": "Turn on AI to see your score next time"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIをダウンロードして次回からスコアを表示"
+            "value": "AIを入れると次からスコアが見れるよ"
           }
         }
       }
@@ -3348,13 +3348,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Downloading AI"
+            "value": "Getting AI ready"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIをダウンロード中"
+            "value": "AIを準備してるよ"
           }
         }
       }
@@ -3365,13 +3365,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Downloading AI %lld%%"
+            "value": "Getting AI ready %lld%%"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIをダウンロード中 %lld%%"
+            "value": "AIを準備中 %lld%%"
           }
         }
       }
@@ -3382,13 +3382,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Downloading AI…"
+            "value": "Getting AI ready…"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIをダウンロード中…"
+            "value": "AIを準備してるよ…"
           }
         }
       }
@@ -3422,7 +3422,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "記録を訂正"
+            "value": "編集"
           }
         }
       }
@@ -3450,13 +3450,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Edit check"
+            "value": "Edit tag"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "判定を直す"
+            "value": "タグを直す"
           }
         }
       }
@@ -3501,13 +3501,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Edited manually"
+            "value": "Edited"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "自分で見直した記録"
+            "value": "自分で直したよ"
           }
         }
       }
@@ -3535,13 +3535,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enable %@"
+            "value": "Turn on %@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@の予定を有効にする"
+            "value": "%@をオンにする"
           }
         }
       }
@@ -3637,13 +3637,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "External Services"
+            "value": "Services we use"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "外部サービスとの通信"
+            "value": "使っているサービス"
           }
         }
       }
@@ -3660,7 +3660,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "実感"
+            "value": "手ごたえ"
           }
         }
       }
@@ -3677,7 +3677,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "実感 %@"
+            "value": "気分：%@"
           }
         }
       }
@@ -3705,13 +3705,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finish your current session or close the open screen and try again."
+            "value": "Wrap up your current session or close that screen first"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "いまの集中や開いている画面を終えてからもう一度試してください。"
+            "value": "いまの勉強か開いてる画面を閉じてからもう一回ためしてね"
           }
         }
       }
@@ -3739,7 +3739,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Firm"
+            "value": "Extra"
           }
         },
         "ja": {
@@ -3762,7 +3762,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中の記録"
+            "value": "勉強ログ"
           }
         }
       }
@@ -3779,7 +3779,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中スコア"
+            "value": "スコア"
           }
         }
       }
@@ -3790,13 +3790,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Focus Support"
+            "value": "Stay on track"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中サポート"
+            "value": "よそ見チェック"
           }
         }
       }
@@ -3807,13 +3807,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Focus duration"
+            "value": "Study time"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中する時間"
+            "value": "勉強する時間"
           }
         }
       }
@@ -3824,13 +3824,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Focus duration (min)"
+            "value": "Study time (min)"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中する時間（分）"
+            "value": "勉強時間（分）"
           }
         }
       }
@@ -3841,13 +3841,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Focus rating %lld of 5"
+            "value": "How it felt: %lld/5"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中の実感 %lld、5段階中"
+            "value": "今日の気分 %lld/5"
           }
         }
       }
@@ -3858,13 +3858,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Focus state"
+            "value": "Current vibe"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中の状態"
+            "value": "いまの様子"
           }
         }
       }
@@ -3881,7 +3881,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中のながれ"
+            "value": "勉強タイムライン"
           }
         }
       }
@@ -3892,13 +3892,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Focus timeline. Focused %lld sec, idle %lld sec, off-task or away %lld sec, unjudged %lld sec"
+            "value": "Focused %lld sec, still %lld sec, away %lld sec, skipped %lld sec"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中のながれ。集中%1$lld秒、動き少なめ%2$lld秒、別のこと・離席%3$lld秒、未判定%4$lld秒"
+            "value": "集中 %1$lld秒・静か %2$lld秒・離席 %3$lld秒・スキップ %4$lld秒"
           }
         }
       }
@@ -3943,13 +3943,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Focused (est.)"
+            "value": "Mostly focused"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中（推定）"
+            "value": "集中してたかも"
           }
         }
       }
@@ -3966,7 +3966,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中した時間"
+            "value": "集中タイム"
           }
         }
       }
@@ -4011,7 +4011,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frequent"
+            "value": "Often"
           }
         },
         "ja": {
@@ -4028,7 +4028,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Friend invite QR code"
+            "value": "QR code to add friends"
           }
         },
         "ja": {
@@ -4068,7 +4068,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "友だち機能を利用できません"
+            "value": "いま友だち機能は使えないよ"
           }
         }
       }
@@ -4085,7 +4085,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "友だち機能はまだ使えません。自分のログはこの端末で使えます。"
+            "value": "友だち機能はまだ準備中だよ。自分のログはそのまま使えるよ"
           }
         }
       }
@@ -4147,7 +4147,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shared Logs"
+            "value": "Friends' logs"
           }
         },
         "ja": {
@@ -4238,7 +4238,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "準備しています…"
+            "value": "じゅんび中…"
           }
         }
       }
@@ -4283,13 +4283,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Goal Hit"
+            "value": "Goal crushed"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "目標に到達"
+            "value": "目標クリア"
           }
         }
       }
@@ -4340,7 +4340,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "目標の分"
+            "value": "目標時間"
           }
         }
       }
@@ -4351,13 +4351,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Goal period"
+            "value": "Daily or weekly goal"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "目標の期間"
+            "value": "毎日か週ごと"
           }
         }
       }
@@ -4374,7 +4374,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "目標に到達しました。記録を続けています。"
+            "value": "目標クリア。そのまま記録つづけてるよ"
           }
         }
       }
@@ -4493,7 +4493,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "グループへの招待"
+            "value": "グループ招待"
           }
         }
       }
@@ -4504,7 +4504,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Group invite QR code"
+            "value": "Group QR code"
           }
         },
         "ja": {
@@ -4527,7 +4527,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "グループのメニュー"
+            "value": "グループ設定"
           }
         }
       }
@@ -4675,7 +4675,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "自分の実感"
+            "value": "今日の調子"
           }
         }
       }
@@ -4686,13 +4686,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Icon Photo"
+            "value": "Profile photo"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アイコンの写真"
+            "value": "プロフィール写真"
           }
         }
       }
@@ -4720,13 +4720,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Low movement (est.)"
+            "value": "Pretty still"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "動き少なめ（推定）"
+            "value": "動きすくなめ"
           }
         }
       }
@@ -4754,13 +4754,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invite Members"
+            "value": "Invite friends"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "メンバーを招待"
+            "value": "友だちを誘う"
           }
         }
       }
@@ -4862,7 +4862,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アプリを開いたままにしてください"
+            "value": "アプリは開いたままにしてね"
           }
         }
       }
@@ -4975,13 +4975,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Licenses"
+            "value": "Credits"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ライセンス"
+            "value": "クレジット"
           }
         }
       }
@@ -5009,13 +5009,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Little movement for 30+ sec"
+            "value": "Still for 30+ sec"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "30秒以上、動き少なめ"
+            "value": "30秒くらい手が止まってたよ"
           }
         }
       }
@@ -5111,13 +5111,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Log details"
+            "value": "See log"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "記録の詳細"
+            "value": "ログを見る"
           }
         }
       }
@@ -5128,7 +5128,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Log not found"
+            "value": "Can't find this log"
           }
         },
         "ja": {
@@ -5270,7 +5270,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "自分の時間"
+            "value": "マイ勉強時間"
           }
         }
       }
@@ -5355,7 +5355,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "はじめての人はメールの確認から始めます。"
+            "value": "はじめての人はメール確認からスタートだよ"
           }
         }
       }
@@ -5400,13 +5400,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Next slide"
+            "value": "Next"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "次の紹介へ"
+            "value": "次へ"
           }
         }
       }
@@ -5519,13 +5519,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No logs saved today yet."
+            "value": "No study logs yet today"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "今日保存した記録はまだありません。"
+            "value": "今日のログはまだないよ"
           }
         }
       }
@@ -5587,13 +5587,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No return reminders will be sent."
+            "value": "We won't nudge you to come back"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "戻る通知は送りません"
+            "value": "リマインド通知は送らないよ"
           }
         }
       }
@@ -5644,7 +5644,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面確認・通知なし"
+            "value": "画面チェックも通知もなし"
           }
         }
       }
@@ -5661,7 +5661,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "共有したログはありません"
+            "value": "シェアしたログはまだないよ"
           }
         }
       }
@@ -5689,13 +5689,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non-study app in use"
+            "value": "On another app right now"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "勉強以外のアプリを使用中"
+            "value": "勉強以外のアプリを開いてるよ"
           }
         }
       }
@@ -5706,13 +5706,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "None"
+            "value": "Nothing"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "判定なし"
+            "value": "なし"
           }
         }
       }
@@ -5729,7 +5729,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "やめておく"
+            "value": "またあとで"
           }
         }
       }
@@ -5757,13 +5757,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not enough data for a score"
+            "value": "Study a bit longer to get your score"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "判定が足りないためスコアは出せません"
+            "value": "もう少し勉強するとスコアが出るよ"
           }
         }
       }
@@ -5808,13 +5808,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notice"
+            "value": "Heads up"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "お知らせ"
+            "value": "ちょっと確認"
           }
         }
       }
@@ -5831,7 +5831,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "設定で通知をオンにしてください"
+            "value": "設定で通知をオンにしてね"
           }
         }
       }
@@ -5893,7 +5893,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Off-task"
+            "value": "Distracted"
           }
         },
         "ja": {
@@ -5910,13 +5910,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Off-task / Away"
+            "value": "Distracted / Away"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "別のこと・離席"
+            "value": "よそ見・離席"
           }
         }
       }
@@ -5950,7 +5950,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "オン"
+            "value": "あり"
           }
         }
       }
@@ -6001,7 +6001,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アイコンの写真は自分だけに表示されます。"
+            "value": "この写真は自分にしか見えないよ"
           }
         }
       }
@@ -6018,7 +6018,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "FoLogで確認"
+            "value": "FoLogを開く"
           }
         }
       }
@@ -6029,13 +6029,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Focus Logs"
+            "value": "See study logs"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中のログを開く"
+            "value": "勉強ログを見る"
           }
         }
       }
@@ -6046,13 +6046,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Logs"
+            "value": "View logs"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ログを開く"
+            "value": "ログを見る"
           }
         }
       }
@@ -6063,7 +6063,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notification Settings"
+            "value": "Notifications"
           }
         },
         "ja": {
@@ -6097,13 +6097,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opens your saved focus logs in FoLog."
+            "value": "Jump right into your study logs in FoLog"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "FoLogに保存した集中の記録を開きます。"
+            "value": "FoLogに残した勉強ログを開くよ"
           }
         }
       }
@@ -6165,13 +6165,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pause animation"
+            "value": "Pause preview"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アニメーションを停止"
+            "value": "動きをとめる"
           }
         }
       }
@@ -6199,13 +6199,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permissions & Siri"
+            "value": "Camera, alerts & Siri"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "端末の権限とSiri"
+            "value": "カメラ・通知とSiri"
           }
         }
       }
@@ -6250,13 +6250,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Play animation"
+            "value": "Play preview"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アニメーションを再生"
+            "value": "プレビューを再生"
           }
         }
       }
@@ -6284,13 +6284,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Playback position"
+            "value": "Timeline"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "再生位置"
+            "value": "再生バー"
           }
         }
       }
@@ -6318,13 +6318,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Please sign in again."
+            "value": "Sign in again"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "もう一度ログインしてください。"
+            "value": "もう一回ログインしてね"
           }
         }
       }
@@ -6335,13 +6335,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prepare %@ min of %@"
+            "value": "Ready for %@ min of %@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%2$@を%1$@分集中する準備"
+            "value": "%2$@を%1$@分はじめよう"
           }
         }
       }
@@ -6352,13 +6352,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prepare Focus"
+            "value": "Get ready to study"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中を準備"
+            "value": "勉強の準備"
           }
         }
       }
@@ -6369,13 +6369,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preparing AI…"
+            "value": "Getting AI ready…"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIを準備しています…"
+            "value": "AIをじゅんび中…"
           }
         }
       }
@@ -6409,7 +6409,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "カメラを準備しています…"
+            "value": "カメラをじゅんび中…"
           }
         }
       }
@@ -6454,13 +6454,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Previous page"
+            "value": "Go back"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "前のページ"
+            "value": "もどる"
           }
         }
       }
@@ -6505,13 +6505,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reached %@ goal"
+            "value": "Hit your %@ goal"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "目標の%@に到達"
+            "value": "%@の目標達成"
           }
         }
       }
@@ -6562,7 +6562,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "準備完了"
+            "value": "じゅんびできた"
           }
         }
       }
@@ -6573,13 +6573,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ready to set up AI"
+            "value": "Ready to turn on AI"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIを準備します"
+            "value": "AIをすぐ入れられるよ"
           }
         }
       }
@@ -6624,13 +6624,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recorded time"
+            "value": "Study time"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "記録した時間"
+            "value": "勉強した時間"
           }
         }
       }
@@ -6675,7 +6675,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recording"
+            "value": "Clips"
           }
         },
         "ja": {
@@ -6715,7 +6715,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "取り消す"
+            "value": "はずす"
           }
         }
       }
@@ -6726,7 +6726,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove BGM"
+            "value": "Turn off music"
           }
         },
         "ja": {
@@ -6749,7 +6749,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "写真を外す"
+            "value": "写真を消す"
           }
         }
       }
@@ -6760,13 +6760,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove like"
+            "value": "Unlike"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "いいねを取り消す"
+            "value": "いいねを外す"
           }
         }
       }
@@ -6783,7 +6783,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "取り消し中…"
+            "value": "消してるよ…"
           }
         }
       }
@@ -6800,7 +6800,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "繰り返す曜日"
+            "value": "リピート"
           }
         }
       }
@@ -6817,7 +6817,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "問題を報告"
+            "value": "通報する"
           }
         }
       }
@@ -6834,7 +6834,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@さんについて報告する？"
+            "value": "%@さんを報告する？"
           }
         }
       }
@@ -6845,13 +6845,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Report Group Name"
+            "value": "Report this name"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "グループ名を報告"
+            "value": "この名前を通報する"
           }
         }
       }
@@ -6862,13 +6862,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Report group name?"
+            "value": "Report this group name?"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "グループ名を報告する？"
+            "value": "このグループ名を通報する？"
           }
         }
       }
@@ -6885,7 +6885,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "報告を送信しました。"
+            "value": "報告を送ったよ"
           }
         }
       }
@@ -6896,13 +6896,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reports the count and total time of logs started and saved today. Excludes active sessions, breaks, and pauses. This differs from AI focus rate."
+            "value": "Tells you how many study logs you saved today and for how long. Skips breaks and active timers."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "今日開始して保存した記録の回数と時間を答えます。進行中の集中や休憩と一時停止は含みません。AIによる集中率とは異なります。"
+            "value": "今日残したログの回数と合計時間を教えるよ。いま勉強中の分や休憩は入らないよ"
           }
         }
       }
@@ -6936,7 +6936,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "中断したところから再開できます"
+            "value": "さっきの続きから再開できるよ"
           }
         }
       }
@@ -6947,13 +6947,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Return Reminders"
+            "value": "Come-back nudges"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "勉強に戻る通知"
+            "value": "リマインダー"
           }
         }
       }
@@ -6964,13 +6964,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Return reminders are off."
+            "value": "Nudges are off"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "通知はオフです"
+            "value": "通知はオフになってるよ"
           }
         }
       }
@@ -7015,13 +7015,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sample. A desk clip tagged Math and Study."
+            "value": "Sample: a desk clip tagged Math and Study"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "サンプル。手元の映像に「数学」「勉強」のメモが付いている。"
+            "value": "サンプル。手元の動画に「数学」「勉強」タグがついてるよ"
           }
         }
       }
@@ -7032,7 +7032,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sample. Ao is studying. Haru is reading. Yui is working."
+            "value": "Sample: Alex is studying, Haru is reading, Yui is working"
           }
         },
         "ja": {
@@ -7049,13 +7049,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sample. Saved clips for a session and a full day."
+            "value": "Sample: your clips saved by session and by day"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "サンプル。撮った動画が1回ぶんと1日ぶんで残っている。"
+            "value": "サンプル。1回ぶんと1日ぶんの動画がまとまってるよ"
           }
         }
       }
@@ -7066,7 +7066,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sample. Timing 25 minutes while filming a desk."
+            "value": "Sample: running a 25-min timer while filming your desk"
           }
         },
         "ja": {
@@ -7106,7 +7106,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "記録して終える"
+            "value": "保存して終了"
           }
         }
       }
@@ -7123,7 +7123,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "動画を残す"
+            "value": "動画を保存する"
           }
         }
       }
@@ -7140,7 +7140,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存について"
+            "value": "保存"
           }
         }
       }
@@ -7174,7 +7174,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "QRを読む"
+            "value": "QRを読みとる"
           }
         }
       }
@@ -7191,7 +7191,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "FoLogの招待QRを読んでください。"
+            "value": "FoLogの招待QRをかざしてね"
           }
         }
       }
@@ -7202,13 +7202,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schedule name"
+            "value": "Plan title"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "予定の名前"
+            "value": "予定のタイトル"
           }
         }
       }
@@ -7219,13 +7219,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schedule notifications"
+            "value": "Plan reminders"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "予定の通知"
+            "value": "予定のリマインダー"
           }
         }
       }
@@ -7242,7 +7242,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "予定は保存しました"
+            "value": "予定を保存したよ"
           }
         }
       }
@@ -7344,7 +7344,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中スコアと教科"
+            "value": "スコアと教科"
           }
         }
       }
@@ -7355,7 +7355,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scores appear starting next session"
+            "value": "Your score shows up next session"
           }
         },
         "ja": {
@@ -7372,7 +7372,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Screen check active"
+            "value": "Screen sharing on"
           }
         },
         "ja": {
@@ -7389,13 +7389,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Screen check off. Leaving FoLog pauses the timer and triggers reminders."
+            "value": "Screen check is off. Leave FoLog and your timer pauses, plus we'll send a reminder."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面確認はオフ。FoLogを離れると一時停止し、通知します。"
+            "value": "画面チェックはオフ。アプリを離れるとタイマーが止まって通知するよ"
           }
         }
       }
@@ -7406,13 +7406,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Screen check unavailable. Leaving FoLog pauses the timer and triggers reminders."
+            "value": "No screen check here. Leaving FoLog pauses your timer and sends a nudge."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面確認は使えません。FoLogを離れると一時停止し、通知します。"
+            "value": "ここでは画面チェックは使えないよ。離れるとタイマーが止まって通知するよ"
           }
         }
       }
@@ -7423,13 +7423,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Screen check stopped. Leaving FoLog pauses your session."
+            "value": "Screen check paused. Leaving FoLog will pause your timer."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面の確認が止まりました。FoLogを離れると記録を止めます。"
+            "value": "画面チェックが止まったよ。アプリを離れるとタイマーも止まるよ"
           }
         }
       }
@@ -7508,13 +7508,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send reaction"
+            "value": "React"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このリアクションにする"
+            "value": "リアクションする"
           }
         }
       }
@@ -7525,13 +7525,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "After 30 sec, up to 3 times until you return."
+            "value": "Up to 3 nudges starting 30 sec after you leave"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "戻るまで、30秒後から最大3回"
+            "value": "離れて30秒後から最大3回お知らせするよ"
           }
         }
       }
@@ -7542,13 +7542,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "After 10 sec, up to 6 times until you return."
+            "value": "Up to 6 nudges starting 10 sec after you leave"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "戻るまで、10秒後から最大6回"
+            "value": "離れて10秒後から最大6回お知らせするよ"
           }
         }
       }
@@ -7565,7 +7565,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "タイマーを合わせて、机に端末を向けるだけ。"
+            "value": "タイマーをセットして、スマホを机に向けるだけ"
           }
         }
       }
@@ -7616,7 +7616,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "共有"
+            "value": "シェア"
           }
         }
       }
@@ -7644,13 +7644,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Share activity"
+            "value": "Share what you're doing"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "活動を共有"
+            "value": "勉強中をシェア"
           }
         }
       }
@@ -7667,7 +7667,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "グループのみんなと共有したログや活動を見せあえます。友だちには自動で追加されません。"
+            "value": "グループのみんなと勉強ログや様子をシェアできるよ。友だちには自動で入らないよ"
           }
         }
       }
@@ -7718,7 +7718,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "共有したログ"
+            "value": "みんなのログ"
           }
         }
       }
@@ -7763,7 +7763,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shown"
+            "value": "On"
           }
         },
         "ja": {
@@ -7814,13 +7814,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign Out & Deletion"
+            "value": "Sign out & delete account"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ログアウトと削除"
+            "value": "ログアウト・退会"
           }
         }
       }
@@ -7831,13 +7831,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in to check this log's sharing status before deleting it."
+            "value": "Sign in first so we can check if this log is still shared"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このログは共有状況の確認が必要です。ログインしてから削除してください。"
+            "value": "消す前にログインして、シェア中じゃないか確認してね"
           }
         }
       }
@@ -7865,13 +7865,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in to the account that shared this log and stop sharing before deleting it."
+            "value": "Sign in to the account that shared this, unshare it, then delete."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "共有したアカウントでログインし、共有をやめてから削除してください。"
+            "value": "シェアしたアカウントでログインして、シェアをやめてから消してね"
           }
         }
       }
@@ -7916,13 +7916,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign-in timed out. Please try again."
+            "value": "Sign-in timed out. Try again."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ログインの時間が切れました。もう一度試してください。"
+            "value": "ログインの時間が切れちゃった。もう一回ためしてね"
           }
         }
       }
@@ -7984,13 +7984,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Social Data"
+            "value": "Friends & groups"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "交流に関する情報"
+            "value": "友だち・グループ"
           }
         }
       }
@@ -8018,13 +8018,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Some AI files are missing."
+            "value": "Looks like some AI files didn't finish downloading"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIのファイルが不足しています。"
+            "value": "AIのデータが足りてないみたい"
           }
         }
       }
@@ -8041,7 +8041,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "早めにこまめに通知"
+            "value": "早め＆こまめに通知するよ"
           }
         }
       }
@@ -8211,7 +8211,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "共有をやめる"
+            "value": "シェアをやめる"
           }
         }
       }
@@ -8256,7 +8256,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Study app in use"
+            "value": "Using a study app"
           }
         },
         "ja": {
@@ -8307,7 +8307,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Subject or Activity"
+            "value": "Subject or task"
           }
         },
         "ja": {
@@ -8324,13 +8324,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Subject, %@"
+            "value": "Subject: %@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "教科、%@"
+            "value": "教科：%@"
           }
         }
       }
@@ -8364,7 +8364,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "休憩を始める"
+            "value": "ちょっと休憩する"
           }
         }
       }
@@ -8398,7 +8398,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この名前は使えません。別の名前を入力してください。"
+            "value": "その名前は使えないみたい。別のにしてね"
           }
         }
       }
@@ -8409,13 +8409,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The camera isn't available on this device."
+            "value": "Looks like this phone doesn't have a camera ready."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この端末ではカメラを使えません。"
+            "value": "このスマホではカメラが使えないみたい"
           }
         }
       }
@@ -8443,13 +8443,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This audio file can't be used. Choose another file."
+            "value": "That track won't play. Pick another song."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この音源は使えません。別のファイルを選んでください。"
+            "value": "この曲は使えないみたい。別のを選んでね"
           }
         }
       }
@@ -8466,7 +8466,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "取り消せません。"
+            "value": "もとに戻せないよ"
           }
         }
       }
@@ -8477,13 +8477,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This group is full or you reached the group limit."
+            "value": "This group is full, or you've joined the max number of groups"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "グループの人数か参加できる数が上限です。"
+            "value": "グループがいっぱいか、参加できる上限に達してるよ"
           }
         }
       }
@@ -8494,13 +8494,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This group name has already been reported."
+            "value": "You already reported this group name"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このグループ名は報告済みです。"
+            "value": "このグループ名はもう報告したよ"
           }
         }
       }
@@ -8528,7 +8528,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This invite is no longer available."
+            "value": "This invite expired"
           }
         },
         "ja": {
@@ -8545,13 +8545,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This log is still shared. Open Shared Logs on the account that shared it and stop sharing."
+            "value": "Still shared with friends. Unshare it from Shared Logs on that account first."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "まだ共有されています。共有したアカウントで「共有したログ」を開き、共有を取り消してください。"
+            "value": "まだシェア中だよ。シェアしたアカウントで「シェアしたログ」からやめてね"
           }
         }
       }
@@ -8568,7 +8568,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "離れていた時間は記録に含めません"
+            "value": "離れてた時間はログに入らないよ"
           }
         }
       }
@@ -8585,7 +8585,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "時間です"
+            "value": "タイムアップ"
           }
         }
       }
@@ -8716,7 +8716,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "今日の集中"
+            "value": "今日の勉強"
           }
         }
       }
@@ -8795,13 +8795,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn off to record time only"
+            "value": "Turn off to track time without filming"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "オフにすると時間だけを記録します"
+            "value": "オフにすると時間だけ記録するよ"
           }
         }
       }
@@ -8835,7 +8835,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "解除"
+            "value": "ブロックを解除"
           }
         }
       }
@@ -8880,13 +8880,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unjudged"
+            "value": "Skipped"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "未判定"
+            "value": "スキップ"
           }
         }
       }
@@ -8897,7 +8897,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Possibly off task"
+            "value": "Looks off-task"
           }
         },
         "ja": {
@@ -8914,13 +8914,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unspecified"
+            "value": "Any subject"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "未指定"
+            "value": "まだ決めてない"
           }
         }
       }
@@ -8931,13 +8931,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Valid for 24 hours and 1 use. Expires after it's used."
+            "value": "Works for 1 person within 24 hours, then expires"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "24時間以内に1人だけ使えます。使うと無効になります。"
+            "value": "24時間・1人だけ使えるよ。使ったら消えるよ"
           }
         }
       }
@@ -8948,13 +8948,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verify & Delete"
+            "value": "Delete account"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "本人確認して削除"
+            "value": "確認して消す"
           }
         }
       }
@@ -8965,13 +8965,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verify with the same account you're signed into."
+            "value": "Sign in with the same account to confirm."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "現在と同じアカウントで本人確認してください。"
+            "value": "いまログインしてるアカウントで確認してね"
           }
         }
       }
@@ -8988,7 +8988,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "本人確認中…"
+            "value": "確認中…"
           }
         }
       }
@@ -9050,7 +9050,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Video not found."
+            "value": "Can't find this video"
           }
         },
         "ja": {
@@ -9073,7 +9073,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "動画は自分で送るまで見えません"
+            "value": "動画は自分で送るまでだれにも見えないよ"
           }
         }
       }
@@ -9118,13 +9118,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for AI"
+            "value": "AI is checking"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIの判定待ち"
+            "value": "AIがチェック中"
           }
         }
       }
@@ -9271,13 +9271,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When Screen Check Isn't Active"
+            "value": "When screen check is off"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面を確認できないとき"
+            "value": "チェックがオフのとき"
           }
         }
       }
@@ -9362,7 +9362,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "仕事"
+            "value": "作業"
           }
         }
       }
@@ -9430,7 +9430,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "自分"
+            "value": "きみ"
           }
         }
       }
@@ -9464,7 +9464,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIはあとからでもダウンロードできます"
+            "value": "AIはあとからでも入れられるよ"
           }
         }
       }
@@ -9475,13 +9475,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You logged %lld sessions for %@ today."
+            "value": "You studied %lld times for %@ today"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "今日は%1$lld回で合計%2$@を記録しました。"
+            "value": "今日は%1$lld回、合計%2$@勉強したよ"
           }
         }
       }
@@ -9495,13 +9495,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "You logged %lld session under 1 minute today."
+                  "value": "%lld session under 1 min today"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "You logged %lld sessions under 1 minute today."
+                  "value": "%lld sessions under 1 min today"
                 }
               }
             }
@@ -9510,7 +9510,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "今日は%lld回で合計1分未満を記録しました。"
+            "value": "今日は%lld回（1分未満）勉強したよ"
           }
         }
       }
@@ -9521,13 +9521,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You logged 1 session for %@ today."
+            "value": "You studied for %@ today"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "今日は1回で合計%@を記録しました。"
+            "value": "今日は%@勉強したよ"
           }
         }
       }
@@ -9595,7 +9595,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "おたがいが共有したログと活動が見えるようになります。"
+            "value": "おたがいのシェアしたログや勉強中が見えるようになるよ"
           }
         }
       }
@@ -9606,13 +9606,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your friends and group connections will be removed"
+            "value": "You'll lose your friends list and groups"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "友だちとグループのつながりが消えます"
+            "value": "友だちとグループのつながりも消えるよ"
           }
         }
       }
@@ -9623,13 +9623,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your logs on this device will stay saved."
+            "value": "Your logs on this phone stay safe"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この端末のログは残ります。"
+            "value": "このスマホのログは残るよ"
           }
         }
       }
@@ -9640,13 +9640,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your personal logs on this device will stay saved"
+            "value": "Your own logs on this phone stay safe"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この端末の自分のログは残ります"
+            "value": "このスマホの自分のログはちゃんと残るよ"
           }
         }
       }
@@ -9691,13 +9691,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your time and subject log will stay saved."
+            "value": "Your study time and subjects stay saved"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "時間と教科の記録は残ります。"
+            "value": "時間と教科のログはちゃんと残るよ"
           }
         }
       }
@@ -9810,13 +9810,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When you use Friends, Supabase stores your account ID, verification email address, passkey public key, display name, avatar color, friendships, and groups. Your email is never shown to friends. Sign-in credentials are stored in your device's Keychain. FoLog never receives your face, fingerprint, or passkey private key."
+            "value": "When you turn on Friends, your name, avatar color, email, friends, and groups are kept safe on our server (Supabase). Friends never see your email, your sign-in stays on your phone, and FoLog never sees your face or fingerprint."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "友だち機能を利用する場合、アカウントの識別子、本人確認用メールアドレス、パスキーの公開鍵、プロフィール名、プロフィールの色、友だち関係、グループの情報をSupabaseで扱います。メールアドレスは友だちには表示しません。ログインに必要な認証情報は端末のキーチェーンに保存します。FoLogが顔や指紋の情報、パスキーの秘密鍵を取得することはありません。"
+            "value": "友だち機能を使うときだけ、ニックネーム・アイコンの色・メール・友だちやグループの情報を安全なサーバー（Supabase）で管理してるよ。メールは友だちには見えないし、ログイン情報はこのスマホの中にだけ保存。顔や指紋がFoLogに届くことはないよ。"
           }
         }
       }
@@ -9827,13 +9827,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Camera checks aim for every 10 seconds, though the interval may be longer depending on performance or device temperature. Low movement for 30+ seconds is estimated as idle, so thinking or reading can sometimes be marked idle. Unchecked intervals are marked unjudged. Estimates don't measure true focus or understanding and can be edited in each log."
+            "value": "FoLog checks your desk about every 10 seconds, or slower if your phone gets warm. Staying still for 30+ seconds can look like low movement, even while reading or thinking. Skipped moments show as not checked. It's just a rough guide, and you can edit any log."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "カメラの確認は10秒ごとを目標に行いますが、処理速度や端末の発熱などによって間隔が長くなる場合があります。動きが少ない状態が30秒以上続くと動き少なめと推定するため、考え中や読書中の時間も動き少なめと判定されることがあります。判定できなかった時間は未判定として扱います。判定は集中力や理解度を測定するものではなく、記録から修正できます。"
+            "value": "カメラは約10秒ごとに様子をチェックしますが、スマホが熱いときなどは間隔があくことがあります。30秒くらい動きが少ないと「動きすくなめ」になるため、考え中や読書中でもそう出ることがあります。チェックできなかった時間は「チェックなし」になります。AIの結果はあくまで目安なので、あとから自分で直せます。"
           }
         }
       }
@@ -9844,13 +9844,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To delete only the video, choose Delete Video from the video menu. To remove the entire log, press and hold it in the list and choose Delete Log. Both the video and log are deleted, and sharing with friends is stopped."
+            "value": "To delete just the clip, open the video menu and pick Delete Video. To delete the whole log, press and hold it in your list and tap Delete Log. That deletes both and stops sharing it with friends."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "動画だけを消すには、動画のメニューで「動画を削除」を選びます。記録も消すには、一覧でログを長押しして「ログを削除」を選びます。動画と記録が消え、友だちへの共有も取り消されます。"
+            "value": "動画だけ消したいときは、動画のメニューから「動画を削除」を選びます。ログごと消したいときは、一覧で長押しして「ログを削除」を選びます。動画とログが消えて、友だちへのシェアも止まります。"
           }
         }
       }
@@ -9861,13 +9861,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vercel hosts our website and sign-in page, Supabase handles optional Friends and Support inquiries, and Hugging Face hosts optional AI model downloads. Normal connection data such as IP address is sent when connecting. Camera images and personal logs are never sent when downloading AI models, and image checks run on device."
+            "value": "We use Vercel for our website and sign-in, Supabase for optional Friends and support, and Hugging Face for optional AI downloads. Only normal connection info like your IP is used to connect. Your clips and study logs are never sent when downloading AI, and checks run right on your phone."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "公式サイトとログイン画面の提供にはVercel、友だち機能とお問い合わせ受付にはSupabase、任意のAIモデル取得にはHugging Faceを利用します。通信時にはIPアドレスなど通常の接続情報が渡ります。AIモデルの取得時にカメラ画像や個人のログを送信することはなく、取得後の判定は端末内で完結します。"
+            "value": "サイトとログイン画面にはVercel、友だち機能とお問い合わせにはSupabase、AIデータのダウンロードにはHugging Faceを使っています。つなぐときにIPアドレスなどふつうの通信情報だけが使われます。AIを入れるときにカメラ画像や勉強ログを送ることはなく、判定はずっとスマホの中で動きます。"
           }
         }
       }
@@ -9878,13 +9878,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When set to Off, FoLog does not check your screen or send return reminders. With Gentle or Firm on supported iPhones, you're asked to allow screen sharing when a session starts. iPhone shows a recording indicator while sharing. On-device AI checks other apps while you study. Screen images are never saved or uploaded—only the verdict and timestamp are kept. Sharing stops on pause, break, end, or tapping Stop Sharing."
+            "value": "When it's Off, FoLog doesn't check your screen or nudge you. With Gentle or Strict on supported iPhones, you'll allow screen sharing when you start, and iPhone shows a sharing badge. On-device AI checks if you switched away from studying. Screenshots are never saved or sent—only the result and time are kept. Sharing stops on pause, break, end, or when you tap Stop Sharing."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「オフ」のときは画面を確認せず、勉強に戻る通知も送りません。「やさしい」「しっかり」では、対応機種で集中開始時に画面共有の許可を求めます。共有中は画面に収録中の表示が出ます。ほかのアプリの使用中に、端末内のAIが画面を確認します。画面の画像は保存も送信もしません。残るのは判定結果と時刻だけです。一時停止、休憩、終了で共有が止まります。集中画面の「共有を停止」でも止められます。"
+            "value": "「オフ」なら画面チェックも通知もしません。「やさしい」「しっかり」では、始めるときに画面共有の許可を聞きます。共有中はiPhoneに収録中のマークが出ます。ほかのアプリを開いているあいだ、スマホの中のAIが画面をチェックします。画面の画像は保存も送信もしません。残るのは結果と時間だけです。一時停止や休憩、終了、または「共有を停止」ですぐ止まります。"
           }
         }
       }
@@ -9895,13 +9895,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "FoLog stores session start and end times, duration, schedules, activity and subject checks, focus and idle estimates, self-ratings, and manual edits inside the app. Goals and preferences are also stored on your device. Personal logs are not uploaded automatically, though they may be included in iOS backups depending on your settings."
+            "value": "Your study times, schedules, subjects, focus scores, ratings, edits, and goals all stay on your phone. We never auto-upload your personal logs, though they can be part of your iOS backup if you have backups turned on."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中の開始・終了日時、取り組んだ時間、予定、活動や教科の判定、集中・動き少なめの推定、自己評価、手動で修正した内容をアプリ内に保存します。目標時間やアプリの設定も端末に保存します。個人の記録をアプリから自動で外部に送信することはありません。ただし、iOSのバックアップ設定によってはアプリのデータがバックアップに含まれる場合があります。"
+            "value": "勉強時間・予定・教科・スコア・気分・目標は全部このスマホの中に保存されるよ。自分のログが勝手に外へ送られることはないよ（iOSのバックアップ設定によってはバックアップに含まれることがあるよ）。"
           }
         }
       }
@@ -9912,13 +9912,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "During a session, the remaining time and status appear on the Lock Screen and Dynamic Island on supported iPhones. Subjects, camera images, AI checks, and self-ratings are never shown. Opening a notification or Live Activity alone does not resume the timer or camera."
+            "value": "While you study, only your time left and status show on the Lock Screen and Dynamic Island. Your subject, camera, AI checks, and ratings never appear there. Tapping a nudge or Live Activity won't start the timer or camera by itself."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中中は残り時間と記録の状態をロック画面に表示します。対応機種ではDynamic Islandにも表示します。教科、カメラ画像、AIの判定、自己評価は表示しません。通知やライブアクティビティを開くだけでは、記録やカメラは再開しません。"
+            "value": "勉強中は残り時間と状態だけがロック画面やDynamic Islandに出ます。教科やカメラ画像、AIの結果、手ごたえは出ません。通知やライブアクティビティを開いただけでは、タイマーやカメラは勝手に再開しません。"
           }
         }
       }
@@ -9929,13 +9929,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Without screen sharing, leaving FoLog or locking your screen pauses the timer and camera. Gentle sends reminders after 30, 90, and 180 seconds. Firm sends reminders after 10, 30, 60, 120, 180, and 300 seconds. Returning to FoLog cancels pending reminders."
+            "value": "Without screen sharing, leaving FoLog or locking your phone pauses the timer and camera. Gentle nudges you at 30, 90, and 180 seconds; Strict nudges at 10, 30, 60, 120, 180, and 300 seconds. Come back to FoLog and the rest cancel."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面を共有しない場合は、FoLogを離れると記録とカメラを一時停止します。画面をロックしたときも同じです。「やさしい」は30・90・180秒後に通知します。「しっかり」は10・30・60・120・180・300秒後に通知します。FoLogに戻ると、予約した通知を取り消します。"
+            "value": "画面共有しないときは、FoLogを離れたりロックするとタイマーとカメラが止まるよ。「やさしい」は30・90・180秒後、「しっかり」は10・30・60・120・180・300秒後に通知。戻ると通知は止まるよ。"
           }
         }
       }
@@ -9946,13 +9946,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Camera and notification permissions can be changed in Settings. Tapping a notification never starts the camera automatically. Opening setup or logs from Siri or Shortcuts still confirms starting inside the app. Reading today's logs requires unlocking your device. Siri availability depends on your device and language settings."
+            "value": "You can change camera and notification access anytime in Settings. Tapping a reminder never turns on the camera by itself. Even with Siri or Shortcuts, you always confirm before starting. Reading today's logs needs your phone unlocked."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "カメラと通知の許可は、設定から変更できます。通知をタップしただけでカメラが起動することはありません。Siriやショートカットから集中の設定や記録を開く場合も、集中の開始はアプリ内で確認します。記録の読み上げには端末のロック解除が必要です。Siriの利用には、端末と言語の設定が必要です。"
+            "value": "カメラや通知の許可はいつでも設定から変えられます。通知をタップしただけでカメラが動くことはありません。Siriやショートカットから開いても、スタートはアプリの中で確認します。今日の記録を読み上げるときはスマホのロック解除が必要です。"
           }
         }
       }
@@ -9963,13 +9963,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "If non-study use continues, FoLog sends reminders based on your chosen level. No reminders are sent during breaks or manual pauses. Timing and display may vary with device notification settings and Focus modes."
+            "value": "If you stay on a non-study app, FoLog sends a nudge based on the level you picked. You won't get nudges during breaks or pauses. Timing can depend on your phone's notification and Focus settings."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "勉強以外の利用が続くと、選んだ段階に応じて通知します。休憩中や自分で一時停止したときは通知しません。端末の通知設定や集中モードによって、通知の時刻や表示は変わります。"
+            "value": "勉強以外のアプリを見続けていると、選んだレベルに合わせてお知らせが届きます。休憩中や自分で止めたときは届きません。通知のタイミングはスマホの通知設定や集中モードによって変わることがあります。"
           }
         }
       }
@@ -9986,7 +9986,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "記録をFoLogの友だちに共有すると、時間・教科・終了日時が相手に表示されます。動画画面の「共有」では、共有画面で選んだ相手やアプリに動画とメモを渡します。動画を保存しただけで公開することはありません。自己評価やAIの詳しい判定は共有しません。"
+            "value": "ログをFoLogの友だちにシェアすると、勉強時間・教科・終わった時刻だけが相手に見えます。動画画面の「シェア」では、選んだ相手やアプリにだけ動画とメモを渡します。保存しただけで公開はされません。手ごたえやAIの細かい結果は送りません。"
           }
         }
       }
@@ -9997,13 +9997,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Signing out removes your sign-in credentials and unsent share jobs from this device while keeping your personal logs. Choosing Delete Account and verifying your identity deletes your cloud account, profile, friendships, and shared data. This can't be undone. Your personal logs remain on this device."
+            "value": "Signing out clears your login and unsent shares from this phone while keeping your own study logs. Tapping Delete Account removes your cloud profile, friends, and shared data for good, while your personal logs stay right on your phone."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ログアウトすると、この端末の認証情報と未送信の共有データを削除します。端末内の個人のログは残ります。設定の「アカウントを削除」から本人確認を行うと、クラウド上のアカウントと関連するプロフィール、友だち関係、共有データを削除します。この操作は取り消せません。アカウントを削除した場合も、この端末内の個人のログは残ります。"
+            "value": "ログアウトしても、このスマホの自分のログはそのまま残るよ。「アカウントを削除」するとクラウド上のプロフィール・友だち・シェアデータがぜんぶ消えて元に戻せないけど、スマホ内の自分のログはちゃんと残るよ。"
           }
         }
       }
@@ -10014,13 +10014,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invites, reactions, blocks, and reports are handled in Supabase. Profile names and group names are checked before being shown to others. Reported user or group IDs are used to handle reports. Profiles are never public or browsable anonymously. Blocking hides shared activity both ways and can be undone in Blocked Users. Becoming friends again requires a new invite."
+            "value": "When you invite friends, react, block, or report someone, we keep that safe on our server (Supabase). Names are checked before anyone sees them, and your profile stays private. Blocking hides activity both ways—you can undo it anytime in Settings, then send a new invite to be friends again."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "招待、リアクション、ブロック、報告の情報をSupabaseで扱います。プロフィール名とグループ名は、ほかの人に表示する前に確認します。報告した相手やグループの識別子は、報告への対応に使います。プロフィールの一般公開や匿名での閲覧は行いません。ブロックすると、お互いの共有表示を停止します。ブロックは設定の「ブロックした人」から解除できます。友だちに戻るには、もう一度招待が必要です。"
+            "value": "招待やリアクション、ブロック、通報は安全なサーバー（Supabase）で管理してるよ。ニックネームやグループ名は表示前にチェックして、プロフィールが勝手に公開されることはないよ。ブロックするとお互いの表示が止まって、設定からいつでも解除できるよ（友だちに戻るにはまた招待してね）。"
           }
         }
       }
@@ -10031,13 +10031,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When Save Video is on, your desk clips and thumbnails are stored on this device. Camera frames are also used on your device to estimate subjects and activities. Analysis frames are not saved. Videos are never uploaded until you choose to share them."
+            "value": "With Save Video on, your desk clips and thumbnails stay right on your phone. Your camera helps spot your subject on device, and check frames are never saved. Clips stay private until you share them."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「動画を残す」をオンにすると、手元の動画と表紙をこの端末に保存します。撮影中の画像は、端末内で教科や活動を推定するためにも使います。判定用の画像は保存しません。動画は共有を選ぶまで送信しません。"
+            "value": "「動画を保存する」がオンだと、手元の動画とサムネをこのスマホに保存するよ。撮ってる映像は教科チェックにも使うけど、チェック画像は残らないよ。動画は自分でシェアするまで誰にも見られないよ。"
           }
         }
       }
@@ -10065,13 +10065,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "FoLog is designed so your study logs, clips, and on-device AI checks stay on your iPhone or iPad. Networked features such as optional Friends and Support only handle the minimum data you choose to send. No advertising or tracking SDKs are included."
+            "value": "FoLog keeps your study logs, clips, and AI checks right on your iPhone or iPad. Only optional features like Friends and support go online, using just the info you choose to share. There are no ads or trackers."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "FoLogは、学習記録や動画、AIの判定をすべてiPhone・iPadの中で完結して使えるよう設計しています。友だち機能やお問い合わせなど通信を伴う機能のみ、利用者が選んだ最小限の情報を取り扱います。広告や追跡用のSDKは含みません。"
+            "value": "FoLogは勉強ログも動画もAIチェックも、ぜんぶiPhoneやiPadの中で完結するように作っています。友だち機能やお問い合わせなど通信が必要なときだけ、あなたが選んだ最小限の情報を扱います。広告や追跡用の仕組みは入っていません。"
           }
         }
       }
@@ -10082,13 +10082,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Support & Inquiries"
+            "value": "Help & contact"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "サポートとお問い合わせ"
+            "value": "困ったとき"
           }
         }
       }
@@ -10099,13 +10099,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When you submit the Support form on our website, we receive your topic, reply email address, message, optional device info, and language setting, along with a one-way hash for abuse prevention. This data is used solely to respond to your inquiry and is deleted once no longer needed or upon request."
+            "value": "When you message us through Support, we only use your topic, email, message, optional device info, and basic spam protection to reply and fix issues. Once we're done—or if you ask—we delete it."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "サポートページのお問い合わせフォームから送信された相談の種類、返信先メールアドレス、内容、任意入力の機種情報および言語設定、ならびに不正送信防止用のハッシュ値は、お問い合わせへの対応と品質改善のみに利用します。対応完了後または削除のご要望があった場合は速やかに削除します。"
+            "value": "サポートから送ってくれた相談内容・返信先メール・メッセージ・機種情報などは、お返事とアプリ改善にだけ使うよ。対応が終わったり消してほしいと言われたらすぐ消すよ。"
           }
         }
       }
@@ -10116,13 +10116,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Minors & User Rights"
+            "value": "If you're under 18"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "未成年者の利用と権利"
+            "value": "18歳未満のみんなへ"
           }
         }
       }
@@ -10133,13 +10133,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Minors should create optional Friends accounts or submit inquiries with parent or guardian guidance where required. You may request access to, correction of, or deletion of your account or support data at any time through Settings or the Support page."
+            "value": "Under 18? Check with a parent or guardian before creating a Friends account or messaging us if needed. You can ask to view, fix, or delete your info anytime in Settings or Support."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "未成年の方が友だち機能のアカウント作成やお問い合わせを行う場合は、必要に応じて保護者の同意を得てご利用ください。アカウント情報やお問い合わせ情報の開示・訂正・削除は、設定画面またはサポートページからいつでもご請求いただけます。"
+            "value": "18歳未満の人が友だち機能やお問い合わせを使うときは、必要ならおうちの人にも相談してね。自分のデータの確認や削除は、設定やサポートからいつでも頼めるよ。"
           }
         }
       }
@@ -10150,13 +10150,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Full Privacy Policy"
+            "value": "Read full privacy guide"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "プライバシーポリシー全文を見る"
+            "value": "プライバシーのくわしい説明"
           }
         }
       }
@@ -10184,13 +10184,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contact Support"
+            "value": "Message support"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "お問い合わせ"
+            "value": "メッセージを送る"
           }
         }
       }
@@ -10201,13 +10201,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Report a bug, ask how to use FoLog, or contact us about accounts and privacy from our support form."
+            "value": "Spotted a bug, got a question, or need help with your account? Send us a message anytime."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "不具合の報告、使い方の質問、アカウントやプライバシーに関するご相談はサポートページのフォームから送れます。"
+            "value": "バグの報告や使い方の質問、アカウントやプライバシーの相談はサポートページのフォームから気軽に送ってね"
           }
         }
       }
@@ -10218,13 +10218,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Contact Form"
+            "value": "Message us"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "お問い合わせフォームを開く"
+            "value": "メッセージを送る"
           }
         }
       }
@@ -10235,13 +10235,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supported Devices"
+            "value": "What works"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "対応環境"
+            "value": "使える機種"
           }
         }
       }
@@ -10269,13 +10269,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Common Troubleshooting"
+            "value": "Quick fixes"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "よくあるトラブルと対処"
+            "value": "困ったときのヒント"
           }
         }
       }
@@ -10309,7 +10309,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "端末の「設定 → FoLog → カメラ」の許可を確認してください。また、開始前に「タイマーだけ（カメラオフ）」が選ばれていないかも確認します。"
+            "value": "スマホの「設定 → FoLog → カメラ」がオンになっているか見てね。始める前に「タイマーだけ（カメラオフ）」を選んでいないかも確認してみて。"
           }
         }
       }
@@ -10320,13 +10320,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Camera or AI checks paused mid-session"
+            "value": "Camera or AI stops mid-session"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "途中でカメラや自動判定が止まる"
+            "value": "途中でカメラやAIチェックが止まる"
           }
         }
       }
@@ -10343,7 +10343,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "端末が熱くなると保護のためカメラ撮影やAI確認を一時停止することがあります（勉強時間のタイマーは止まりません）。冷めると自動で再開します。空き容量が少ないと動画を保存できない場合があります。"
+            "value": "スマホが熱くなると守るためにカメラとAIが一時お休みすることがあるよ（勉強タイマーは止まらないよ）。冷めると自動で戻るよ。空き容量が少ないと動画を保存できないこともあるよ。"
           }
         }
       }
@@ -10371,13 +10371,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Make sure Settings > AI Auto-Tag is ready and select a 5-step feeling rating on the reflection screen instead of skipping. Very short sessions may not produce a score."
+            "value": "Make sure AI Smart Tags is ready in Settings, and pick how it felt after your session instead of skipping. Super short sessions might not get a score."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "設定の「AI自動タグ」が利用可能になっていることと、終了後のふりかえり画面で5段階の実感を選ぶこと（スキップしないこと）が必要です。極端に短い記録では表示されない場合があります。"
+            "value": "設定の「AIおまかせタグ」が準備できていることと、終わったあとの画面で5段階の手ごたえを選ぶこと（スキップしない）が必要だよ。すごく短い勉強だと出ないこともあるよ。"
           }
         }
       }
@@ -10394,7 +10394,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ほかのアプリを開いたときの通知が届かない"
+            "value": "ほかのアプリを開いたのに通知が来ない"
           }
         }
       }
@@ -10405,13 +10405,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check iOS Settings > Notifications > FoLog, Focus mode permissions, and Settings > Focus Support inside FoLog. No reminders are sent during breaks or manual pauses."
+            "value": "Check iPhone Settings > Notifications > FoLog, your Focus mode, and Settings > Stay on track inside FoLog. Nudges pause during breaks and manual pauses."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "端末の「設定 → 通知 → FoLog」と集中モードの許可、およびアプリ内の「設定 → 集中サポート」がオフになっていないか確認してください。休憩中や一時停止中は通知されません。"
+            "value": "スマホの「設定 → 通知 → FoLog」と集中モード、アプリ内の「設定 → さぼり防止」がオンになっているか見てね。休憩中や一時停止中は届かないよ。"
           }
         }
       }
@@ -10445,7 +10445,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "動画だけ消すには動画画面のメニューから「動画を削除」、記録ごと消すにはログ一覧で長押しして「ログを削除」を選びます。友だちへの共有も同時に取り消されます。"
+            "value": "動画だけ消したいときは動画のメニューから「動画を削除」、ログごと消したいときは一覧で長押しして「ログを削除」を選んでね。友だちへのシェアも一緒に止まるよ。"
           }
         }
       }
@@ -10456,13 +10456,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign out or delete Friends account"
+            "value": "Sign out or delete my account"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ログアウト・アカウント削除をしたい"
+            "value": "ログアウトやアカウント削除をしたい"
           }
         }
       }
@@ -10473,13 +10473,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Signing out keeps your local logs. To permanently delete your cloud account, profile, friendships, and shared logs, choose Settings > Delete Account and verify your identity."
+            "value": "Signing out keeps all your study logs on your phone. Want to delete your Friends account for good? Go to Settings > Delete Account and confirm to clear your profile, friends, and shared logs."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ログアウトしても端末内の個人ログは残ります。アカウントを完全に消すには「設定 → アカウントを削除」から本人確認を行うと、クラウド上のプロフィール・友だち関係・共有データが削除されます。"
+            "value": "ログアウトしてもスマホの中の自分のログは残るよ。アカウントをぜんぶ消したいときは「設定 → アカウントを削除」から確認すると、クラウド上のプロフィール・友だち・シェアデータが消えるよ。"
           }
         }
       }
@@ -10513,7 +10513,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画像を作れませんでした"
+            "value": "画像をつくれなかったよ"
           }
         }
       }
@@ -10541,7 +10541,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Group icon"
+            "value": "Pick an icon"
           }
         },
         "ja": {
@@ -10581,7 +10581,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "手でハート"
+            "value": "ハートポーズ"
           }
         }
       }
@@ -10598,7 +10598,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "友だちを誘う"
+            "value": "友だちをよぶ"
           }
         }
       }
@@ -10615,7 +10615,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ほかの絵文字"
+            "value": "絵文字を選ぶ"
           }
         }
       }
@@ -10632,7 +10632,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ほかのリアクション"
+            "value": "もっとリアクション"
           }
         }
       }
@@ -10666,7 +10666,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "名前をつける"
+            "value": "グループ名をつける"
           }
         }
       }
