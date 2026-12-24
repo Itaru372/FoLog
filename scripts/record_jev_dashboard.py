@@ -15,6 +15,7 @@ import base64
 import hashlib
 import json
 import os
+import select
 import socket
 import struct
 import subprocess
@@ -58,15 +59,6 @@ class SimpleWS:
         self._lock = threading.Lock()
         self._msg_id = 0
 
-    def _read_exact(self, n: int) -> bytes:
-        while len(self._buf) < n:
-            chunk = self.sock.recv(65536)
-            if not chunk:
-                raise EOFError("WS closed")
-            self._buf += chunk
-        out, self._buf = self._buf[:n], self._buf[n:]
-        return out
-
     def send_text(self, text: str) -> None:
         payload = text.encode("utf-8")
         mask = os.urandom(4)
@@ -91,26 +83,75 @@ class SimpleWS:
         self.send_text(json.dumps({"id": cid, "method": method, "params": params or {}}))
         return cid
 
-    def recv_json(self) -> dict | None:
+    def _try_pop_frame(self) -> tuple[bool, dict | None]:
+        """Pop one complete WebSocket frame from self._buf without blocking.
+
+        Returns (True, message_or_none) when a complete frame was consumed
+        (message is None for close frames), or (False, None) when more bytes
+        are needed. Non-text control frames other than close are skipped.
+        """
         while True:
-            hdr = self._read_exact(2)
-            opcode = hdr[0] & 0x0F
-            masked = bool(hdr[1] & 0x80)
-            length = hdr[1] & 0x7F
+            buf = self._buf
+            if len(buf) < 2:
+                return False, None
+            opcode = buf[0] & 0x0F
+            masked = bool(buf[1] & 0x80)
+            length = buf[1] & 0x7F
+            offset = 2
             if length == 126:
-                length = struct.unpack("!H", self._read_exact(2))[0]
+                if len(buf) < 4:
+                    return False, None
+                length = struct.unpack("!H", buf[2:4])[0]
+                offset = 4
             elif length == 127:
-                length = struct.unpack("!Q", self._read_exact(8))[0]
-            mask = self._read_exact(4) if masked else b""
-            payload = self._read_exact(length)
+                if len(buf) < 10:
+                    return False, None
+                length = struct.unpack("!Q", buf[2:10])[0]
+                offset = 10
+            mask_len = 4 if masked else 0
+            frame_end = offset + mask_len + length
+            if len(buf) < frame_end:
+                return False, None
+
+            mask = buf[offset : offset + 4] if masked else b""
+            payload = buf[offset + mask_len : frame_end]
+            self._buf = buf[frame_end:]
             if masked:
                 payload = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
             if opcode == 0x8:
-                return None
-            if opcode == 0x9:  # ping -> pong
-                continue
+                return True, None
             if opcode == 0x1:
-                return json.loads(payload.decode("utf-8"))
+                return True, json.loads(payload.decode("utf-8"))
+            # Skip ping/pong/binary/other frames and check next buffered frame
+
+    def drain_json(self, wait_until: float, return_on_message: bool = False) -> tuple[list[dict], bool]:
+        """Drain available CDP messages without blocking past wait_until.
+
+        When return_on_message is True, returns as soon as at least one message
+        is ready so callers blocked on in-flight limits can dispatch immediately.
+        Returns (messages, closed).
+        """
+        messages: list[dict] = []
+        while True:
+            while True:
+                consumed, msg = self._try_pop_frame()
+                if not consumed:
+                    break
+                if msg is None:
+                    return messages, True
+                messages.append(msg)
+
+            if return_on_message and messages:
+                return messages, False
+
+            remaining = max(0.0, wait_until - time.monotonic())
+            readable, _, _ = select.select([self.sock], [], [], remaining)
+            if not readable:
+                return messages, False
+            chunk = self.sock.recv(65536)
+            if not chunk:
+                return messages, True
+            self._buf += chunk
 
     def close(self) -> None:
         try:
@@ -131,6 +172,23 @@ def wait_cdp_ws(debug_port: int, timeout: float = 15.0) -> str:
         except Exception:
             time.sleep(0.25)
     raise RuntimeError("Brave CDP did not become ready")
+
+
+def build_frame_sequence(frames_by_slot: dict[int, Path], seq_dir: Path, total_slots: int) -> int:
+    """Populate sequential 0..total_slots-1 frame links, holding the prior frame on misses."""
+    if not frames_by_slot:
+        return 0
+    ordered = sorted(frames_by_slot.items())
+    first_path = ordered[0][1]
+    count = max(total_slots, ordered[-1][0] + 1)
+    idx = 0
+    current = first_path
+    for out_i in range(count):
+        while idx < len(ordered) and ordered[idx][0] <= out_i:
+            current = ordered[idx][1]
+            idx += 1
+        os.link(current, seq_dir / f"{out_i:06d}.jpg")
+    return count
 
 
 def main() -> int:
@@ -180,30 +238,32 @@ def main() -> int:
             ws.send_cmd("Page.navigate", {"url": args.url})
             time.sleep(0.8)
 
-            # Capture timed screenshots at steady interval for ultra-consistent FPS & zero dropped frames
+            # Capture timed screenshots at steady interval while preserving elapsed duration on misses
             interval = 1.0 / args.fps
-            start = time.time()
+            start = time.monotonic()
+            max_end = start + args.max_seconds
             done_at: float | None = None
-            frame_idx = 0
+            last_requested_slot = -1
             pending_shots: dict[int, int] = {}
             pending_evals: set[int] = set()
-            last_done_check = 0.0
-            ws.sock.settimeout(0.05)
+            frames_by_slot: dict[int, Path] = {}
+            last_done_check = start - 1.0
+            total_elapsed = 0.0
 
             while True:
-                now = time.time()
+                now = time.monotonic()
                 elapsed = now - start
-                if elapsed >= args.max_seconds:
-                    break
-                if done_at is not None and (now - done_at) >= args.settle_seconds:
+                end_deadline = max_end if done_at is None else min(max_end, done_at + args.settle_seconds)
+                if now >= end_deadline:
+                    total_elapsed = elapsed
                     break
 
-                # Request a screenshot on schedule (keep max 2 in flight)
-                target_frame = int(elapsed * args.fps)
-                if frame_idx <= target_frame and len(pending_shots) < 2:
+                # Request a screenshot for the current schedule slot (keep max 2 in flight)
+                target_slot = int(elapsed * args.fps)
+                if target_slot > last_requested_slot and len(pending_shots) < 2:
                     cid = ws.send_cmd("Page.captureScreenshot", {"format": "jpeg", "quality": 90})
-                    pending_shots[cid] = frame_idx
-                    frame_idx += 1
+                    pending_shots[cid] = target_slot
+                    last_requested_slot = target_slot
 
                 if args.stop_on_done and done_at is None and (now - last_done_check) > 0.5:
                     last_done_check = now
@@ -213,27 +273,28 @@ def main() -> int:
                     )
                     pending_evals.add(eid)
 
-                # Drain available CDP responses
-                try:
-                    for _ in range(8):
-                        msg = ws.recv_json()
-                        if msg is None:
-                            break
-                        mid = msg.get("id")
-                        if mid in pending_shots:
-                            idx = pending_shots.pop(mid)
-                            b64 = msg.get("result", {}).get("data")
-                            if b64:
-                                (frames_dir / f"f_{idx:06d}.jpg").write_bytes(base64.b64decode(b64))
-                        elif mid in pending_evals:
-                            pending_evals.discard(mid)
-                            val = msg.get("result", {}).get("result", {}).get("value")
-                            if val is True and done_at is None:
-                                done_at = time.time()
-                except (TimeoutError, socket.timeout):
-                    pass
-
-                time.sleep(max(0.005, interval / 4))
+                # Wait only until the next frame deadline (or return immediately when saturated and a reply arrives)
+                next_frame_deadline = start + (last_requested_slot + 1) * interval
+                saturated = len(pending_shots) >= 2
+                wait_until = min(end_deadline, next_frame_deadline if not saturated else max(now + interval, next_frame_deadline))
+                msgs, closed = ws.drain_json(wait_until, return_on_message=saturated)
+                for msg in msgs:
+                    mid = msg.get("id")
+                    if mid in pending_shots:
+                        slot = pending_shots.pop(mid)
+                        b64 = msg.get("result", {}).get("data")
+                        if b64:
+                            frame_path = frames_dir / f"f_{slot:06d}.jpg"
+                            frame_path.write_bytes(base64.b64decode(b64))
+                            frames_by_slot[slot] = frame_path
+                    elif mid in pending_evals:
+                        pending_evals.discard(mid)
+                        val = msg.get("result", {}).get("result", {}).get("value")
+                        if val is True and done_at is None:
+                            done_at = time.monotonic()
+                if closed:
+                    total_elapsed = time.monotonic() - start
+                    break
 
             ws.close()
         finally:
@@ -243,15 +304,14 @@ def main() -> int:
             except Exception:
                 browser.kill()
 
-        # Normalize sequential filenames for ffmpeg
-        captured = sorted(frames_dir.glob("f_*.jpg"))
-        if not captured:
+        # Normalize sequential filenames for ffmpeg, holding the latest frame for any missed slots
+        if not frames_by_slot:
             print("No frames captured", file=sys.stderr)
             return 1
         seq_dir = Path(tmpdir) / "seq"
         seq_dir.mkdir()
-        for i, p in enumerate(captured):
-            os.link(p, seq_dir / f"{i:06d}.jpg")
+        total_slots = max(1, int(round(max(total_elapsed, interval) * args.fps)))
+        written_slots = build_frame_sequence(frames_by_slot, seq_dir, total_slots)
 
         subprocess.run(
             [
@@ -268,7 +328,10 @@ def main() -> int:
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-        print(f"Recorded {len(captured)} frames ({len(captured)/args.fps:.1f}s) -> {out_path}")
+        print(
+            f"Recorded {len(frames_by_slot)} captured / {written_slots} timeline frames "
+            f"({written_slots / args.fps:.1f}s) -> {out_path}"
+        )
     return 0
 
 
