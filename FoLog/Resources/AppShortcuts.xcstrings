@@ -7,13 +7,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prepare to focus in ${applicationName}"
+            "value": "Get ready to study in ${applicationName}"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "${applicationName}で集中する準備"
+            "value": "${applicationName}で勉強しよう"
           }
         }
       }
@@ -30,7 +30,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "${applicationName}で集中を準備して"
+            "value": "${applicationName}で勉強の準備して"
           }
         }
       }
@@ -58,7 +58,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "How long have I focused today in ${applicationName}"
+            "value": "How long did I study today in ${applicationName}"
           }
         },
         "ja": {
@@ -81,7 +81,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "${applicationName}のログを開いて"
+            "value": "${applicationName}の勉強ログを開いて"
           }
         }
       }

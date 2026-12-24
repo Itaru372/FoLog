@@ -7,7 +7,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Used to record study timelapses, detect subjects on device, take profile photos, and scan invite QR codes. Videos stay private unless you share them."
+            "value": "Films your study timelapses, spots your subject on your phone, snaps profile photos, and scans friend QR codes. Clips stay private until you share them."
           }
         },
         "ja": {
@@ -30,7 +30,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "動画を写真に保存するために使います。"
+            "value": "撮った勉強動画を写真アプリに保存するために使います。"
           }
         }
       }
@@ -41,13 +41,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checks your screen on device while you use other apps during focus sessions. Images are never saved or uploaded."
+            "value": "Checks on your phone if you switch apps while studying. Nothing from your screen is ever saved or sent."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中中にほかのアプリを使っているあいだ、画面をこの端末の中で確認します。画像は保存も送信もしません。"
+            "value": "勉強中にほかのアプリを開いているあいだ、このスマホの中だけで画面をチェックするよ。画像は保存も送信もしないよ。"
           }
         }
       }
