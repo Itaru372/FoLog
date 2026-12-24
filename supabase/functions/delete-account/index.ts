@@ -1,5 +1,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.1";
 import { hasFreshWebAuthentication } from "./fresh-auth.ts";
+import {
+  deleteUserVideoShareObjects,
+  VIDEO_SHARE_BUCKET,
+} from "./storage-cleanup.ts";
 import { createRemoteJWKSet, jwtVerify } from "https://esm.sh/jose@6.3.1";
 
 const appleKeys = createRemoteJWKSet(
@@ -85,6 +89,28 @@ Deno.serve(async (request: Request) => {
     );
     const signout = await admin.auth.admin.signOut(auth.slice(7), "global");
     if (signout.error) return reply(502, "Session revocation failed");
+    const videoCleanup = await deleteUserVideoShareObjects({
+      async listUserStoragePaths(userId) {
+        const { data, error } = await admin
+          .from("video_shares")
+          .select("storage_path")
+          .is("storage_deleted_at", null)
+          .or(`sender_id.eq.${userId},recipient_id.eq.${userId}`);
+        return {
+          data: Array.isArray(data)
+            ? data.map((row: { storage_path: string }) => row.storage_path)
+            : [],
+          error: error ? { code: error.code, message: error.message } : null,
+        };
+      },
+      async removeObjects(paths) {
+        const { error } = await admin.storage
+          .from(VIDEO_SHARE_BUCKET)
+          .remove(paths);
+        return { error: error ? { message: error.message } : null };
+      },
+    }, user.id);
+    if (!videoCleanup.ok) return reply(502, "Video share cleanup failed");
     const deletion = await admin.auth.admin.deleteUser(user.id);
     if (deletion.error) return reply(502, "Account deletion failed");
     return reply(200, "Deleted");

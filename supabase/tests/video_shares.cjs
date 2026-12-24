@@ -1,0 +1,228 @@
+// Local PostgreSQL WASM only. Install @electric-sql/pglite in a temporary prefix and set NODE_PATH.
+const { PGlite } = require('@electric-sql/pglite');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const userId = n => `51000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const keyId = n => `52000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const shareId = n => `53000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const pubKey = ch => 'B' + ch.repeat(86);
+
+const db = new PGlite();
+
+async function asRole(role, sub, fn) {
+  await db.exec('begin');
+  try {
+    if (sub) {
+      await db.query("select set_config('request.jwt.claim.sub', $1, true)", [sub]);
+    } else {
+      await db.query("select set_config('request.jwt.claim.sub', '', true)");
+    }
+    await db.exec(`set local role ${role}`);
+    const res = await fn();
+    await db.exec('commit');
+    return res;
+  } catch (err) {
+    await db.exec('rollback');
+    throw err;
+  }
+}
+
+const asUser = (n, fn) => asRole('authenticated', userId(n), fn);
+const asService = fn => asRole('service_role', null, fn);
+const asAnon = fn => asRole('anon', null, fn);
+
+(async () => {
+  try {
+    await db.exec(`
+      create role service_role nologin bypassrls;
+      create role anon nologin;
+      create role authenticated nologin;
+      create schema auth;
+      create table auth.users(id uuid primary key, aud text, role text);
+      create function auth.uid() returns uuid language sql stable as $$
+        select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+      $$;
+      grant usage on schema auth to authenticated, service_role;
+      create schema storage;
+      create table storage.buckets(
+        id text primary key,
+        name text,
+        public boolean,
+        file_size_limit bigint,
+        allowed_mime_types text[]
+      );
+      create table storage.objects(
+        id uuid primary key default gen_random_uuid(),
+        bucket_id text,
+        name text,
+        metadata jsonb
+      );
+    `);
+
+    const migrationsDir = path.resolve(__dirname, '../migrations');
+    for (const file of fs.readdirSync(migrationsDir).filter(f => f.endsWith('.sql')).sort()) {
+      await db.exec(fs.readFileSync(path.join(migrationsDir, file), 'utf8'));
+    }
+
+    // Verify private Storage bucket configuration.
+    const bucket = (await db.query("select id, public, file_size_limit, allowed_mime_types from storage.buckets where id = 'video-shares'")).rows[0];
+    assert.ok(bucket, 'video-shares bucket must be created');
+    assert.equal(bucket.public, false);
+    assert.equal(Number(bucket.file_size_limit), 2097152);
+    assert.deepEqual(bucket.allowed_mime_types, ['application/octet-stream']);
+
+    // Run existing SQL test suites against the full schema including our migration.
+    await db.exec(fs.readFileSync(path.join(__dirname, 'access.sql'), 'utf8'));
+    await db.exec(fs.readFileSync(path.join(__dirname, 'account_deletion.sql'), 'utf8'));
+    await db.exec(fs.readFileSync(path.join(__dirname, 'video_shares.sql'), 'utf8'));
+
+    // Seed users: 1 (alice), 2 (bob, friend of alice), 3 (group_only), 4 (stranger), 5 (carol, friend of alice).
+    for (const n of [1, 2, 3, 4, 5]) {
+      await db.query('insert into auth.users(id, aud, role) values($1, $2, $3)', [userId(n), 'authenticated', 'authenticated']);
+      await db.query('insert into public.profiles(id, display_name) values($1, $2)', [userId(n), `u${n}`]);
+    }
+    await db.query('insert into public.friendships values($1, $2), ($1, $3)', [userId(1), userId(2), userId(5)]);
+    const groupId = (await db.query("insert into public.friend_groups(name, emoji, owner_id) values('g', '📚', $1) returning id", [userId(1)])).rows[0].id;
+    await db.query('insert into public.group_memberships(group_id, user_id) values($1, $2), ($1, $3)', [groupId, userId(1), userId(3)]);
+
+    // Capability + key registration + visibility rules.
+    assert.equal((await asUser(1, () => db.query('select public.supports_video_shares() as ok'))).rows[0].ok, true);
+    await asUser(2, () => db.query('select public.upsert_video_share_key($1, $2)', [keyId(2), pubKey('b')]));
+    await asUser(3, () => db.query('select public.upsert_video_share_key($1, $2)', [keyId(3), pubKey('c')]));
+    await asUser(5, () => db.query('select public.upsert_video_share_key($1, $2)', [keyId(5), pubKey('f')]));
+
+    // Reject non-v4 key_id and malformed key.
+    await assert.rejects(asUser(1, () => db.query('select public.upsert_video_share_key($1, $2)', ['52000000-0000-1000-8000-000000000001', pubKey('a')])), /invalid key id/);
+    await assert.rejects(asUser(1, () => db.query('select public.upsert_video_share_key($1, $2)', [keyId(1), 'bad'])), /invalid public key/);
+
+    assert.equal((await asUser(1, () => db.query('select * from public.friend_video_share_key($1)', [userId(2)]))).rows.length, 1);
+    assert.equal((await asUser(1, () => db.query('select * from public.friend_video_share_key($1)', [userId(3)]))).rows.length, 0, 'group-only must not expose key');
+    assert.equal((await asUser(1, () => db.query('select * from public.friend_video_share_key($1)', [userId(4)]))).rows.length, 0, 'stranger must not expose key');
+
+    // Direct client writes to video_shares must fail.
+    await assert.rejects(asUser(1, () => db.query(`
+      insert into public.video_shares(id, sender_id, recipient_id, recipient_key_id, ephemeral_public_key, storage_path, ciphertext_bytes, duration_ms, subject, upload_expires_at, expires_at)
+      values($1, $2, $3, $4, $5, $6, 1024, 5000, 'math', now() + interval '15 min', now() + interval '24 hours')
+    `, [shareId(99), userId(1), userId(2), keyId(2), pubKey('e'), `${userId(1)}/${shareId(99)}.bin`])), /permission denied/i);
+
+    // Anon & authenticated cannot execute service_role RPCs.
+    await assert.rejects(asAnon(() => db.query('select public.supports_video_shares()')), /permission denied/i);
+    await assert.rejects(asAnon(() => db.query('select * from public.video_shares')), /permission denied/i);
+    await assert.rejects(asUser(1, () => db.query('select * from public.prepare_video_share($1,$2,$3,$4,$5,1024,5000,$6)', [userId(1), shareId(1), userId(2), keyId(2), pubKey('e'), 'math'])), /permission denied/i);
+    await assert.rejects(asUser(1, () => db.query('select * from public.claim_video_shares_for_cleanup(10)')), /permission denied/i);
+
+    // Validation & key mismatch.
+    await assert.rejects(asService(() => db.query('select * from public.prepare_video_share($1,$2,$3,$4,$5,1024,5000,$6)', [userId(1), '53000000-0000-1000-8000-000000000001', userId(2), keyId(2), pubKey('e'), 'math'])), /invalid_share_id/);
+    await assert.rejects(asService(() => db.query('select * from public.prepare_video_share($1,$2,$3,$4,$5,1024,5000,$6)', [userId(1), shareId(1), userId(3), keyId(3), pubKey('e'), 'math'])), /not_friends/);
+    await assert.rejects(asService(() => db.query('select * from public.prepare_video_share($1,$2,$3,$4,$5,1024,5000,$6)', [userId(1), shareId(1), userId(2), keyId(99), pubKey('e'), 'math'])), /recipient_key_mismatch/);
+
+    // Prepare -> commit (checking object size via storage.objects) -> RLS -> download cap -> confirm idempotency.
+    const prepared = (await asService(() => db.query('select * from public.prepare_video_share($1,$2,$3,$4,$5,2048,9800,$6)', [userId(1), shareId(1), userId(2), keyId(2), pubKey('e'), 'english']))).rows[0];
+    assert.equal(prepared.storage_path, `${userId(1)}/${shareId(1)}.bin`);
+    await db.query("insert into storage.objects(bucket_id, name, metadata) values('video-shares', $1, $2)", [prepared.storage_path, JSON.stringify({ size: 2048 })]);
+    const measured = Number((await asService(() => db.query('select public.video_share_object_size($1) as size', [prepared.storage_path]))).rows[0].size);
+    assert.equal(measured, 2048);
+
+    // Recipient cannot see pending_upload; sender can.
+    assert.equal((await asUser(2, () => db.query('select * from public.incoming_video_shares()'))).rows.length, 0);
+    assert.equal((await asUser(1, () => db.query('select * from public.outgoing_video_shares()'))).rows.length, 1);
+
+    // Size mismatch rejected.
+    await assert.rejects(asService(() => db.query('select * from public.commit_video_share($1,$2,1024)', [userId(1), shareId(1)])), /upload_size_mismatch/);
+    await asService(() => db.query('select * from public.commit_video_share($1,$2,2048)', [userId(1), shareId(1)]));
+
+    assert.equal((await asUser(2, () => db.query('select * from public.incoming_video_shares()'))).rows.length, 1);
+    assert.equal((await asUser(3, () => db.query('select * from public.incoming_video_shares()'))).rows.length, 0);
+    assert.equal((await asUser(4, () => db.query('select * from public.video_shares'))).rows.length, 0);
+
+    // 8 download attempts allowed; 9th rejected.
+    for (let i = 0; i < 8; i++) {
+      await asService(() => db.query('select * from public.authorize_video_share_download($1,$2)', [userId(2), shareId(1)]));
+    }
+    await assert.rejects(asService(() => db.query('select * from public.authorize_video_share_download($1,$2)', [userId(2), shareId(1)])), /download_limit_exceeded/);
+
+    // Confirm received is idempotent and hides share from recipient immediately.
+    const c1 = (await asService(() => db.query('select * from public.confirm_video_share_received($1,$2)', [userId(2), shareId(1)]))).rows[0];
+    assert.equal(c1.already_consumed, false);
+    const c2 = (await asService(() => db.query('select * from public.confirm_video_share_received($1,$2)', [userId(2), shareId(1)]))).rows[0];
+    assert.equal(c2.already_consumed, true);
+    assert.equal((await asUser(2, () => db.query('select * from public.incoming_video_shares()'))).rows.length, 0);
+
+    // Sender active quota = 5 (share 1 is consumed, so 5 more succeed and 6th fails).
+    for (let n = 10; n < 15; n++) {
+      await asService(() => db.query('select * from public.prepare_video_share($1,$2,$3,$4,$5,1024,5000,$6)', [userId(1), shareId(n), userId(2), keyId(2), pubKey('e'), 'math']));
+    }
+    await assert.rejects(
+      asService(() => db.query('select * from public.prepare_video_share($1,$2,$3,$4,$5,1024,5000,$6)', [userId(1), shareId(15), userId(2), keyId(2), pubKey('e'), 'math'])),
+      /sender_active_limit/,
+    );
+
+    // Daily quota = 20 rolling 24h (cancel active shares so active count < 5).
+    for (let n = 10; n < 15; n++) {
+      await asService(() => db.query('select * from public.cancel_video_share($1,$2)', [userId(1), shareId(n)]));
+    }
+    // So far: 6 rows created by user 1 (1 consumed + 5 cancelled). Add 14 more (total 20).
+    for (let n = 20; n < 34; n++) {
+      await asService(() => db.query('select * from public.prepare_video_share($1,$2,$3,$4,$5,1024,5000,$6)', [userId(1), shareId(n), userId(2), keyId(2), pubKey('e'), 'math']));
+      await asService(() => db.query('select * from public.cancel_video_share($1,$2)', [userId(1), shareId(n)]));
+    }
+    await assert.rejects(
+      asService(() => db.query('select * from public.prepare_video_share($1,$2,$3,$4,$5,1024,5000,$6)', [userId(1), shareId(34), userId(2), keyId(2), pubKey('e'), 'math'])),
+      /sender_daily_limit/,
+    );
+
+    // Cleanup claims consumed + cancelled, marks storage deleted, and purges >7-day tombstones.
+    await db.query("update public.video_shares set updated_at = now() - interval '8 days', storage_deleted_at = now() - interval '8 days' where id = $1", [shareId(10)]);
+    // Create an expired available share for alice -> carol.
+    await asService(() => db.query('select * from public.prepare_video_share($1,$2,$3,$4,$5,1024,5000,$6)', [userId(5), shareId(50), userId(1), keyId(2), pubKey('e'), 'math']).catch(() => {}));
+    await asUser(1, () => db.query('select public.upsert_video_share_key($1, $2)', [keyId(1), pubKey('a')]));
+    await asService(() => db.query('select * from public.prepare_video_share($1,$2,$3,$4,$5,1024,5000,$6)', [userId(5), shareId(50), userId(1), keyId(1), pubKey('e'), 'math']));
+    await asService(() => db.query('select * from public.commit_video_share($1,$2,1024)', [userId(5), shareId(50)]));
+    await db.query("update public.video_shares set expires_at = now() - interval '1 minute' where id = $1", [shareId(50)]);
+    // Expiry hides the share from recipient even before cleanup runs.
+    assert.equal((await asUser(1, () => db.query('select * from public.incoming_video_shares()'))).rows.length, 0);
+
+    const claimed = (await asService(() => db.query('select id, status from public.claim_video_shares_for_cleanup(100)'))).rows;
+    assert.ok(claimed.some(r => r.id === shareId(50) && r.status === 'expired'), 'expired share must be claimed');
+    assert.ok(claimed.some(r => r.id === shareId(1) && r.status === 'consumed'), 'consumed share must be claimed');
+    assert.equal((await db.query('select count(*)::int as c from public.video_shares where id = $1', [shareId(10)])).rows[0].c, 0, '8-day tombstone must be purged');
+
+    const marked = Number((await asService(() => db.query('select public.mark_video_shares_storage_deleted($1::uuid[]) as n', [claimed.map(r => r.id)]))).rows[0].n);
+    assert.equal(marked, claimed.length);
+    assert.equal((await asService(() => db.query('select * from public.claim_video_shares_for_cleanup(100)'))).rows.length, 0);
+
+    // Block trigger cancels active share between alice and carol immediately.
+    await asService(() => db.query('select * from public.prepare_video_share($1,$2,$3,$4,$5,1024,5000,$6)', [userId(5), shareId(60), userId(1), keyId(1), pubKey('e'), 'science']));
+    await asService(() => db.query('select * from public.commit_video_share($1,$2,1024)', [userId(5), shareId(60)]));
+    assert.equal((await asUser(1, () => db.query('select * from public.incoming_video_shares()'))).rows.length, 1);
+    await asUser(1, () => db.query('select public.block_friend($1)', [userId(5)]));
+    assert.equal((await db.query('select status from public.video_shares where id = $1', [shareId(60)])).rows[0].status, 'cancelled');
+    assert.equal((await asUser(1, () => db.query('select * from public.incoming_video_shares()'))).rows.length, 0);
+    assert.equal((await asUser(5, () => db.query('select * from public.friend_video_share_key($1)', [userId(1)]))).rows.length, 0);
+
+    // Recipient inbox quota = 20 available shares.
+    for (let n = 100; n < 120; n++) {
+      await db.query('insert into auth.users(id, aud, role) values($1, $2, $3)', [userId(n), 'authenticated', 'authenticated']);
+      await db.query('insert into public.profiles(id, display_name) values($1, $2)', [userId(n), `sender${n}`]);
+      await db.query('insert into public.friendships values($1, $2)', [userId(2), userId(n)]);
+      await asService(() => db.query('select * from public.prepare_video_share($1,$2,$3,$4,$5,1024,5000,$6)', [userId(n), shareId(n), userId(2), keyId(2), pubKey('e'), 'math']));
+      await asService(() => db.query('select * from public.commit_video_share($1,$2,1024)', [userId(n), shareId(n)]));
+    }
+    await db.query('insert into auth.users(id, aud, role) values($1, $2, $3)', [userId(120), 'authenticated', 'authenticated']);
+    await db.query('insert into public.profiles(id, display_name) values($1, $2)', [userId(120), 'sender120']);
+    await db.query('insert into public.friendships values($1, $2)', [userId(2), userId(120)]);
+    await assert.rejects(
+      asService(() => db.query('select * from public.prepare_video_share($1,$2,$3,$4,$5,1024,5000,$6)', [userId(120), shareId(120), userId(2), keyId(2), pubKey('e'), 'math'])),
+      /recipient_inbox_limit/,
+    );
+
+    console.log('PASS: video_shares schema, bucket, RLS, quotas, block cancellation, download limit, idempotency, cleanup, and tombstone purge');
+  } finally {
+    await db.close();
+  }
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

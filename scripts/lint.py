@@ -49,7 +49,7 @@ ALLOWED_JA_LATIN = {
 ALLOWED_JA_PHRASES = (
     "Wi-Fi", "Hugging Face", "Dynamic Island", "MLX Swift LM", "MLX Swift", "LFM3-VL-2B", "llama.cpp",
 )
-KNOWN_ERROR_PREFIXES = ("SocialError.", "WebAuthenticationError.", "ClipError.", "ModelInstallError.", "LFMError.", "ScheduleError.", "known.")
+KNOWN_ERROR_PREFIXES = ("SocialError.", "WebAuthenticationError.", "ClipError.", "ModelInstallError.", "LFMError.", "ScheduleError.", "VideoShareError.", "known.")
 
 
 def tracked(*patterns):

@@ -3,12 +3,16 @@ import SwiftData
 
 @main struct FoLogApp: App {
     @State private var focus = FocusCoordinator()
-    @State private var social = SocialService()
+    @State private var social: SocialService
+    @State private var videoShare: VideoShareService
     @State private var modelInstaller = AIModelInstaller()
     private let container: Result<ModelContainer, Error>
     private let scheduleService = ScheduleService()
 
     init() {
+        let social = SocialService()
+        _social = State(initialValue: social)
+        _videoShare = State(initialValue: VideoShareService(session: social))
         container = FoLogStore.container
         FocusSupportLevel.migrate()
     }
@@ -16,7 +20,7 @@ import SwiftData
         WindowGroup {
             switch container {
             case .success(let container):
-                RootView(scheduleService: scheduleService).environment(focus).environment(social).environment(modelInstaller).modelContainer(container).fontDesign(.rounded).tint(Palette.interactive).foregroundStyle(Palette.ink)
+                RootView(scheduleService: scheduleService).environment(focus).environment(social).environment(videoShare).environment(modelInstaller).modelContainer(container).fontDesign(.rounded).tint(Palette.interactive).foregroundStyle(Palette.ink)
             case .failure:
                 ContentUnavailableView("Couldn't open logs", systemImage: "externaldrive.badge.exclamationmark", description: Text("Check available storage and reopen the app. Your logs were not deleted."))
             }
@@ -28,6 +32,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(FocusCoordinator.self) private var focus
     @Environment(SocialService.self) private var social
+    @Environment(VideoShareService.self) private var videoShare
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("onboarded") private var onboarded = false
     let scheduleService: ScheduleService
@@ -156,6 +161,21 @@ struct RootView: View {
             }
         }
         .onChange(of: systemRouter.pending, initial: true) { _, _ in handleSystemRequest() }
+        // Videos from friends follow the signed-in account; the key is registered once per sign-in.
+        .task(id: social.userID) {
+            #if DEBUG
+            if LaunchFlags.isDesignPreview || LaunchFlags.isUITesting { return }
+            #endif
+            guard social.userID != nil else { videoShare.resetDisplayedState(); return }
+            var registered = false
+            while !Task.isCancelled {
+                if await videoShare.checkSupport() {
+                    if !registered { registered = (try? await videoShare.ensureLocalKeyRegistered()) != nil }
+                    try? await videoShare.refresh()
+                }
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
         .onChange(of: onboarded) { _, _ in handleSystemRequest() }
         .onOpenURL { url in
             if let id = FocusReturnLink.sessionID(from: url) { tab = 0; focus.openFocus(sessionID: id); return }
@@ -207,7 +227,9 @@ struct RootView: View {
                 focus.completed = sessions.first
             }
         }
-        if args.contains("--design-friends") { tab = 2 }
+        let showSharedVideos = args.contains("--design-friends") || args.contains("--design-video-shares")
+        if showSharedVideos { tab = 2 }
+        applyVideoSharePreview(showSharedVideos ? reviewSessions : [])
         if args.contains("--design-invite") {
             social.incomingInvite = SocialInvite(kind: .friend, code: "A123456789BC")
         }
@@ -223,6 +245,43 @@ struct RootView: View {
         if args.contains("--design-focus") {
             await focus.start(minutes: 25, subject: .english, cameraEnabled: false)
         }
+    }
+    #endif
+
+    #if DEBUG
+    @MainActor private func applyVideoSharePreview(_ sessions: [FocusSession]) {
+        let media = sessions.compactMap { session in
+            session.videoURL.map { video in
+                (media: VideoShareService.PreviewMedia(video: video, thumbnail: session.thumbnailURL),
+                 durationMs: Int(((session.videoSeconds ?? 0) * 1000).rounded()))
+            }
+        }
+        guard let first = media.first else {
+            videoShare.installDesignPreview(incoming: [], outgoing: [], received: [], source: nil)
+            return
+        }
+        let second = media.dropFirst().first ?? first
+        let friends = social.friends
+        func friend(_ index: Int) -> FriendProfile? { friends.indices.contains(index) ? friends[index] : nil }
+        let incoming = IncomingVideoShare(
+            id: UUID(), sender_id: friend(0)?.id ?? UUID(), sender_display_name: friend(0)?.display_name ?? "",
+            sender_avatar: friend(0)?.avatar ?? 0, recipient_key_id: UUID(), ephemeral_public_key: "", crypto_version: 1,
+            ciphertext_bytes: 0, duration_ms: first.durationMs, subject: Subject.math.rawValue,
+            committed_at: .now.addingTimeInterval(-1_800), expires_at: .now.addingTimeInterval(22 * 3_600)
+        )
+        let received = ReceivedVideoClip(
+            id: UUID(), senderID: friend(1)?.id ?? UUID(), senderDisplayName: friend(1)?.display_name ?? "",
+            senderAvatar: friend(1)?.avatar ?? 3, subject: Subject.english.rawValue, caption: String(localized: "Vocab sprint done"),
+            durationMs: second.durationMs, recordedAt: .now.addingTimeInterval(-7_200), receivedAt: .now.addingTimeInterval(-3_600),
+            videoFile: second.media.video.lastPathComponent, thumbnailFile: second.media.thumbnail?.lastPathComponent
+        )
+        let outgoing = OutgoingVideoShare(
+            id: UUID(), recipient_id: friend(2)?.id ?? UUID(), recipient_display_name: friend(2)?.display_name ?? "",
+            recipient_avatar: friend(2)?.avatar ?? 2, ciphertext_bytes: 0, duration_ms: 10_000, subject: Subject.science.rawValue,
+            status: "available", created_at: .now.addingTimeInterval(-600), committed_at: .now.addingTimeInterval(-600),
+            expires_at: .now.addingTimeInterval(23 * 3_600 + 50 * 60)
+        )
+        videoShare.installDesignPreview(incoming: [incoming], outgoing: [outgoing], received: [(received, second.media)], source: first.media)
     }
     #endif
 

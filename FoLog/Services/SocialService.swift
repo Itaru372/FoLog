@@ -198,6 +198,13 @@ private struct AuthSession: Codable {
         guard let current = self.session else { throw SocialError.expired }
         return current.access_token
     }
+    var backendConfig: BackendConfig? { config }
+    func currentAccessToken(for account: UUID) async throws -> String {
+        guard session?.user.id == account else { throw SocialError.expired }
+        let token = try await accessToken()
+        guard session?.user.id == account else { throw SocialError.expired }
+        return token
+    }
     private func request(_ path: String, method: String = "GET", object: [String: Any]? = nil, data: Data? = nil,
                          authorized: Bool = true, account: UUID? = nil, upsert: Bool = false) async throws -> Data {
         guard available, let config, let url = URL(string: config.url + path) else { throw SocialError.unavailable }
