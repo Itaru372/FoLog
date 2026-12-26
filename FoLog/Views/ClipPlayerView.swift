@@ -114,7 +114,8 @@ struct ClipPlayerSurface<Rail: View>: View {
     @State private var scrubbing = false
     @State private var resumeAfterScrub = false
     @State private var startingPlayback = false
-    @State private var audioOwner: UUID?
+    @State private var hasAudio = false
+    @State private var audioOwner = UUID()
     var body: some View {
         VStack(spacing: Space.sm) {
             ZStack(alignment: .bottom) {
@@ -129,13 +130,18 @@ struct ClipPlayerSurface<Rail: View>: View {
         .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: transportFeedback)
         .sensoryFeedback(.selection, trigger: seekFeedback)
         .task(id: source.id) {
-            pausePlayback(); progress = 0; playbackError = nil
+            teardownPlayback(); progress = 0; playbackError = nil; hasAudio = false
             let asset = source.asset
             do {
-                duration = try await asset.load(.duration).seconds
+                let loadedDuration = try await asset.load(.duration).seconds
+                let audioTracks = (try? await asset.loadTracks(withMediaType: .audio)) ?? []
                 guard !Task.isCancelled else { return }
+                duration = loadedDuration
+                hasAudio = !audioTracks.isEmpty
                 let item = AVPlayerItem(asset: asset)
-                player = AVPlayer(playerItem: item)
+                let newPlayer = AVPlayer(playerItem: item)
+                newPlayer.isMuted = !hasAudio
+                player = newPlayer
                 while !Task.isCancelled {
                     if let player {
                         let value = player.currentTime().seconds
@@ -149,7 +155,13 @@ struct ClipPlayerSurface<Rail: View>: View {
                 }
             } catch { playbackError = String(localized: "Couldn't open the video.") }
         }
-        .onDisappear { pausePlayback() }
+        .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification)) { note in
+            guard let item = note.object as? AVPlayerItem, item === player?.currentItem,
+                  playing, !startingPlayback, !scrubbing else { return }
+            progress = duration
+            pausePlayback()
+        }
+        .onDisappear { teardownPlayback() }
         .onChange(of: phase) { _, new in if new != .active { pausePlayback() } }
         .onChange(of: pauseToken) { _, _ in pausePlayback() }
     }
@@ -223,15 +235,24 @@ struct ClipPlayerSurface<Rail: View>: View {
     private func beginPlayback(_ player: AVPlayer) {
         playbackTask?.cancel()
         let token = UUID(); playbackRequest = token
-        audioOwner = token
+        let owner = audioOwner
+        let needsExclusiveAudio = hasAudio
         playing = true; startingPlayback = true
         playbackTask = Task {
             defer { if playbackRequest == token { startingPlayback = false } }
             if progress >= duration - 0.05 { await player.seek(to: .zero); progress = 0 }
-            guard playing, playbackRequest == token, phase == .active, !Task.isCancelled else { return }
-            await ClipAudioSession.shared.activate(owner: token)
+            guard playing, playbackRequest == token, phase == .active, !Task.isCancelled else {
+                if needsExclusiveAudio { await ClipAudioSession.shared.deactivate(owner: owner) }
+                return
+            }
+            if needsExclusiveAudio {
+                await ClipAudioSession.shared.activate(owner: owner)
+            } else {
+                await ClipAudioSession.shared.prepareAmbient()
+            }
             guard playing, playbackRequest == token, self.player === player, phase == .active, !Task.isCancelled else {
-                await ClipAudioSession.shared.deactivate(owner: token); return
+                if needsExclusiveAudio { await ClipAudioSession.shared.deactivate(owner: owner) }
+                return
             }
             player.play()
         }
@@ -251,8 +272,18 @@ struct ClipPlayerSurface<Rail: View>: View {
     private func pausePlayback() {
         playbackRequest = UUID(); playbackTask?.cancel()
         player?.pause(); playing = false; startingPlayback = false
-        if let owner = audioOwner { Task { await ClipAudioSession.shared.deactivate(owner: owner) } }
-        audioOwner = nil
+        if hasAudio {
+            ClipAudioSession.shared.enqueueDeactivate(owner: audioOwner)
+        }
+    }
+    private func teardownPlayback() {
+        playbackRequest = UUID(); playbackTask?.cancel()
+        let current = player
+        player = nil
+        current?.pause()
+        current?.replaceCurrentItem(with: nil)
+        playing = false; startingPlayback = false
+        ClipAudioSession.shared.enqueueDeactivate(owner: audioOwner)
     }
     private func like() {
         guard onLike() else { return }
@@ -266,6 +297,7 @@ private struct PlayerLayerView: UIViewRepresentable {
     let player: AVPlayer?
     func makeUIView(context: Context) -> PlayerSurfaceView { PlayerSurfaceView() }
     func updateUIView(_ view: PlayerSurfaceView, context: Context) { view.videoLayer.player = player }
+    static func dismantleUIView(_ view: PlayerSurfaceView, coordinator: ()) { view.videoLayer.player = nil }
 }
 private final class PlayerSurfaceView: UIView {
     override class var layerClass: AnyClass { AVPlayerLayer.self }

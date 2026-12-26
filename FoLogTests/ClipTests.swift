@@ -460,4 +460,144 @@ final class ClipTests: XCTestCase {
         XCTAssertTrue(discarded.contains(try XCTUnwrap(darkClip.thumbnail)))
         XCTAssertFalse(discarded.contains(try XCTUnwrap(brightClip.thumbnail)))
     }
+
+    @MainActor func testClipAudioSessionActivatesDeactivatesAndRestoresAmbient() async {
+        let controller = AudioSessionSpy()
+        let session = ClipAudioSession(controller: controller, retryDelays: [])
+        let owner = UUID()
+
+        await session.activate(owner: owner)
+        let deactivated = await session.deactivate(owner: owner)
+
+        XCTAssertTrue(deactivated)
+        XCTAssertEqual(controller.events, [
+            .category(.playback, .moviePlayback, []),
+            .active(true, []),
+            .active(false, .notifyOthersOnDeactivation),
+            .category(.ambient, .default, [])
+        ])
+    }
+
+    @MainActor func testClipAudioSessionRetriesDeactivationWhileBusyAndRecoversAfterTeardown() async {
+        let busyError = NSError(domain: NSOSStatusErrorDomain, code: AVAudioSession.ErrorCode.isBusy.rawValue)
+
+        // (a) Succeeds once AVAudioSession stops reporting isBusy during retries.
+        let transientSpy = AudioSessionSpy(deactivationFailuresBeforeSuccess: 2, error: busyError)
+        let transientSession = ClipAudioSession(controller: transientSpy, retryDelays: [.milliseconds(1), .milliseconds(1), .milliseconds(1)])
+        let transientOwner = UUID()
+        await transientSession.activate(owner: transientOwner)
+        let recovered = await transientSession.deactivate(owner: transientOwner)
+        XCTAssertTrue(recovered)
+        XCTAssertEqual(transientSpy.events, [
+            .category(.playback, .moviePlayback, []),
+            .active(true, []),
+            .active(false, .notifyOthersOnDeactivation),
+            .active(false, .notifyOthersOnDeactivation),
+            .active(false, .notifyOthersOnDeactivation),
+            .category(.ambient, .default, [])
+        ])
+
+        // (b) Exhausting retries keeps ownership so a later teardown deactivation succeeds.
+        let persistentSpy = AudioSessionSpy(deactivationFailuresBeforeSuccess: 2, error: busyError)
+        let persistentSession = ClipAudioSession(controller: persistentSpy, retryDelays: [.milliseconds(1)])
+        let persistentOwner = UUID()
+        await persistentSession.activate(owner: persistentOwner)
+        let firstAttempt = await persistentSession.deactivate(owner: persistentOwner)
+        XCTAssertFalse(firstAttempt)
+        XCTAssertEqual(persistentSpy.events.last, .active(false, .notifyOthersOnDeactivation))
+
+        let teardownAttempt = await persistentSession.deactivate(owner: persistentOwner)
+        XCTAssertTrue(teardownAttempt)
+        XCTAssertEqual(persistentSpy.events.suffix(2), [
+            .active(false, .notifyOthersOnDeactivation),
+            .category(.ambient, .default, [])
+        ])
+    }
+
+    @MainActor func testClipAudioSessionRejectsStaleActivateAfterDeactivateAndAllowsNewPlayback() async {
+        let controller = AudioSessionSpy()
+        let session = ClipAudioSession(controller: controller, retryDelays: [])
+        let owner = UUID()
+
+        // Simulate actor reentrancy: deactivate (seq 2) reaches the worker before activate (seq 1).
+        _ = await session.worker.deactivate(owner: owner, sequence: 2)
+        await session.worker.activate(owner: owner, sequence: 1)
+        XCTAssertTrue(controller.events.isEmpty)
+
+        // A fresh playback request with a newer sequence (seq 3) is still allowed.
+        await session.worker.activate(owner: owner, sequence: 3)
+        XCTAssertEqual(controller.events, [
+            .category(.playback, .moviePlayback, []),
+            .active(true, [])
+        ])
+    }
+
+    @MainActor func testClipAudioSessionPrepareAmbientReleasesStalePlaybackWithoutReactivating() async {
+        let controller = AudioSessionSpy()
+        let session = ClipAudioSession(controller: controller, retryDelays: [])
+
+        // While idle, prepareAmbient only sets .ambient without calling setActive.
+        await session.prepareAmbient()
+        XCTAssertEqual(controller.events, [
+            .category(.ambient, .default, [])
+        ])
+
+        // When exclusive playback is still active, prepareAmbient deactivates it first.
+        let owner = UUID()
+        await session.activate(owner: owner)
+        controller.reset()
+        await session.prepareAmbient()
+        XCTAssertEqual(controller.events, [
+            .active(false, .notifyOthersOnDeactivation),
+            .category(.ambient, .default, [])
+        ])
+    }
+
+    @MainActor func testCameraServiceConfiguresAudioSessionForBackgroundMusicCoexistence() {
+        let camera = CameraService()
+        XCTAssertTrue(camera.session.usesApplicationAudioSession)
+        XCTAssertFalse(camera.session.automaticallyConfiguresApplicationAudioSession)
+        XCTAssertTrue(camera.session.configuresApplicationAudioSessionToMixWithOthers)
+    }
+}
+
+private final class AudioSessionSpy: AudioSessionControlling, @unchecked Sendable {
+    enum Event: Equatable {
+        case category(AVAudioSession.Category, AVAudioSession.Mode, AVAudioSession.CategoryOptions)
+        case active(Bool, AVAudioSession.SetActiveOptions)
+    }
+
+    private let lock = NSLock()
+    private var recorded: [Event] = []
+    private var remainingDeactivationFailures: Int
+    private let failureError: Error?
+
+    init(deactivationFailuresBeforeSuccess: Int = 0, error: Error? = nil) {
+        self.remainingDeactivationFailures = deactivationFailuresBeforeSuccess
+        self.failureError = error
+    }
+
+    var events: [Event] {
+        lock.lock(); defer { lock.unlock() }
+        return recorded
+    }
+
+    func reset() {
+        lock.lock(); defer { lock.unlock() }
+        recorded.removeAll()
+    }
+
+    func setCategory(_ category: AVAudioSession.Category, mode: AVAudioSession.Mode, options: AVAudioSession.CategoryOptions) throws {
+        lock.lock(); defer { lock.unlock() }
+        recorded.append(.category(category, mode, options))
+    }
+
+    func setActive(_ active: Bool, options: AVAudioSession.SetActiveOptions) throws {
+        lock.lock(); defer { lock.unlock() }
+        recorded.append(.active(active, options))
+        if !active, remainingDeactivationFailures > 0, let failureError {
+            remainingDeactivationFailures -= 1
+            throw failureError
+        }
+    }
 }
