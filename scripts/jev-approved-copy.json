@@ -1,5 +1,5 @@
 {
-  "model": "jev-1.16.0",
+  "model": "gemini-decision-2",
   "thresholds": {
     "youth_fit": 0.65,
     "youth_score": 2.2
@@ -1220,6 +1220,15 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::Couldn't check this video. Try again later.": {
+      "hash": "1f12e63ed2f9f4c2ea7b1ece",
+      "ja_youth_fit": 0.9288,
+      "ja_youth_score": 3.204,
+      "en_youth_fit": 0.9021,
+      "en_youth_score": 2.721,
+      "model": "gemini-decision-2",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::Couldn't connect to the download server.": {
       "hash": "363d494a62d07d35b668a088",
       "ja_youth_fit": 0.65,
@@ -2075,6 +2084,15 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::Estimated score": {
+      "hash": "20efca185ef039177542474c",
+      "ja_youth_fit": 0.9543,
+      "ja_youth_score": 3.162,
+      "en_youth_fit": 0.9245,
+      "en_youth_score": 2.648,
+      "model": "gemini-decision-2",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::Every day": {
       "hash": "b7ed310819f179783873ba0e",
       "ja_youth_fit": 0.99,
@@ -2777,6 +2795,15 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::Keep this video on your device until you delete it?": {
+      "hash": "6de7afa1b25e7c1140796a65",
+      "ja_youth_fit": 0.693,
+      "ja_youth_score": 3.187,
+      "en_youth_fit": 0.9524,
+      "en_youth_score": 3.547,
+      "model": "gemini-decision-2",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::Last 7 Days": {
       "hash": "a06e0995af7abe78314a18c9",
       "ja_youth_fit": 0.86,
@@ -3444,12 +3471,12 @@
       "exempt": false
     },
     "FoLog/Resources/Localizable.xcstrings::Only they can pick it up, within 24 hours": {
-      "hash": "de66ab282aaca64000b748f0",
-      "ja_youth_fit": 0.73,
-      "ja_youth_score": 2.75,
-      "en_youth_fit": 0.88,
-      "en_youth_score": 2.94,
-      "model": "jev-1.16.0",
+      "hash": "867315c409108e35e94aab5b",
+      "ja_youth_fit": 0.9053,
+      "ja_youth_score": 3.335,
+      "en_youth_fit": 0.8756,
+      "en_youth_score": 3.165,
+      "model": "gemini-decision-2",
       "exempt": false
     },
     "FoLog/Resources/Localizable.xcstrings::Only you can see your icon photo.": {
@@ -3821,6 +3848,15 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::Received videos will be deleted from this device": {
+      "hash": "d6a8fd03189ad7b45a63f071",
+      "ja_youth_fit": 0.9112,
+      "ja_youth_score": 3.395,
+      "en_youth_fit": 0.9453,
+      "en_youth_score": 3.467,
+      "model": "gemini-decision-2",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::Record": {
       "hash": "0ff21b82b9ad028678f54baf",
       "ja_youth_fit": 0.94,
@@ -3965,6 +4001,15 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::Report Video": {
+      "hash": "19250361a7f9b581ad87f1dd",
+      "ja_youth_fit": 0.9223,
+      "ja_youth_score": 3.001,
+      "en_youth_fit": 0.9752,
+      "en_youth_score": 3.07,
+      "model": "gemini-decision-2",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::Report group name?": {
       "hash": "f4b08fef5d5ec9f0bb8826a5",
       "ja_youth_fit": 0.7,
@@ -3981,6 +4026,15 @@
       "en_youth_fit": 0.88,
       "en_youth_score": 2.48,
       "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Report this video? We get the IDs for you, the sender and the video, but no footage.": {
+      "hash": "c5b80877c7d6858cbfb330ba",
+      "ja_youth_fit": 0.7685,
+      "ja_youth_score": 3.071,
+      "en_youth_fit": 0.9042,
+      "en_youth_score": 3.463,
+      "model": "gemini-decision-2",
       "exempt": false
     },
     "FoLog/Resources/Localizable.xcstrings::Reports the count and total time of logs started and saved today. Excludes active sessions, breaks, and pauses. This differs from AI focus rate.": {
@@ -4991,6 +5045,15 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::This video may contain nudity. Sharing is blocked.": {
+      "hash": "140f1c6fdc44dc060d9176b5",
+      "ja_youth_fit": 0.6862,
+      "ja_youth_score": 2.494,
+      "en_youth_fit": 0.892,
+      "en_youth_score": 3.017,
+      "model": "gemini-decision-2",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::This video share has expired.": {
       "hash": "c4067d5ba4a998da5e61d2a9",
       "ja_youth_fit": 0.89,
@@ -5829,12 +5892,12 @@
       "exempt": false
     },
     "FoLog/Resources/Localizable.xcstrings::privacy.sharing": {
-      "hash": "fdcf0a39c820803eb4fa8486",
-      "ja_youth_fit": 0.74,
-      "ja_youth_score": 2.51,
-      "en_youth_fit": 0.79,
-      "en_youth_score": 2.25,
-      "model": "jev-1.16.0",
+      "hash": "5a462c623cf5884e361bd513",
+      "ja_youth_fit": 0.808,
+      "ja_youth_score": 3.035,
+      "en_youth_fit": 0.8781,
+      "en_youth_score": 2.748,
+      "model": "gemini-decision-2",
       "exempt": false
     },
     "FoLog/Resources/Localizable.xcstrings::privacy.signOut": {
@@ -5937,12 +6000,12 @@
       "exempt": false
     },
     "FoLog/Resources/Localizable.xcstrings::support.faqDeleteBody": {
-      "hash": "454ed7e17b2302bd6255500d",
-      "ja_youth_fit": 0.89,
-      "ja_youth_score": 3.05,
-      "en_youth_fit": 0.79,
-      "en_youth_score": 2.23,
-      "model": "jev-1.16.0",
+      "hash": "89b32774bb2c0bee4b86802e",
+      "ja_youth_fit": 0.9183,
+      "ja_youth_score": 3.475,
+      "en_youth_fit": 0.8169,
+      "en_youth_score": 2.83,
+      "model": "gemini-decision-2",
       "exempt": false
     },
     "FoLog/Resources/Localizable.xcstrings::support.faqDeleteTitle": {
@@ -6456,6 +6519,69 @@
       "en_youth_fit": 0.94,
       "en_youth_score": 2.58,
       "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "web/landing/privacy/index.html::privacy.video0": {
+      "hash": "72f173f1c82cbbcd159f47d4",
+      "ja_youth_fit": 0.8858,
+      "ja_youth_score": 3.06,
+      "en_youth_fit": 0.7654,
+      "en_youth_score": 2.711,
+      "model": "gemini-decision-2",
+      "exempt": false
+    },
+    "web/landing/privacy/index.html::privacy.video1": {
+      "hash": "d7c724d252dc6e8d33126138",
+      "ja_youth_fit": 0.7134,
+      "ja_youth_score": 2.573,
+      "en_youth_fit": 0.7958,
+      "en_youth_score": 2.589,
+      "model": "gemini-decision-2",
+      "exempt": false
+    },
+    "web/landing/privacy/index.html::privacy.video2": {
+      "hash": "6e67ec5064aad37f292c7859",
+      "ja_youth_fit": 0.6669,
+      "ja_youth_score": 2.36,
+      "en_youth_fit": 0.8654,
+      "en_youth_score": 2.999,
+      "model": "gemini-decision-2",
+      "exempt": false
+    },
+    "web/landing/privacy/index.html::privacy.video3": {
+      "hash": "2e7e6096da6f8572aea10351",
+      "ja_youth_fit": 0.7796,
+      "ja_youth_score": 2.496,
+      "en_youth_fit": 0.7712,
+      "en_youth_score": 2.437,
+      "model": "gemini-decision-2",
+      "exempt": false
+    },
+    "web/landing/privacy/index.html::privacy.video4": {
+      "hash": "0df1aceb8374ca69f4440a64",
+      "ja_youth_fit": 0.7197,
+      "ja_youth_score": 2.549,
+      "en_youth_fit": 0.6583,
+      "en_youth_score": 2.526,
+      "model": "gemini-decision-2",
+      "exempt": false
+    },
+    "web/landing/privacy/index.html::privacy.video5": {
+      "hash": "7e27df5eb615f0bfa72a5481",
+      "ja_youth_fit": 0.8524,
+      "ja_youth_score": 2.823,
+      "en_youth_fit": 0.9278,
+      "en_youth_score": 3.079,
+      "model": "gemini-decision-2",
+      "exempt": false
+    },
+    "web/landing/privacy/index.html::privacy.video6": {
+      "hash": "13032c01cd6860adc3bab942",
+      "ja_youth_fit": 0.6565,
+      "ja_youth_score": 2.294,
+      "en_youth_fit": 0.8571,
+      "en_youth_score": 2.891,
+      "model": "gemini-decision-2",
       "exempt": false
     }
   }

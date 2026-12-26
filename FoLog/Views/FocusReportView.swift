@@ -45,10 +45,10 @@ struct FocusReportView: View {
         }
     }
     private func scoreCard(summary: FocusSummary, availability: FocusScoreAvailability) -> some View {
-        let score: Int? = if case .available(let value) = availability { value } else { nil }
+        let score = availability.displayEstimate
         return StageCard(padding: Space.lg) {
             HStack {
-                Text(session.title.isEmpty ? String(localized: "Focus Score") : String(localized: "\(session.title) · Focus Score"))
+                Text("Estimated score")
                     .font(.headline).foregroundStyle(.white.opacity(0.8))
                 Spacer()
                 if let label = RatingScale.label(rating) {

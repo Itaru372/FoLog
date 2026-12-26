@@ -86,7 +86,7 @@ final class ClipUITests: XCTestCase {
         let finish = app.buttons["finishFocus"]
         show(finish, in: app); finish.tap()
         app.buttons["記録して終える"].tap()
-        let done = app.buttons["完了"]
+        let done = app.buttons["finishReflection"]
         XCTAssertTrue(done.waitForExistence(timeout: 8))
         XCTAssertTrue(done.isHittable)
         done.tap()
@@ -200,12 +200,32 @@ final class SetupFlowUITests: XCTestCase {
         XCTAssertFalse(app.switches["focusLiveActivity"].exists)
     }
 
+    func testSkipSetupFromIntro() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "--reset-controls"]
+        app.launch()
+        XCTAssertTrue(app.buttons["skipSetup"].waitForExistence(timeout: 15))
+        app.buttons["skipSetup"].tap()
+        XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 10))
+    }
+
+    func testWatchBeforeRating() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test", "--design-preview", "--design-reflection"]
+        app.launch()
+        XCTAssertTrue(app.buttons["watchClipFirst"].waitForExistence(timeout: 15))
+        app.buttons["watchClipFirst"].tap()
+        XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
+        app.buttons["backToRating"].tap()
+        XCTAssertTrue(app.buttons["watchClipFirst"].waitForExistence(timeout: 5))
+    }
+
     func testRatingThenScoreThenVideoEditor() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--design-preview", "--design-reflection"]
         app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
-        let rating = app.buttons["集中の実感 4、5段階中"]
+        let rating = app.buttons["reflectionRating-4"]
         XCTAssertTrue(rating.waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons["clipPlayer"].exists)
         XCTAssertFalse(app.scrollViews.allElementsBoundByIndex.contains { $0.isHittable })
@@ -213,7 +233,7 @@ final class SetupFlowUITests: XCTestCase {
         capture("reflection-rating", app)
         app.buttons["showFocusScore"].tap()
         XCTAssertTrue(app.staticTexts["focusScore"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["focusScore"].label, "81")
+        XCTAssertTrue(app.staticTexts["focusScore"].wait(for: \.label, toEqual: "80", timeout: 5))
         XCTAssertFalse(app.scrollViews.allElementsBoundByIndex.contains { $0.isHittable })
         capture("reflection-score", app)
         app.buttons["backToRating"].tap()
@@ -223,8 +243,8 @@ final class SetupFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
         capture("reflection-video-editor", app)
         app.buttons["backToScore"].tap()
-        XCTAssertEqual(app.staticTexts["focusScore"].label, "81")
-        app.buttons["完了"].tap()
+        XCTAssertTrue(app.staticTexts["focusScore"].wait(for: \.label, toEqual: "80", timeout: 5))
+        app.buttons["finishReflection"].tap()
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 5))
     }
     func testLargestTextKeepsOptionalStepsAndSetupActionsReachable() {

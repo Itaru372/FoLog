@@ -1,6 +1,22 @@
 import AVFoundation
 import Foundation
 import UIKit
+import SensitiveContentAnalysis
+
+enum SharedVideoSafety {
+    static func check(_ url: URL) async throws {
+        let analyzer = SCSensitivityAnalyzer()
+        guard analyzer.analysisPolicy != .disabled else { return }
+        do {
+            let result = try await analyzer.videoAnalysis(forFileAt: url).hasSensitiveContent()
+            if result.isSensitive { throw VideoShareError.sensitiveContent }
+        } catch let error as VideoShareError {
+            throw error
+        } catch {
+            throw VideoShareError.safetyCheckFailed
+        }
+    }
+}
 
 final class ReceivedClipStore: Sendable {
     private let baseDirectory: URL
@@ -32,7 +48,7 @@ final class ReceivedClipStore: Sendable {
             var values = URLResourceValues()
             values.isExcludedFromBackup = true
             var mutableDir = dir
-            try? mutableDir.setResourceValues(values)
+            try mutableDir.setResourceValues(values)
         }
         return dir
     }
@@ -79,11 +95,17 @@ final class ReceivedClipStore: Sendable {
             throw VideoShareError.decryptionFailed
         }
 
+        do {
+            try await SharedVideoSafety.check(videoURL)
+        } catch {
+            try removeIfPresent(videoURL)
+            throw error
+        }
         let asset = AVURLAsset(url: videoURL)
         let videoTracks = (try? await asset.loadTracks(withMediaType: .video)) ?? []
         let duration = (try? await asset.load(.duration).seconds) ?? 0
         guard !videoTracks.isEmpty, duration.isFinite, duration > 0 else {
-            try? FileManager.default.removeItem(at: videoURL)
+            try removeIfPresent(videoURL)
             throw VideoShareError.decryptionFailed
         }
 
@@ -142,21 +164,22 @@ final class ReceivedClipStore: Sendable {
         return url
     }
 
+    private func removeIfPresent(_ url: URL) throws {
+        do { try FileManager.default.removeItem(at: url) }
+        catch CocoaError.fileNoSuchFile { return }
+    }
+
     func delete(shareID: UUID, for account: UUID) throws {
         let dir = try accountDirectory(for: account, create: false)
-        let existing = readIndex(from: dir)
-        guard let target = existing.first(where: { $0.id == shareID }) else { return }
-        if let video = safeFileURL(in: dir, fileName: target.videoFile) {
-            try? FileManager.default.removeItem(at: video)
-        }
-        if let thumb = safeFileURL(in: dir, fileName: target.thumbnailFile) {
-            try? FileManager.default.removeItem(at: thumb)
-        }
+        let existing = try decoder.decode([ReceivedVideoClip].self, from: Data(contentsOf: indexURL(in: dir)))
+        guard existing.contains(where: { $0.id == shareID }) else { return }
+        let stem = shareID.uuidString.lowercased()
+        try removeIfPresent(dir.appending(path: stem + ".mp4"))
+        try removeIfPresent(dir.appending(path: stem + ".jpg"))
         try writeIndex(existing.filter { $0.id != shareID }, to: dir)
     }
 
-    func deleteAll(for account: UUID) {
-        guard let dir = try? accountDirectory(for: account, create: false) else { return }
-        try? FileManager.default.removeItem(at: dir)
+    func deleteAll(for account: UUID) throws {
+        try removeIfPresent(accountDirectory(for: account, create: false))
     }
 }

@@ -1,6 +1,125 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Couldn't check this video. Try again later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't check this video. Try again later."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画を確認できませんでした。少し待ってからもう一度試してね"
+          }
+        }
+      }
+    },
+    "This video may contain nudity. Sharing is blocked.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This video may contain nudity, so it can’t be shared."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "裸が映っている可能性があるので、この動画は共有できません"
+          }
+        }
+      }
+    },
+    "Report this video? We get the IDs for you, the sender and the video, but no footage.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report this clip? We’ll know who sent and reported it, but won’t see the clip."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通報する？ 送り主と通報した人は運営に伝わるよ。動画は届かないよ"
+          }
+        }
+      }
+    },
+    "Received videos will be deleted from this device": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ll lose the clips friends sent you on this device."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末で受け取った動画も消えるよ"
+          }
+        }
+      }
+    },
+    "Estimated score": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimated score"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スコアの目安"
+          }
+        }
+      }
+    },
+    "Report Video": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report Video"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画を通報"
+          }
+        }
+      }
+    },
+    "Keep this video on your device until you delete it?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save this clip? It stays until you delete it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この動画を受け取る？ 消すまで端末に残るよ"
+          }
+        }
+      }
+    },
     "\"Focusing now\" shows only when turned on": {
       "extractionState": "manual",
       "localizations": {
@@ -6216,13 +6335,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only they can open it, and it disappears in 24h"
+            "value": "They have 24 hours to get it. Then it stays on their device until they delete it."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "24時間以内に相手だけが受け取れるよ"
+            "value": "受け取りは24時間以内。受け取った動画は相手が消すまで端末に残るよ"
           }
         }
       }
@@ -10609,13 +10728,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sharing a log with FoLog friends shows them only the duration, subject, and completion time. Share on the video screen sends the video and note only to the person or app you pick in the system share sheet. Saving a video never publishes it. Self-ratings and detailed AI checks are never shared."
+            "value": "Friends see the subject, duration and end time of shared logs. You can also send an encrypted clip to one friend or export it through the share sheet. Ratings and detailed AI checks stay private."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ログをFoLogの友だちにシェアすると、勉強時間・教科・終わった時刻だけが相手に見えます。動画画面の「シェア」では、選んだ相手やアプリにだけ動画とメモを渡します。保存しただけで公開はされません。手ごたえやAIの細かい結果は送りません。"
+            "value": "共有したログで友だちに見えるのは教科、時間、終了時刻だよ。動画は暗号化して友だち1人に送るか、共有メニューで書き出せるよ。自己評価とAIの判定の詳細は非公開だよ"
           }
         }
       }
@@ -11068,13 +11187,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose Delete Video from the video menu to remove only the clip, or press and hold a log in the list and choose Delete Log to delete both and stop sharing."
+            "value": "Delete Video removes the clip. Delete Log removes the log and clip. Neither erases copies your friend already received."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "動画だけ消したいときは動画のメニューから「動画を削除」、ログごと消したいときは一覧で長押しして「ログを削除」を選んでね。友だちへのシェアも一緒に止まるよ。"
+            "value": "動画だけ消すなら「動画を削除」、記録ごと消すなら「ログを削除」を選んでね。相手が受け取った動画は残るよ"
           }
         }
       }

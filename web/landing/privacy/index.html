@@ -104,7 +104,7 @@
           <li>Account identifier, verification email address, and passkey public key</li>
           <li>Display name, avatar color, friendships, groups, and invite codes</li>
           <li>Study logs you explicitly choose to share (duration, subject, completion time), reactions, and active study presence status</li>
-          <li>Block lists and user or group IDs submitted with abuse reports</li>
+          <li data-jev="privacy.video4">Block lists and the IDs of people, groups or videos you report</li>
         </ul>
 
         <h3>2.4 Support Inquiries</h3>
@@ -131,7 +131,7 @@
 
       <section id="sec-4" class="doc-section">
         <h2>4. On-Device Processing &amp; AI Estimates</h2>
-        <p>Personal study logs, time-lapse videos, and AI analyses remain on your iPhone or iPad and are never uploaded automatically. Depending on your device settings, local app data may be included in your personal iOS backups.</p>
+        <p data-jev="privacy.video0">Study logs, clips and AI checks start on your device. Sharing is optional. Your device backup may include local data.</p>
         <p>On-device camera checks target regular intervals (typically every 10 seconds), though intervals may lengthen or pause automatically when your device gets warm or busy. Extended periods of low movement may be estimated as idle, including quiet reading or thinking. Unchecked periods are marked unjudged. Estimates do not measure true focus or comprehension and can always be edited manually.</p>
       </section>
 
@@ -139,10 +139,10 @@
         <h2>5. Sharing &amp; Optional Friends</h2>
         <p>Using Friends is completely optional. Profiles are never public or browsable anonymously.</p>
         <ul>
-          <li><strong>What friends can see:</strong> Only the duration, subject, completion time, and active study status of sessions you choose to share with QR-invited friends or groups. Your email address is never shown to friends.</li>
-          <li><strong>What stays private:</strong> Time-lapse clips, camera frames, 5-step self-ratings, focus scores, and detailed AI intervals are never shared through Friends.</li>
-          <li><strong>Manual video export:</strong> Tapping Share on a video passes the clip and note only to the person or app you pick in the iOS share sheet. Saving a video never publishes it.</li>
-          <li><strong>Blocking &amp; reporting:</strong> Blocking hides shared activity both ways and can be reversed in Blocked Users (reconnecting requires a new invite). Reported user or group IDs are used strictly to handle reports.</li>
+          <li data-jev="privacy.video5">When you share a study log, friends or groups see the subject, duration and end time. You can also show when you’re studying. Your email stays private.</li>
+          <li data-jev="privacy.video1">When you send a clip to one friend, FoLog encrypts it on your device. Supabase temporarily stores the encrypted file and handles account IDs, public keys, subject, duration, file size, timestamps and delivery status. Camera analysis frames, ratings and detailed AI results stay private.</li>
+          <li data-jev="privacy.video2">Your friend has 24 hours to get the clip. It stays on their device until they delete it. We start removing the server copy when they get it, you cancel, or time runs out. You can also send a clip and note from your phone’s share menu.</li>
+          <li data-jev="privacy.video6">Blocking hides shared activity both ways. You’ll need a new invite to reconnect after unblocking. We use IDs to check reports. Reporting a video sends the video ID and both account IDs, without the video itself.</li>
         </ul>
       </section>
 
@@ -160,7 +160,7 @@
       <section id="sec-7" class="doc-section">
         <h2>7. Retention &amp; Deletion</h2>
         <h3>7.1 Deleting Clips &amp; Study Logs</h3>
-        <p>To delete only a video, open the video menu and choose Delete Video. To delete a full log, press and hold it in the list and choose Delete Log. Both the clip and log are removed from your device and any sharing with friends is revoked.</p>
+        <p data-jev="privacy.video3">Use Delete Video in the video menu, or press and hold a log and choose Delete Log to remove both. Deleting a log, video or account cannot erase copies already received or exported.</p>
 
         <h3>7.2 Signing Out &amp; Account Deletion</h3>
         <p>Signing out removes credentials and unsent share jobs from your device while keeping your personal logs intact. Choosing Delete Account in Settings and verifying your identity permanently deletes your cloud account, profile, friendships, and shared logs (this cannot be undone; local personal logs remain on your device).</p>

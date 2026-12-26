@@ -359,7 +359,39 @@ const asAnon = fn => asRole('anon', null, fn);
     assert.equal(privCheck.anon_tbl, false);
     assert.equal(privCheck.auth_tbl, false);
 
-    console.log('PASS: video_shares schema, bucket, RLS, quotas, block cancellation, download limit, idempotency, cleanup, tombstone purge, and account-deletion orphan cleanup');
+    // A recipient can report an incoming share before downloading it.
+    const report = (recipient, share, sender) => asUser(recipient, () => db.query(
+      'select public.report_video_share($1, $2)', [shareId(share), userId(sender)],
+    ));
+    await report(2, 100, 100);
+    await assert.rejects(report(2, 120, 120), { code: '42501' }); // Pending upload
+    await assert.rejects(report(4, 1, 1), { code: '42501' }); // Non-recipient
+    await assert.rejects(report(2, 1, 5), { code: '42501' }); // Wrong sender
+    await assert.rejects(asAnon(() => db.query('select public.report_video_share($1, $2)', [shareId(1), userId(1)])),
+      { code: '42501' });
+
+    // Blocking in either direction and purging delivery data still leave a reportable clip.
+    await db.query(
+      "update public.video_shares set storage_deleted_at = now(), updated_at = now() - interval '8 days' where id = $1",
+      [shareId(1)],
+    );
+    await asService(() => db.query('select id from public.claim_video_shares_for_cleanup(100)'));
+    assert.equal((await db.query('select id from public.video_shares where id = $1', [shareId(1)])).rowCount, 0);
+    await asUser(1, () => db.query('select public.block_friend($1)', [userId(2)]));
+    assert.equal((await asUser(2, () => db.query('select public.can_read($1) as allowed', [userId(1)]))).rows[0].allowed, false);
+    await report(2, 1, 1);
+    await asUser(1, () => db.query('select public.unblock_user($1)', [userId(2)]));
+    await db.query('insert into public.friendships values($1, $2)', [userId(1), userId(2)]);
+    await asUser(2, () => db.query('select public.block_friend($1)', [userId(1)]));
+    await report(2, 1, 1);
+    assert.deepEqual((await db.query(
+      'select reporter_id, target_id from public.reports where video_share_id = $1', [shareId(1)],
+    )).rows, [{ reporter_id: userId(2), target_id: userId(1) }]);
+    await assert.rejects(report(4, 1, 1), { code: '42501' });
+    await db.query('delete from auth.users where id = $1', [userId(1)]);
+    assert.equal((await db.query('select share_id from private.video_report_receipts where share_id = $1', [shareId(1)])).rowCount, 0);
+
+    console.log('PASS: video_shares schema, bucket, RLS, quotas, block cancellation, download limit, idempotency, cleanup, tombstone purge, account-deletion orphan cleanup, and video reporting');
   } finally {
     await db.close();
   }

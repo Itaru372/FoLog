@@ -451,7 +451,7 @@ struct SessionRow: View {
         return VStack(alignment: .leading, spacing: 5) {
             Text(session.title).font(.headline).fixedSize(horizontal: false, vertical: true)
             Text(session.startedAt, format: .dateTime.month().day().hour().minute()).font(.caption).foregroundStyle(Palette.secondary)
-            if let score = summary.score(rating: session.selfRating) { Text("Score \(score) · \(summary.focusPercent ?? 0)%").font(.caption.bold()).foregroundStyle(Palette.interactive) }
+            if let score = summary.score(rating: session.selfRating).map(FocusScoreAvailability.roundForDisplay) { Text("Score \(score) · \(summary.focusPercent ?? 0)%").font(.caption.bold()).foregroundStyle(Palette.interactive) }
             if let label = RatingScale.label(session.selfRating) {
                 Label(label, systemImage: RatingScale.symbol(session.selfRating)).font(.caption).foregroundStyle(Palette.secondary)
             }

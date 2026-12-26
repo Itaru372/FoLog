@@ -137,6 +137,10 @@ struct OnboardingView: View {
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     }.transition(.opacity)
                     Spacer(minLength: 0)
+                    if includesSetup {
+                        Button("Skip") { prepareHome(); launch() }
+                            .buttonStyle(.glass).accessibilityIdentifier("skipSetup")
+                    }
                     Button { paused.toggle() } label: {
                         Image(systemName: paused ? "play.fill" : "pause.fill").font(.footnote.bold())
                             .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))

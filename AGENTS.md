@@ -14,8 +14,8 @@
 
 ## Jev 若者向け文言ゲート（必須）
 
-- FoLog にユーザー向け文言（日本語・英語）を新しく追加・変更するときは、**必ず TypeSafe Jev（Hack Club AI 経由 `jev-1.16.0`）を通して許可された文言しか使ってはいけない**。
+- FoLog の日英文言は TypeSafe Jev（Hack Club AI 経由 `jev-1.16.0`）を優先。利用枠切れ・通信障害・認証不可で判定できない場合は Gemini Decision 2（Decisions API、`gemini-decision-2`、`GEMINI_API_KEY`、`GOOGLE_API_KEY` または `~/.config/gemini/api_key`）へ自動切替する。Flash系は使用しない。両方使えない場合は未承認のまま停止。両言語とも適合度0.65以上、スコア2.20以上が必要。却下を理由にモデルを切り替えない。
 - Hack Club AI API キーはローカルの `~/.config/hackclub-ai/api_key`（`chmod 600`、Git 管理外）または環境変数 `HACKCLUB_AI_API_KEY` から自動読み込みする（毎回 1Password 認証しなくてよい）。
-- 文言を追加・変更したら、必ず `python3 scripts/jev_copy_gate.py verify` を実行して Jev 判定を通す。Jev に却下された文言はそのまま使わず、中高生向けの自然な文言に作り直して再度 `verify` を通すこと。
+- 文言を追加・変更したら、必ず `python3 scripts/jev_copy_gate.py verify` を実行して 文言判定を通す。いずれかのモデルに却下された文言はそのまま使わず、中高生向けの自然な文言に作り直して再度 `verify` を通すこと。
 - 通過した文言の SHA-256 ハッシュと判定スコアは [scripts/jev-approved-copy.json](scripts/jev-approved-copy.json) に記録され、`scripts/check.sh`（`scripts/lint.py`）が毎回オフラインで照合する。`jev-approved-copy.json` の手編集・ゲート迂回は禁止。
 - ライブ判定の可視化や全件再監査は `python3 scripts/jev_copy_gate.py audit --serve`（録画は `scripts/record_jev_dashboard.py`）を使う。

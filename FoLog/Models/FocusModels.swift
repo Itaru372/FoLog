@@ -415,6 +415,15 @@ enum FocusScoreAvailability: Equatable, Sendable {
     case needsModel
     case needsRating
     case insufficientData
+
+    var displayEstimate: Int? {
+        guard case let .available(value) = self else { return nil }
+        return Self.roundForDisplay(value)
+    }
+
+    static func roundForDisplay(_ value: Int) -> Int {
+        ((value + 2) / 5) * 5
+    }
 }
 struct FocusSummary {
     let elapsed: Double

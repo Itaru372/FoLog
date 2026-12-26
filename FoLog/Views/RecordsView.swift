@@ -69,6 +69,7 @@ struct RecordsView: View {
                                             .padding(.horizontal, 14).padding(.vertical, Space.xs)
                                             .background(Palette.surface, in: .rect(cornerRadius: Radius.lg))
                                     }.buttonStyle(TactileSelection())
+                                        .accessibilityIdentifier("savedSession")
                                         .matchedTransitionSource(id: RecordRoute.session(session.id), in: zoom)
                                         .contextMenu {
                                             Button("Delete Log", systemImage: "trash", role: .destructive) { deleting = session }

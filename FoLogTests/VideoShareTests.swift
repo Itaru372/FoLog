@@ -20,7 +20,10 @@ private final class InMemoryVideoShareKeyStore: VideoShareKeyStore, @unchecked S
         storage[account] = key
     }
 
+    var failDeletion = false
+
     func delete(for account: UUID) -> Bool {
+        if failDeletion { return false }
         lock.lock()
         defer { lock.unlock() }
         storage.removeValue(forKey: account)
@@ -109,6 +112,25 @@ final class VideoShareTests: XCTestCase {
         }
         XCTAssertEqual(writer.status, .completed)
         return url
+    }
+
+    @MainActor func testCleanupRetriesAllAccountsAfterKeyDeletionFailure() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let keys = InMemoryVideoShareKeyStore()
+        let store = ReceivedClipStore(baseDirectory: URL.temporaryDirectory.appending(path: suite))
+        let service = VideoShareService(session: MockVideoShareSession(), keyStore: keys,
+                                        clipStore: store, defaults: defaults)
+        let accounts = [UUID(), UUID()]
+        keys.failDeletion = true
+        for account in accounts {
+            try keys.write(StoredVideoShareKey(), for: account)
+            XCTAssertThrowsError(try service.clearLocalAccountData(for: account))
+        }
+        keys.failDeletion = false
+        service.loadLocalReceivedClips()
+        for account in accounts { XCTAssertNil(try keys.read(for: account)) }
     }
 
     func testCryptoRoundTripAndTamperRejection() throws {
@@ -258,7 +280,8 @@ final class VideoShareTests: XCTestCase {
         XCTAssertTrue(store.list(for: bob).isEmpty)
 
         _ = try await store.save(share: share, metadata: meta, mp4Data: mp4Data, account: bob)
-        store.deleteAll(for: bob)
+        try store.deleteAll(for: bob)
+        try store.deleteAll(for: bob)
         XCTAssertFalse(FileManager.default.fileExists(atPath: accountDir.path))
     }
 
