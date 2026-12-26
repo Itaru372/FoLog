@@ -28,6 +28,8 @@ extension SocialService: VideoShareSessionProviding {}
     private let session: any VideoShareSessionProviding
     private let keyStore: any VideoShareKeyStore
     private let clipStore: ReceivedClipStore
+    private let defaults: UserDefaults
+    private static let cleanupKey = "pendingReceivedClipCleanup"
     private let compressor: any VideoShareCompressing
     private let transport: (URLRequest) async throws -> (Data, URLResponse)
 
@@ -52,9 +54,11 @@ extension SocialService: VideoShareSessionProviding {}
         session: any VideoShareSessionProviding,
         keyStore: any VideoShareKeyStore = KeychainVideoShareKeyStore(),
         clipStore: ReceivedClipStore = ReceivedClipStore(),
+        defaults: UserDefaults = .standard,
         compressor: any VideoShareCompressing = VideoShareCompressor(),
         transport: @escaping (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }
     ) {
+        self.defaults = defaults
         self.session = session
         self.keyStore = keyStore
         self.clipStore = clipStore
@@ -64,6 +68,14 @@ extension SocialService: VideoShareSessionProviding {}
     }
 
     func loadLocalReceivedClips() {
+        for id in pendingCleanup {
+            do { try clearLocalAccountData(for: id) }
+            catch { continue }
+        }
+        if let account = session.userID, pendingCleanup.contains(account) {
+            receivedClips = []
+            return
+        }
         #if DEBUG
         if previewing { return }
         #endif
@@ -235,6 +247,7 @@ extension SocialService: VideoShareSessionProviding {}
         let compressed = try await compressor.compress(sourceURL: fileURL)
         defer { try? FileManager.default.removeItem(at: compressed.fileURL) }
 
+        try await SharedVideoSafety.check(compressed.fileURL)
         let mp4Data: Data
         do {
             mp4Data = try Data(contentsOf: compressed.fileURL)
@@ -548,9 +561,16 @@ extension SocialService: VideoShareSessionProviding {}
     }
     #endif
 
-    func clearLocalAccountData(for account: UUID) {
-        _ = keyStore.delete(for: account)
-        clipStore.deleteAll(for: account)
+    private var pendingCleanup: Set<UUID> {
+        get { Set((defaults.stringArray(forKey: Self.cleanupKey) ?? []).compactMap(UUID.init(uuidString:))) }
+        set { defaults.set(newValue.map(\.uuidString), forKey: Self.cleanupKey) }
+    }
+
+    func clearLocalAccountData(for account: UUID) throws {
+        pendingCleanup.insert(account)
+        try clipStore.deleteAll(for: account)
+        guard keyStore.delete(for: account) else { throw CocoaError(.fileWriteUnknown) }
+        pendingCleanup.remove(account)
         if session.userID == account || session.userID == nil {
             incomingShares = []
             outgoingShares = []

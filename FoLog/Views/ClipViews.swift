@@ -381,7 +381,7 @@ struct ClipDetailView: View {
     private func recordStrip(_ session: FocusSession) -> some View {
         let summary = session.focusSummary
         let availability = summary.scoreAvailability(rating: session.selfRating, modelInstalled: installer.installed)
-        let score: Int? = if case .available(let value) = availability { value } else { nil }
+        let score = availability.displayEstimate
         let prompt = String(localized: "Download AI to see your score next time")
         return NavigationLink { SessionDetailView(session: session, showsClip: false) } label: {
             HStack(spacing: Space.md) {
@@ -393,7 +393,7 @@ struct ClipDetailView: View {
                     VStack(spacing: 0) {
                         Text(score.map(String.init) ?? "--").font(.display(34)).monospacedDigit()
                             .foregroundStyle(score == nil ? Palette.secondary : Palette.ink)
-                        Text("Score").font(.caption2.weight(.semibold)).foregroundStyle(Palette.supportingText)
+                        Text("Estimated score").font(.caption2.weight(.semibold)).foregroundStyle(Palette.supportingText)
                     }.frame(minWidth: 56)
                     VStack(alignment: .leading, spacing: Space.xs) {
                         FocusTimeline(session: session).frame(height: 14)

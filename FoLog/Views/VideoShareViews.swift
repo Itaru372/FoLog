@@ -220,6 +220,7 @@ struct FriendsVideoStrip: View {
     @Environment(VideoShareService.self) private var videoShare
     @Environment(SocialService.self) private var social
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pending: IncomingVideoShare?
     @State private var opening: UUID?
     @State private var playing: ReceivedVideoClip?
     @State private var cancelling: OutgoingVideoShare?
@@ -264,6 +265,17 @@ struct FriendsVideoStrip: View {
         .animation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.8), value: videoShare.receivedClips.map(\.id))
         .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: videoShare.outgoingShares.map(\.id))
         .sensoryFeedback(.success, trigger: openedFeedback)
+        .confirmationDialog("Keep this video on your device until you delete it?",
+                            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+                            titleVisibility: .visible, presenting: pending) { share in
+            Button("Watch Clip") { open(share) }
+            Button("Report Video") { Task { await social.reportVideo(id: share.id, sender: share.sender_id) } }
+            if let friend = social.friends.first(where: { $0.id == share.sender_id }) {
+                Button("Block", role: .destructive) {
+                    Task { await social.block(friend); try? await videoShare.refresh() }
+                }
+            }
+        }
         .sheet(item: $playing) { clip in ReceivedClipPlayerSheet(clip: clip) }
         .confirmationDialog(
             cancelling.map { String(localized: "Cancel sending to \(name(for: $0))?") } ?? "",
@@ -279,7 +291,7 @@ struct FriendsVideoStrip: View {
 
     private func newCard(_ share: IncomingVideoShare, now: Date) -> some View {
         let isOpening = opening == share.id
-        return Button { open(share) } label: {
+        return Button { pending = share } label: {
             ZStack {
                 StageField(animated: false)
                 playBadge(size: 60).opacity(isOpening ? 0 : 1)
@@ -433,6 +445,8 @@ struct ReceivedClipPlayerSheet: View {
     let clip: ReceivedVideoClip
     @Environment(VideoShareService.self) private var videoShare
     @Environment(\.dismiss) private var dismiss
+    @Environment(SocialService.self) private var social
+    @State private var confirmReport = false
     @State private var confirmDelete = false
     @State private var error: String?
     @State private var containerSize = CGSize.zero
@@ -454,6 +468,12 @@ struct ReceivedClipPlayerSheet: View {
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: Space.xs)
                 Menu {
+                    Button("Report Video", systemImage: "flag") { confirmReport = true }
+                    if let friend = social.friends.first(where: { $0.id == clip.senderID }) {
+                        Button("Block", systemImage: "hand.raised", role: .destructive) {
+                            Task { await social.block(friend); dismiss(); try? await videoShare.refresh() }
+                        }
+                    }
                     Button("Delete Video", systemImage: "trash", role: .destructive) { confirmDelete = true }
                 } label: {
                     Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Palette.ink)
@@ -477,6 +497,10 @@ struct ReceivedClipPlayerSheet: View {
         .readableContent()
         .onGeometryChange(for: CGSize.self) { $0.size } action: { containerSize = $0 }
         .background(Palette.background)
+        .confirmationDialog("Report this video? We get the IDs for you, the sender and the video, but no footage.",
+                            isPresented: $confirmReport, titleVisibility: .visible) {
+            Button("Report Video") { Task { dismiss(); await social.reportVideo(id: clip.id, sender: clip.senderID) } }
+        }
         .confirmationDialog("Delete this video?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete Video", role: .destructive) { delete() }
         } message: { Text("You can't undo this.") }

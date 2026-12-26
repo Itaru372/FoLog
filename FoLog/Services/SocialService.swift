@@ -693,6 +693,9 @@ private struct AuthSession: Codable {
     func report(_ friend: FriendProfile) async {
         await sendReport(target: "target_id", id: friend.id, reason: "User profile or interaction report")
     }
+    func reportVideo(id: UUID, sender: UUID) async {
+        await sendReport(target: "target_id", id: sender, reason: "Video share: " + id.uuidString)
+    }
     func reportGroupName(_ group: FriendGroup) async {
         await sendReport(target: "group_id", id: group.id, reason: "Group name report")
     }
@@ -741,13 +744,17 @@ private struct AuthSession: Codable {
         refreshFailed = false; hasLoadedFeed = false; profileSyncFailed = false
         shareChecks.removeAll(); shareStatusCache.removeAll()
     }
-    func deleteAccount(context: ModelContext) async -> Bool {
+    func deleteAccount(context: ModelContext, videoShare: VideoShareService) async -> Bool {
         guard let expectedUserID = userID, !busy else { return false }
         busy = true; errorMessage = nil; defer { busy = false }
         do {
             let data = try await authenticateWeb(expectedUserID: expectedUserID)
             try acceptAuth(data)
             _ = try await request("/functions/v1/delete-account", method: "POST", object: [:])
+            do { try videoShare.clearLocalAccountData(for: expectedUserID) }
+            catch {
+                errorMessage = VideoShareError.userMessage(for: error)
+            }
             LocalProfile().savePhoto(userID: expectedUserID, defaults: defaults)
             await signOut(context: context)
             if let logs = try? context.fetch(FetchDescriptor<FocusSession>()) {

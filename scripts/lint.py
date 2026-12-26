@@ -385,7 +385,7 @@ def jev_gate_findings():
         if it["exempt"]:
             continue
         rec = approved_map.get(it["id"])
-        if not rec or rec.get("hash") != it["hash"]:
+        if not jg.approval_matches(rec, it):
             found.append(("jev-gate", it["catalog"], "unapproved or modified copy (run python3 scripts/jev_copy_gate.py verify)", it["key"]))
     return found
 

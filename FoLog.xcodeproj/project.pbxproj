@@ -143,6 +143,7 @@
 		058039823AB10D199557E08C /* FocusLiveActivityService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusLiveActivityService.swift; sourceTree = "<group>"; };
 		075CB70A4E5AF0011A916712 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		0C54B5B53255400B456FED04 /* LFMNativeEngine.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = LFMNativeEngine.mm; sourceTree = "<group>"; };
+		0E66533EC58F142740B171DB /* FoLog.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FoLog.entitlements; sourceTree = "<group>"; };
 		0FA6FBEB14AF1E356F27F420 /* RecordsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordsView.swift; sourceTree = "<group>"; };
 		13E4A338BDED2576D24C001F /* TimelapseService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelapseService.swift; sourceTree = "<group>"; };
 		17269B6F38F15CB051759281 /* WebAuthenticationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAuthenticationTests.swift; sourceTree = "<group>"; };
@@ -442,6 +443,7 @@
 		DDF4F163ED25F567A83BA3D4 /* FoLog */ = {
 			isa = PBXGroup;
 			children = (
+				0E66533EC58F142740B171DB /* FoLog.entitlements */,
 				3238045F395717DD7335F7CA /* Info.plist */,
 				6F895D03A502461986326CA0 /* App */,
 				A5B36CC84C66EC7BEB642FFD /* Design */,
@@ -739,6 +741,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = FoLog/FoLog.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = ZXPF859N6C;
@@ -772,6 +775,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = FoLog/FoLog.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = ZXPF859N6C;
