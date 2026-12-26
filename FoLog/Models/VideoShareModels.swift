@@ -90,6 +90,7 @@ enum VideoShareError: LocalizedError, Equatable {
     case recipientKeyMissing
     case keyMismatch
     case videoTooLarge
+    case sensitiveContent, safetyCheckFailed
     case compressionFailed
     case encryptionFailed
     case decryptionFailed
@@ -110,6 +111,10 @@ enum VideoShareError: LocalizedError, Equatable {
             String(localized: "This video can't be decrypted with this device's key.")
         case .videoTooLarge:
             String(localized: "Couldn't shrink the video enough to send.")
+        case .sensitiveContent:
+            String(localized: "This video may contain nudity. Sharing is blocked.")
+        case .safetyCheckFailed:
+            String(localized: "Couldn't check this video. Try again later.")
         case .compressionFailed:
             String(localized: "Couldn't prepare the video to send.")
         case .encryptionFailed:

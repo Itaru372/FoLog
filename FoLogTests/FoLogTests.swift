@@ -374,6 +374,13 @@ final class FoLogTests: XCTestCase {
         let short = FocusSummary(spans: [.init(start: 0, end: 20, state: .focused)], elapsed: 20)
         XCTAssertNil(short.score(rating: 5))
     }
+    func testDisplayEstimateRoundsWithoutChangingTheUnderlyingScore() {
+        XCTAssertEqual(FocusScoreAvailability.available(81).displayEstimate, 80)
+        XCTAssertEqual(FocusScoreAvailability.available(83).displayEstimate, 85)
+        XCTAssertEqual(FocusScoreAvailability.available(99).displayEstimate, 100)
+        XCTAssertNil(FocusScoreAvailability.needsRating.displayEstimate)
+    }
+
     func testFocusScoreAvailabilityDistinguishesMissingModelRatingAndInsufficientData() {
         let scorable = FocusSummary(spans: [
             .init(start: 0, end: 60, state: .focused),

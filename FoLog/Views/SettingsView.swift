@@ -540,6 +540,7 @@ struct AccountDeletionView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(SocialService.self) private var social
+    @Environment(VideoShareService.self) private var videoShare
     @State private var deleting = false
     var body: some View {
         NavigationStack {
@@ -548,6 +549,7 @@ struct AccountDeletionView: View {
                     Text("Delete Account").font(.largeTitle.bold())
                     Card {
                         deletionPoint("person.2.slash", "Your friends and group connections will be removed")
+                        deletionPoint("film", "Received videos will be deleted from this device")
                         deletionPoint("tray", "Your shared logs will be deleted")
                         deletionPoint(UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone", "Your personal logs on this device will stay saved")
                     }
@@ -555,7 +557,7 @@ struct AccountDeletionView: View {
                     Button(deleting ? String(localized: "Verifying…") : String(localized: "Verify & Delete")) {
                         deleting = true
                         Task {
-                            let deleted = await social.deleteAccount(context: context)
+                            let deleted = await social.deleteAccount(context: context, videoShare: videoShare)
                             deleting = false
                             if deleted { dismiss() }
                         }

@@ -257,12 +257,12 @@ final class FoLogUITests: XCTestCase {
         app.buttons["finishFocus"].tap()
         app.buttons["記録して終える"].tap()
         openRecordDetails(in: app)
-        let rating = app.buttons["集中の実感 4、5段階中"]
+        let rating = app.buttons["reflectionRating-4"]
         XCTAssertTrue(rating.waitForExistence(timeout: 5)); scrollTo(rating, in: app); rating.tap()
         let reflection = XCTAttachment(screenshot: app.screenshot()); reflection.name = "reflection"; reflection.lifetime = .keepAlways; add(reflection)
-        scrollTo(app.buttons["完了"], in: app); app.buttons["完了"].tap()
+        scrollTo(app.buttons["finishReflection"], in: app); app.buttons["finishReflection"].tap()
         app.tabButton("ログ").tap()
-        XCTAssertTrue(app.staticTexts["いい感じ"].waitForExistence(timeout: 5))
+        assertSavedRating(in: app)
     }
     func testLeavingReturnsToPausedStudyAndKeepsIntentionalBreak() {
         let app = XCUIApplication()
@@ -362,13 +362,13 @@ final class FoLogUITests: XCTestCase {
         scrollTo(finish, in: app); finish.tap()
         app.buttons["記録して終える"].tap()
         openRecordDetails(in: app)
-        let rating = app.buttons["集中の実感 4、5段階中"]
+        let rating = app.buttons["reflectionRating-4"]
         XCTAssertTrue(rating.waitForExistence(timeout: 5))
         scrollTo(rating, in: app); rating.tap()
-        let save = app.buttons["完了"]
+        let save = app.buttons["finishReflection"]
         scrollTo(save, in: app); save.tap()
         app.tabButton("ログ").tap()
-        XCTAssertTrue(app.staticTexts["いい感じ"].waitForExistence(timeout: 5))
+        assertSavedRating(in: app)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "largest-text-log"; screenshot.lifetime = .keepAlways; add(screenshot)
     }
@@ -495,17 +495,17 @@ final class FoLogUITests: XCTestCase {
         app.launchArguments = ["--ui-test", "--design-preview", "--design-reflection"]
         app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
-        XCTAssertTrue(app.buttons["完了"].waitForExistence(timeout: 15))
-        let rating = app.buttons["集中の実感 4、5段階中"]
+        XCTAssertTrue(app.buttons["finishReflection"].waitForExistence(timeout: 15))
+        let rating = app.buttons["reflectionRating-4"]
         XCTAssertTrue(rating.waitForExistence(timeout: 10))
         rating.tap()
         app.buttons["showFocusScore"].tap()
         XCTAssertTrue(app.staticTexts["focusScore"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["focusScore"].label, "81")
+        XCTAssertTrue(app.staticTexts["focusScore"].wait(for: \.label, toEqual: "80", timeout: 5))
         capture("focus-report-rated", app)
-        app.buttons["完了"].tap()
+        app.buttons["finishReflection"].tap()
         app.tabButton("ログ").tap()
-        XCTAssertTrue(app.staticTexts["いい感じ"].waitForExistence(timeout: 5))
+        assertSavedRating(in: app)
     }
 
     func testStartWithoutAIAndOfferDownloadAtScoreReview() {
@@ -523,7 +523,7 @@ final class FoLogUITests: XCTestCase {
         app.launchArguments += ["--design-reflection"]
         app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
-        let rating = app.buttons["集中の実感 4、5段階中"]
+        let rating = app.buttons["reflectionRating-4"]
         XCTAssertTrue(rating.waitForExistence(timeout: 15))
         rating.tap()
         app.buttons["showFocusScore"].tap()
@@ -609,7 +609,7 @@ final class FoLogUITests: XCTestCase {
         pause.tap()
         app.buttons["finishFocus"].tap()
         app.buttons["記録して終える"].tap()
-        let done = app.buttons["完了"]
+        let done = app.buttons["finishReflection"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         done.tap()
 
@@ -948,6 +948,15 @@ final class FoLogUITests: XCTestCase {
     private func capture(_ name: String, _ app: XCUIApplication) {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
     }
+    private func assertSavedRating(in app: XCUIApplication) {
+        // A navigation link exposes the session's title, score and rating as a single label.
+        let ratedRow = app.buttons.matching(identifier: "savedSession")
+            .matching(NSPredicate(format: "label CONTAINS %@", "いい感じ")).firstMatch
+        XCTAssertTrue(app.navigationBars["ログ"].waitForExistence(timeout: 5))
+        for _ in 0..<4 where !ratedRow.exists { app.swipeUp() }
+        XCTAssertTrue(ratedRow.waitForExistence(timeout: 5))
+    }
+
     private func openRecordDetails(in app: XCUIApplication) {
         if app.buttons["showFocusScore"].waitForExistence(timeout: 5) { return }
         let details = app.buttons["記録の詳細"]

@@ -4,7 +4,11 @@
 Evaluates FoLog's Japanese and English user-facing strings with TypeSafe's Jev
 System One API via Hack Club AI (https://ai.hackclub.com/proxy/v1/jev/systemone).
 
-Key lookup order:
+If Jev is unavailable, use Gemini Decision 2 via the Decisions API.
+A rejected rating never triggers fallback. Set GEMINI_API_KEY, GOOGLE_API_KEY
+or ~/.config/gemini/api_key (chmod 600) to enable the fallback.
+
+Jev key lookup order:
   1. HACKCLUB_AI_API_KEY environment variable
   2. ~/.config/hackclub-ai/api_key (chmod 600, stored outside git)
 
@@ -12,7 +16,7 @@ Usage:
   python3 scripts/jev_copy_gate.py models                  # List Jev models on Hack Club AI
   python3 scripts/jev_copy_gate.py audit --serve           # Live SSE dashboard + full audit
   python3 scripts/jev_copy_gate.py verify                  # Judge only unapproved/changed strings
-  python3 scripts/jev_copy_gate.py verify --strict         # Exit 1 if any string is rejected
+  python3 scripts/jev_copy_gate.py verify --model gemini-decision-2  # Explicit Decision 2 review
   python3 scripts/jev_copy_gate.py check-lock              # Offline hash check (used by scripts/lint.py)
 """
 from __future__ import annotations
@@ -219,6 +223,22 @@ def load_all_strings() -> list[dict[str, Any]]:
                 "hash": entry_hash(rel, key, en, ja),
             })
 
+    rel = "web/landing/privacy/index.html"
+    def policy_copy(path: Path) -> dict[str, str]:
+        return dict(re.findall(r'data-jev="([^"]+)">([^<]+)<', path.read_text(encoding="utf-8")))
+
+    english = policy_copy(ROOT / rel)
+    japanese = policy_copy(ROOT / "web/landing/ja/privacy/index.html")
+    if english.keys() != japanese.keys() or not english:
+        raise ValueError("Missing privacy translations")
+    for key, en in english.items():
+        ja = japanese[key]
+        items.append({
+            "id": f"{rel}::{key}", "catalog": rel, "key": key, "en": en, "ja": ja,
+            "category": classify_entry(rel, key, en, ja), "exempt": False,
+            "hash": entry_hash(rel, key, en, ja),
+        })
+
     web_path = ROOT / WEB_I18N
     if web_path.exists():
         res = subprocess.run(
@@ -251,6 +271,51 @@ def load_all_strings() -> list[dict[str, Any]]:
                 "hash": entry_hash(WEB_I18N, key, en, ja),
             })
     return items
+
+
+DECISION_MODEL = "gemini-decision-2"
+
+
+def approval_matches(record, item):
+    return bool(record and record.get("hash") == item["hash"]
+                and record.get("model") in {"jev-1.16.0", DECISION_MODEL})
+
+
+def gemini_judgment(session, state):
+    key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    path = Path.home() / ".config/gemini/api_key"
+    if not key and path.is_file():
+        key = path.read_text().strip()
+    if not key:
+        raise RuntimeError("Jev unavailable. Set GEMINI_API_KEY or ~/.config/gemini/api_key")
+    questions = {}
+    for name, question in QUESTIONS.items():
+        if question["type"] == "noul":
+            criteria = {k + "_description": v for k, v in question["criteria"].items()}
+            questions[name] = {**question, "criteria": criteria}
+        else:
+            questions[name] = question
+    response = session.post(
+        "https://generativelanguage.googleapis.com/v1beta/decisions",
+        headers={"x-goog-api-key": key},
+        json={"model": DECISION_MODEL, "input": json.dumps(state, ensure_ascii=False), "questions": questions},
+        timeout=60, allow_redirects=False)
+    response.raise_for_status()
+    result = response.json()
+    answers = result["answers"]
+    for name, question in QUESTIONS.items():
+        kind = question["type"]
+        answer = answers[name]
+        if answer.get("type") != kind:
+            raise ValueError("Unexpected Decision answer type")
+        value = answer[kind]
+        if kind == "choice":
+            if value not in question["criteria"]:
+                raise ValueError("Invalid Gemini issue")
+        elif type(value) not in (float, int) or not 0 <= value <= (1 if kind == "noul" else 4):
+            raise ValueError("Invalid Gemini rating")
+    return {"model": DECISION_MODEL, "answers": answers,
+            "usage": {"input_tokens": result.get("usage", {}).get("total_input_tokens", 0)}}
 
 
 def judge_entry(
@@ -294,46 +359,47 @@ def judge_entry(
         "Content-Type": "application/json",
     }
 
-    last_err: Exception | None = None
-    for attempt in range(max_retries):
-        t0 = time.perf_counter()
+    t0 = time.perf_counter()
+    data = None
+    for attempt in range(max_retries if api_key and model != DECISION_MODEL else 0):
         try:
             resp = session.post(JEV_ENDPOINT, headers=headers, json=body, timeout=30)
-            latency_ms = int((time.perf_counter() - t0) * 1000)
-            if resp.status_code in (429, 502, 503, 504, 529):
-                retry_after = float(resp.headers.get("Retry-After", 1.5 * (attempt + 1)))
-                time.sleep(min(retry_after, 10.0))
-                continue
+            if resp.status_code in (401, 402, 403, 404, 429):
+                break
             resp.raise_for_status()
             data = resp.json()
-            ans = data["answers"]
-            ja_fit = float(ans["ja_youth_fit"]["noul"])
-            ja_score = float(ans["ja_youth_score"]["score"])
-            en_fit = float(ans["en_youth_fit"]["noul"])
-            en_score = float(ans["en_youth_score"]["score"])
-            ja_issue = str(ans["ja_issue"]["choice"])
-            en_issue = str(ans["en_issue"]["choice"])
-            ja_pass = True if not item["ja"].strip() else ((ja_fit >= YOUTH_FIT_THRESHOLD) and (ja_score >= YOUTH_SCORE_THRESHOLD))
-            en_pass = True if not item["en"].strip() else ((en_fit >= YOUTH_FIT_THRESHOLD) and (en_score >= YOUTH_SCORE_THRESHOLD))
-            return {
-                **item,
-                "model": data.get("model", model),
-                "ja_youth_fit": round(ja_fit, 4),
-                "ja_youth_score": round(ja_score, 3),
-                "en_youth_fit": round(en_fit, 4),
-                "en_youth_score": round(en_score, 3),
-                "ja_issue": ja_issue,
-                "en_issue": en_issue,
-                "ja_pass": ja_pass,
-                "en_pass": en_pass,
-                "approved": ja_pass and en_pass,
-                "latency_ms": latency_ms,
-                "usage_input_tokens": int(data.get("usage", {}).get("input_tokens", 0)),
-            }
-        except Exception as exc:  # noqa: BLE001
-            last_err = exc
-            time.sleep(1.0 * (attempt + 1))
-    raise RuntimeError(f"Jev API failed for {item['id']}: {last_err}")
+            break
+        except (OSError, ValueError):
+            if attempt + 1 < max_retries:
+                time.sleep(attempt + 1)
+    if data is None:
+        data = gemini_judgment(session, body["state"])
+    latency_ms = int((time.perf_counter() - t0) * 1000)
+    ans = data["answers"]
+    ja_fit = float(ans["ja_youth_fit"]["noul"])
+    ja_score = float(ans["ja_youth_score"]["score"])
+    en_fit = float(ans["en_youth_fit"]["noul"])
+    en_score = float(ans["en_youth_score"]["score"])
+    ja_issue = str(ans["ja_issue"]["choice"])
+    en_issue = str(ans["en_issue"]["choice"])
+    ja_pass = True if not item["ja"].strip() else ((ja_fit >= YOUTH_FIT_THRESHOLD) and (ja_score >= YOUTH_SCORE_THRESHOLD))
+    en_pass = True if not item["en"].strip() else ((en_fit >= YOUTH_FIT_THRESHOLD) and (en_score >= YOUTH_SCORE_THRESHOLD))
+    return {
+        **item,
+        "model": data.get("model", model),
+        "ja_youth_fit": round(ja_fit, 4),
+        "ja_youth_score": round(ja_score, 3),
+        "en_youth_fit": round(en_fit, 4),
+        "en_youth_score": round(en_score, 3),
+        "ja_issue": ja_issue,
+        "en_issue": en_issue,
+        "ja_pass": ja_pass,
+        "en_pass": en_pass,
+        "approved": ja_pass and en_pass,
+        "latency_ms": latency_ms,
+        "usage_input_tokens": int(data.get("usage", {}).get("input_tokens", 0)),
+    }
+
 
 
 class LiveBroadcaster:
@@ -470,7 +536,7 @@ def cmd_check_lock(_args: argparse.Namespace) -> int:
         if it["exempt"]:
             continue
         rec = approved_map.get(it["id"])
-        if not rec or rec.get("hash") != it["hash"]:
+        if not approval_matches(rec, it):
             unapproved.append(it)
     if unapproved:
         print(f"jev-gate: {len(unapproved)} unapproved or modified string(s) require Jev approval:")
@@ -492,7 +558,10 @@ def run_evaluation(
     round_label: str = "Round 1",
     prior_by_id: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], str]:
-    api_key = load_api_key()
+    try:
+        api_key = load_api_key()
+    except (RuntimeError, OSError):
+        api_key = ""
     results: list[dict[str, Any]] = []
     resolved_model = model
     if broadcaster:
@@ -506,7 +575,14 @@ def run_evaluation(
     with ThreadPoolExecutor(max_workers=workers) as ex:
         futs = {ex.submit(judge_entry, session, api_key, it, model): it for it in items}
         for idx, fut in enumerate(as_completed(futs), 1):
-            res = fut.result()
+            try:
+                res = fut.result()
+            except Exception as exc:
+                if round_label != "Verify":
+                    raise
+                status = getattr(getattr(exc, "response", None), "status_code", "")
+                print(f"Unavailable: {futs[fut]['id']} ({type(exc).__name__} {status})", flush=True)
+                continue
             if res.get("model") and res["model"] != model:
                 resolved_model = res["model"]
             if prior_by_id and res["id"] in prior_by_id:
@@ -522,7 +598,7 @@ def run_evaluation(
                 broadcaster.emit("item", res)
             if idx % 50 == 0 or idx == len(items):
                 passed = sum(1 for r in results if r["approved"])
-                print(f"[{round_label}] {idx}/{len(items)} judged ({passed} passed)", file=sys.stderr, flush=True)
+                print(f"[{round_label}] {len(results)}/{len(items)} judged ({passed} passed)", file=sys.stderr, flush=True)
 
     # Restore deterministic order
     order = {it["id"]: i for i, it in enumerate(items)}
@@ -598,15 +674,17 @@ def cmd_verify(args: argparse.Namespace) -> int:
     items = load_all_strings()
     pending = [
         it for it in items
-        if not it["exempt"] and (it["id"] not in approved_map or approved_map[it["id"]].get("hash") != it["hash"])
+        if not it["exempt"] and not approval_matches(approved_map.get(it["id"]), it)
     ]
     if not pending:
-        print(f"jev-gate: all {len(items)} strings already Jev-approved.")
+        print(f"jev-gate: all {len(items)} strings already approved.")
         return 0
     print(f"jev-gate: judging {len(pending)} new/modified string(s) with {args.model}...")
     results, resolved_model = run_evaluation(pending, model=args.model, workers=args.workers, round_label="Verify")
     save_lock(results, resolved_model)
     failed = [r for r in results if not r["approved"]]
+    if len(results) != len(pending):
+        print(f"Missing {len(pending) - len(results)} judgments. Approval incomplete.")
     if failed:
         print(f"\njev-gate: REJECTED {len(failed)}/{len(results)} string(s):")
         for r in failed:
@@ -615,6 +693,8 @@ def cmd_verify(args: argparse.Namespace) -> int:
                 f"    JA ({r['ja_youth_fit']*100:.1f}%, score {r['ja_youth_score']:.2f}, {r['ja_issue']}): {r['ja']!r}\n"
                 f"    EN ({r['en_youth_fit']*100:.1f}%, score {r['en_youth_score']:.2f}, {r['en_issue']}): {r['en']!r}"
             )
+        return 1
+    if len(results) != len(pending):
         return 1
     print(f"jev-gate: APPROVED all {len(results)} new/modified string(s) ({resolved_model}).")
     return 0

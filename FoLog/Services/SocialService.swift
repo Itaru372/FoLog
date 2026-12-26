@@ -693,14 +693,29 @@ private struct AuthSession: Codable {
     func report(_ friend: FriendProfile) async {
         await sendReport(target: "target_id", id: friend.id, reason: "User profile or interaction report")
     }
+    func reportVideo(id: UUID, sender: UUID) async {
+        guard let account = userID else { return }
+        await sendReport(
+            path: "/rest/v1/rpc/report_video_share",
+            object: ["share_id": id.uuidString, "sender_id": sender.uuidString],
+            account: account
+        )
+    }
     func reportGroupName(_ group: FriendGroup) async {
         await sendReport(target: "group_id", id: group.id, reason: "Group name report")
     }
     private func sendReport(target: String, id: UUID, reason: String) async {
         guard let account = userID else { return }
+        await sendReport(
+            path: "/rest/v1/reports",
+            object: ["reporter_id": account.uuidString, target: id.uuidString, "reason": reason],
+            account: account
+        )
+    }
+    private func sendReport(path: String, object: [String: String], account: UUID) async {
         do {
-            _ = try await request("/rest/v1/reports", method: "POST",
-                                  object: ["reporter_id": account.uuidString, target: id.uuidString, "reason": reason], account: account)
+            _ = try await request(path, method: "POST", object: object, account: account)
+            guard userID == account else { return }
             errorMessage = String(localized: "Report sent.")
         }
         catch { errorMessage = SocialError.userMessage(for: error) }
@@ -741,13 +756,17 @@ private struct AuthSession: Codable {
         refreshFailed = false; hasLoadedFeed = false; profileSyncFailed = false
         shareChecks.removeAll(); shareStatusCache.removeAll()
     }
-    func deleteAccount(context: ModelContext) async -> Bool {
+    func deleteAccount(context: ModelContext, videoShare: VideoShareService) async -> Bool {
         guard let expectedUserID = userID, !busy else { return false }
         busy = true; errorMessage = nil; defer { busy = false }
         do {
             let data = try await authenticateWeb(expectedUserID: expectedUserID)
             try acceptAuth(data)
             _ = try await request("/functions/v1/delete-account", method: "POST", object: [:])
+            do { try videoShare.clearLocalAccountData(for: expectedUserID) }
+            catch {
+                errorMessage = VideoShareError.userMessage(for: error)
+            }
             LocalProfile().savePhoto(userID: expectedUserID, defaults: defaults)
             await signOut(context: context)
             if let logs = try? context.fetch(FetchDescriptor<FocusSession>()) {

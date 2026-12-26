@@ -13,6 +13,7 @@ struct ReflectionView: View {
     @State private var rating: Int?
     @State private var saveError: String?
     @State private var step = 0
+    @State private var clipOrigin = 0
     private var hasClip: Bool { session.videoURL != nil || session.clipState == "creating" }
 
     var body: some View {
@@ -35,6 +36,10 @@ struct ReflectionView: View {
             .safeAreaBar(edge: .bottom, spacing: 0) {
                 VStack(spacing: 4) {
                     if step == 0 {
+                        if hasClip {
+                            Button { advance(to: 2) } label: { Label("Watch Clip", systemImage: "play.fill") }
+                                .buttonStyle(PrimaryButton()).accessibilityIdentifier("watchClipFirst")
+                        }
                         Button("See Score") { advance(to: 1) }.buttonStyle(PrimaryButton())
                             .disabled(rating == nil).accessibilityIdentifier("showFocusScore")
                         Button("Skip") { advance(to: 1) }.tapTarget().accessibilityIdentifier("skipRating")
@@ -44,13 +49,14 @@ struct ReflectionView: View {
                                 .buttonStyle(PrimaryButton()).accessibilityIdentifier("editReflectionClip")
                         } else {
                             Button("Done") { finishReflection(rating) }.buttonStyle(PrimaryButton())
+                                .accessibilityIdentifier("finishReflection")
                         }
                     }
                 }.padding(.horizontal, step < 2 ? Space.xl : 0).padding(.vertical, step < 2 ? 10 : 0).readableContent()
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    if step == 1 {
+                    if step == 1 || (step == 2 && clipOrigin == 0) {
                         Button("Feeling", systemImage: "chevron.left") { step = 0 }.accessibilityIdentifier("backToRating")
                     } else if step == 2 {
                         Button("Score", systemImage: "chevron.left") { step = 1 }.accessibilityIdentifier("backToScore")
@@ -58,7 +64,10 @@ struct ReflectionView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     // One Done at a time: the bottom button owns it when the score is the last step.
-                    if step != 1 || hasClip { Button("Done") { finishReflection(step == 2 ? session.selfRating : rating) } }
+                    if step != 1 || hasClip {
+                        Button("Done") { finishReflection(step == 2 ? session.selfRating : rating) }
+                            .accessibilityIdentifier("finishReflection")
+                    }
                 }
             }
         }.fologSheet().onAppear { rating = session.selfRating }
@@ -85,9 +94,9 @@ struct ReflectionView: View {
         VStack(spacing: Space.md) {
             Text("How did it go?").font(.title.bold()).accessibilityAddTraits(.isHeader)
             // At the largest sizes the track must stay on screen, so the big face gives way to a word.
-            if !typeSize.isAccessibilitySize { RatingFace(rating: rating) }
+            if !hasClip && !typeSize.isAccessibilitySize { RatingFace(rating: rating) }
             RatingPicker(rating: $rating).frame(maxWidth: 460)
-            if typeSize.isAccessibilitySize, let label = RatingScale.label(rating) {
+            if hasClip || typeSize.isAccessibilitySize, let label = RatingScale.label(rating) {
                 Text(label).font(.headline).accessibilityHidden(true)
             }
         }.frame(maxWidth: .infinity)
@@ -122,7 +131,11 @@ struct ReflectionView: View {
 
     private func advance(to next: Int) {
         session.selfRating = rating
-        do { try context.save(); step = next }
+        do {
+            try context.save()
+            if next == 2 { clipOrigin = step }
+            step = next
+        }
         catch { saveError = String(localized: "Couldn't save. Please try again.") }
     }
     private func finishReflection(_ value: Int?) {
@@ -187,6 +200,7 @@ struct RatingPicker: View {
                                 .foregroundStyle(selected ? Palette.onYellow : Palette.secondary)
                                 .frame(width: width, height: 60).contentShape(.rect)
                         }.buttonStyle(.plain)
+                            .accessibilityIdentifier("reflectionRating-\(value)")
                             .accessibilityLabel("Focus rating \(value) of 5").accessibilityValue(RatingScale.labels[value - 1])
                             .accessibilityAddTraits(selected ? .isSelected : [])
                     }
