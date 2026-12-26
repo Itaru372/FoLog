@@ -33,6 +33,12 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     private var failedRecording = false
     var recordingFailed: Bool { lock.lock(); defer { lock.unlock() }; return failedRecording }
     static let dimension = 512
+
+    override init() {
+        super.init()
+        session.automaticallyConfiguresApplicationAudioSession = false
+        session.configuresApplicationAudioSessionToMixWithOthers = true
+    }
     func beginRecording(id: UUID) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             queue.async {
@@ -109,6 +115,7 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
             }
         }
         let deviceID = device.uniqueID
+        await ClipAudioSession.shared.prepareAmbient()
         return await withCheckedContinuation { continuation in
             queue.async {
                 do {
@@ -117,6 +124,8 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
                         let input = try AVCaptureDeviceInput(device: device)
                         self.session.beginConfiguration()
                         self.session.sessionPreset = .medium
+                        self.session.automaticallyConfiguresApplicationAudioSession = false
+                        self.session.configuresApplicationAudioSessionToMixWithOthers = true
                         if self.session.isMultitaskingCameraAccessSupported {
                             self.session.isMultitaskingCameraAccessEnabled = true
                         }

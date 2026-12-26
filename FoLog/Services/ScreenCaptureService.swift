@@ -65,6 +65,7 @@ private final class LatestFrame: @unchecked Sendable {
         await pendingStop?.value
         guard self.receiver === receiver else { return false }
         stopping = nil
+        await ClipAudioSession.shared.prepareAmbient()
         let picker = SCContentSharingPicker.shared
         var configuration = SCContentSharingPickerConfiguration()
         configuration.showsMicrophoneControl = false
@@ -83,6 +84,9 @@ private final class LatestFrame: @unchecked Sendable {
         settings.width = max(1, Int(filter.contentRect.width * scale))
         settings.height = max(1, Int(filter.contentRect.height * scale))
         settings.capturesAudio = false
+        settings.excludesCurrentProcessAudio = true
+        await ClipAudioSession.shared.prepareAmbient()
+        guard self.receiver === receiver else { return false }
         let stream = SCStream(filter: filter, configuration: settings, delegate: receiver)
         do {
             try stream.addStreamOutput(receiver, type: .screen, sampleHandlerQueue: queue)

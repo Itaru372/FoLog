@@ -15,6 +15,7 @@ import SwiftData
         _videoShare = State(initialValue: VideoShareService(session: social))
         container = FoLogStore.container
         FocusSupportLevel.migrate()
+        Task { await ClipAudioSession.shared.prepareAmbient() }
     }
     var body: some Scene {
         WindowGroup {
