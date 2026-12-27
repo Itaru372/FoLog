@@ -274,6 +274,22 @@ def load_all_strings() -> list[dict[str, Any]]:
 
 
 DECISION_MODEL = "gemini-decision-2"
+JEV_HTTP_ERRORS = {
+    401: "API key rejected",
+    402: "daily spending limit reached; resets at 00:00 UTC",
+    403: "access forbidden",
+    404: "endpoint or model not found",
+    429: "rate limit reached",
+}
+
+
+class JudgmentUnavailable(RuntimeError):
+    pass
+
+
+def request_failure(exc: Exception) -> str:
+    status = getattr(getattr(exc, "response", None), "status_code", None)
+    return f"HTTP {status}" if status is not None else type(exc).__name__
 
 
 def approval_matches(record, item):
@@ -287,7 +303,7 @@ def gemini_judgment(session, state):
     if not key and path.is_file():
         key = path.read_text().strip()
     if not key:
-        raise RuntimeError("Jev unavailable. Set GEMINI_API_KEY or ~/.config/gemini/api_key")
+        raise JudgmentUnavailable("Missing API key. Set GEMINI_API_KEY or ~/.config/gemini/api_key")
     questions = {}
     for name, question in QUESTIONS.items():
         if question["type"] == "noul":
@@ -361,19 +377,39 @@ def judge_entry(
 
     t0 = time.perf_counter()
     data = None
+    jev_error = "" if model == DECISION_MODEL else "API key unavailable"
     for attempt in range(max_retries if api_key and model != DECISION_MODEL else 0):
         try:
             resp = session.post(JEV_ENDPOINT, headers=headers, json=body, timeout=30)
-            if resp.status_code in (401, 402, 403, 404, 429):
+            status = resp.status_code
+            if status in JEV_HTTP_ERRORS:
+                jev_error = f"HTTP {status}: {JEV_HTTP_ERRORS[status]}"
+            if status == 429:
+                retry_after = resp.headers.get("Retry-After", "")
+                if retry_after.isascii() and retry_after.isdecimal() and len(retry_after) <= 10:
+                    seconds = int(retry_after)
+                    jev_error += f" (Retry-After: {seconds}s)"
+                    if attempt + 1 < max_retries and seconds <= 10:
+                        time.sleep(seconds)
+                        continue
+                break
+            if status in JEV_HTTP_ERRORS:
                 break
             resp.raise_for_status()
             data = resp.json()
+            jev_error = "" if data is not None else "empty response"
             break
-        except (OSError, ValueError):
+        except (OSError, ValueError) as exc:
+            jev_error = request_failure(exc)
             if attempt + 1 < max_retries:
                 time.sleep(attempt + 1)
     if data is None:
-        data = gemini_judgment(session, body["state"])
+        try:
+            data = gemini_judgment(session, body["state"])
+        except (OSError, ValueError, KeyError, TypeError, JudgmentUnavailable) as exc:
+            reason = str(exc) if isinstance(exc, JudgmentUnavailable) else request_failure(exc)
+            prefix = f"Jev: {jev_error}. " if jev_error else ""
+            raise JudgmentUnavailable(f"{prefix}Gemini Decision 2: {reason}") from None
     latency_ms = int((time.perf_counter() - t0) * 1000)
     ans = data["answers"]
     ja_fit = float(ans["ja_youth_fit"]["noul"])
@@ -398,6 +434,7 @@ def judge_entry(
         "approved": ja_pass and en_pass,
         "latency_ms": latency_ms,
         "usage_input_tokens": int(data.get("usage", {}).get("input_tokens", 0)),
+        **({"jev_unavailable": jev_error} if jev_error else {}),
     }
 
 
@@ -563,6 +600,7 @@ def run_evaluation(
     except (RuntimeError, OSError):
         api_key = ""
     results: list[dict[str, Any]] = []
+    reported_jev_errors: set[str] = set()
     resolved_model = model
     if broadcaster:
         broadcaster.emit("init", {"total": len(items), "model": model, "round": round_label})
@@ -580,9 +618,13 @@ def run_evaluation(
             except Exception as exc:
                 if round_label != "Verify":
                     raise
-                status = getattr(getattr(exc, "response", None), "status_code", "")
-                print(f"Unavailable: {futs[fut]['id']} ({type(exc).__name__} {status})", flush=True)
+                reason = str(exc) if isinstance(exc, JudgmentUnavailable) else request_failure(exc)
+                print(f"Unavailable: {futs[fut]['id']} ({reason})", file=sys.stderr, flush=True)
                 continue
+            jev_error = res.get("jev_unavailable")
+            if jev_error and jev_error not in reported_jev_errors:
+                print(f"Jev unavailable ({jev_error}). Used Gemini Decision 2.", file=sys.stderr, flush=True)
+                reported_jev_errors.add(jev_error)
             if res.get("model") and res["model"] != model:
                 resolved_model = res["model"]
             if prior_by_id and res["id"] in prior_by_id:
