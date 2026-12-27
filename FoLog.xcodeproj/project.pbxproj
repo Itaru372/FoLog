@@ -552,11 +552,9 @@
 						TestTargetID = ACB3F6BC7A171AA1482AA5E4;
 					};
 					24122843CD4CCB045D66028B = {
-						DevelopmentTeam = [redacted];
 						ProvisioningStyle = Automatic;
 					};
 					ACB3F6BC7A171AA1482AA5E4 = {
-						DevelopmentTeam = [redacted];
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -744,7 +742,6 @@
 				CODE_SIGN_ENTITLEMENTS = FoLog/FoLog.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = [redacted];
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"\"Native\"",
@@ -778,7 +775,6 @@
 				CODE_SIGN_ENTITLEMENTS = FoLog/FoLog.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = [redacted];
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"\"Native\"",
@@ -906,7 +902,6 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = [redacted];
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FoLogWidgets/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1028,7 +1023,6 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = [redacted];
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FoLogWidgets/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
