@@ -524,11 +524,34 @@ final class ClipTests: XCTestCase {
         await session.worker.activate(owner: owner, sequence: 1)
         XCTAssertTrue(controller.events.isEmpty)
 
-        // A fresh playback request with a newer sequence (seq 3) is still allowed.
-        await session.worker.activate(owner: owner, sequence: 3)
+        // A fresh playback request has its own owner and a newer sequence.
+        await session.worker.activate(owner: UUID(), sequence: 3)
         XCTAssertEqual(controller.events, [
             .category(.playback, .moviePlayback, []),
             .active(true, [])
+        ])
+    }
+
+    @MainActor func testClipAudioSessionIgnoresLateCleanupFromPreviousPlaybackRequest() async {
+        let controller = AudioSessionSpy()
+        let session = ClipAudioSession(controller: controller, retryDelays: [])
+        let previousOwner = UUID()
+        let resumedOwner = UUID()
+
+        await session.activate(owner: previousOwner)
+        session.enqueueDeactivate(owner: previousOwner)
+        await session.activate(owner: resumedOwner)
+        controller.reset()
+
+        let staleCleanup = await session.deactivate(owner: previousOwner)
+        XCTAssertFalse(staleCleanup)
+        XCTAssertTrue(controller.events.isEmpty)
+
+        let resumedCleanup = await session.deactivate(owner: resumedOwner)
+        XCTAssertTrue(resumedCleanup)
+        XCTAssertEqual(controller.events, [
+            .active(false, .notifyOthersOnDeactivation),
+            .category(.ambient, .default, [])
         ])
     }
 

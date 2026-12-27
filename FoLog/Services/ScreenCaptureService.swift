@@ -66,6 +66,7 @@ private final class LatestFrame: @unchecked Sendable {
         guard self.receiver === receiver else { return false }
         stopping = nil
         await ClipAudioSession.shared.prepareAmbient()
+        guard self.receiver === receiver else { return false }
         let picker = SCContentSharingPicker.shared
         var configuration = SCContentSharingPickerConfiguration()
         configuration.showsMicrophoneControl = false
