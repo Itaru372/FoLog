@@ -1,5 +1,5 @@
 {
-  "model": "gemini-decision-2",
+  "model": "jev-1.16.0",
   "thresholds": {
     "youth_fit": 0.65,
     "youth_score": 2.2
@@ -797,6 +797,15 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::Breaks don’t count toward study time.": {
+      "hash": "5812d5061afd23bc2ffa183a",
+      "ja_youth_fit": 0.92,
+      "ja_youth_score": 3.18,
+      "en_youth_fit": 0.87,
+      "en_youth_score": 2.33,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::Camera AI works on a physical device. Only the timer is available in Simulator.": {
       "hash": "fdb301cc975957f0f1174c59",
       "ja_youth_fit": 0.82,
@@ -974,6 +983,15 @@
       "ja_youth_score": 2.49,
       "en_youth_fit": 0.67,
       "en_youth_score": 3.31,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Checked time": {
+      "hash": "222a4e1b24b298a98f349496",
+      "ja_youth_fit": 0.79,
+      "ja_youth_score": 3.07,
+      "en_youth_fit": 0.92,
+      "en_youth_score": 3.38,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -1850,6 +1868,15 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::Dim display": {
+      "hash": "81722462d55ff5c08024f135",
+      "ja_youth_fit": 0.81,
+      "ja_youth_score": 2.71,
+      "en_youth_fit": 0.8,
+      "en_youth_score": 2.56,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::Done": {
       "hash": "c25a65601f302849800cc7ea",
       "ja_youth_fit": 0.82,
@@ -2211,11 +2238,11 @@
       "exempt": false
     },
     "FoLog/Resources/Localizable.xcstrings::Focus rating %lld of 5": {
-      "hash": "9f401d2434525dd0e24ecab3",
-      "ja_youth_fit": 0.93,
-      "ja_youth_score": 3.11,
-      "en_youth_fit": 0.91,
-      "en_youth_score": 3.13,
+      "hash": "019d1933ec18e4b7b0ebdac0",
+      "ja_youth_fit": 0.75,
+      "ja_youth_score": 2.82,
+      "en_youth_fit": 0.96,
+      "en_youth_score": 3.26,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -2364,11 +2391,11 @@
       "exempt": false
     },
     "FoLog/Resources/Localizable.xcstrings::Friends only see your time and subject. Videos and scores aren't sent.": {
-      "hash": "bd45edb4253c38a1a73083e4",
-      "ja_youth_fit": 0.85,
-      "ja_youth_score": 2.71,
-      "en_youth_fit": 0.88,
-      "en_youth_score": 2.8,
+      "hash": "2d13efc686e91d282a46bdd6",
+      "ja_youth_fit": 0.93,
+      "ja_youth_score": 3.18,
+      "en_youth_fit": 0.95,
+      "en_youth_score": 3.21,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -2678,6 +2705,15 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::How focused did you feel?": {
+      "hash": "a341b6e1e7b687e3f6b221c8",
+      "ja_youth_fit": 0.96,
+      "ja_youth_score": 3.23,
+      "en_youth_fit": 0.96,
+      "en_youth_score": 3.03,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::How it felt": {
       "hash": "b547b55cb0ebd874e0c8d9a9",
       "ja_youth_fit": 0.97,
@@ -2954,6 +2990,15 @@
       "ja_youth_score": 2.75,
       "en_youth_fit": 0.71,
       "en_youth_score": 2.69,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Longest day": {
+      "hash": "c650ffa8faae9c0437de27c6",
+      "ja_youth_fit": 0.85,
+      "ja_youth_score": 2.93,
+      "en_youth_fit": 0.82,
+      "en_youth_score": 2.8,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -3758,6 +3803,15 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::Previous 7 days": {
+      "hash": "8becbfd7f11a859bead881d5",
+      "ja_youth_fit": 0.81,
+      "ja_youth_score": 2.63,
+      "en_youth_fit": 0.88,
+      "en_youth_score": 2.53,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::Previous page": {
       "hash": "2f26cf2575aa307cdbce8515",
       "ja_youth_fit": 0.96,
@@ -4433,6 +4487,15 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::Sent videos": {
+      "hash": "d66fd5d256943ca182954dd8",
+      "ja_youth_fit": 0.89,
+      "ja_youth_score": 2.99,
+      "en_youth_fit": 0.93,
+      "en_youth_score": 2.85,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::Set a timer and point your device at your desk.": {
       "hash": "239e38f7885dd3926d47b7fe",
       "ja_youth_fit": 0.87,
@@ -5072,6 +5135,15 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "FoLog/Resources/Localizable.xcstrings::Time saved. The timer stops until you resume.": {
+      "hash": "d0a3839402d1c5c3968c3093",
+      "ja_youth_fit": 0.85,
+      "ja_youth_score": 2.89,
+      "en_youth_fit": 0.84,
+      "en_youth_score": 2.43,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
     "FoLog/Resources/Localizable.xcstrings::Time's Up": {
       "hash": "d058edaa75e33130c414a230",
       "ja_youth_fit": 0.87,
@@ -5150,6 +5222,15 @@
       "ja_youth_score": 2.62,
       "en_youth_fit": 0.82,
       "en_youth_score": 2.6,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Top subject": {
+      "hash": "e5b05e49b779edd504151f77",
+      "ja_youth_fit": 0.76,
+      "ja_youth_score": 2.73,
+      "en_youth_fit": 0.86,
+      "en_youth_score": 2.71,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -5447,6 +5528,15 @@
       "ja_youth_score": 2.59,
       "en_youth_fit": 0.83,
       "en_youth_score": 2.85,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "FoLog/Resources/Localizable.xcstrings::Watch your week": {
+      "hash": "29688b32135bcbed6bee2eb5",
+      "ja_youth_fit": 0.91,
+      "ja_youth_score": 3.02,
+      "en_youth_fit": 0.89,
+      "en_youth_score": 2.97,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -6036,20 +6126,20 @@
       "exempt": false
     },
     "FoLog/Resources/Localizable.xcstrings::support.faqScoreBody": {
-      "hash": "dd73d80973c059b0f1af3f0d",
-      "ja_youth_fit": 0.83,
-      "ja_youth_score": 2.94,
-      "en_youth_fit": 0.89,
-      "en_youth_score": 2.71,
+      "hash": "15ee57582ec1a47d658e3c67",
+      "ja_youth_fit": 0.75,
+      "ja_youth_score": 2.93,
+      "en_youth_fit": 0.8,
+      "en_youth_score": 2.46,
       "model": "jev-1.16.0",
       "exempt": false
     },
     "FoLog/Resources/Localizable.xcstrings::support.faqScoreTitle": {
-      "hash": "6f3979a513f125934a7966cf",
+      "hash": "25a8054d5b94485bf15edde5",
       "ja_youth_fit": 0.88,
-      "ja_youth_score": 2.67,
-      "en_youth_fit": 0.86,
-      "en_youth_score": 2.55,
+      "ja_youth_score": 2.85,
+      "en_youth_fit": 0.96,
+      "en_youth_score": 3.02,
       "model": "jev-1.16.0",
       "exempt": false
     },

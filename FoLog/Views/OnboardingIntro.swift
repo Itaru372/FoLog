@@ -390,7 +390,11 @@ private struct IntroFilm: View {
     private var card: some View {
         // Square while it is the whole screen, whatever the corners of the device.
         let radius = blend(0, 26, ramp(printing, 0, 0.35))
-        return photo
+        return Color.clear
+            .overlay {
+                photo
+                if !reduceMotion && leaving < 1 { DeskLoop(playing: moving && opened) }
+            }
             .frame(width: blend(size.width, print.width, printing), height: blend(size.height, print.height, printing))
             .overlay { shade.opacity(1 - ramp(printing, 0, 0.5)) }
             .clipShape(.rect(cornerRadius: radius))

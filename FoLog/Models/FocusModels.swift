@@ -437,6 +437,11 @@ struct FocusSummary {
     // Whole-session percentage: pauses and breaks are already excluded by FocusClock.
     var focusPercent: Int? { judged > 0 && elapsed > 0 ? Int((focused / elapsed * 100).rounded()) : nil }
     var assessedPercent: Int? { judged > 0 ? Int((focused / judged * 100).rounded()) : nil }
+    // All user-facing focus estimates share one denominator and exclude self-ratings.
+    var displayedFocusPercent: Int? {
+        guard canScore, let assessedPercent else { return nil }
+        return FocusScoreAvailability.roundForDisplay(assessedPercent)
+    }
     var coveragePercent: Int { Int((coverage * 100).rounded()) }
     var canScore: Bool { judged >= 30 && coverage >= 0.5 }
     init(spans: [FocusSpan], elapsed: Double) {

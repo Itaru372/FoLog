@@ -32,11 +32,87 @@ final class DesignCaptureUITests: XCTestCase {
         springboard.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
     }
 
+    func testAdaptiveStudyFlow() {
+        let base = ["--ui-test", "--design-preview", "--reset-controls",
+                    "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        var app = launch(base)
+        XCTAssertTrue(app.buttons["dailyClip"].waitForExistence(timeout: 15))
+        sleep(1); shot("en-home")
+        app.terminate()
+        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app = launch(base + large)
+        XCTAssertTrue(app.buttons["modeTimer"].waitForExistence(timeout: 15))
+        sleep(1); shot("en-home-large")
+        app.buttons["modeTimer"].tap()
+        app.buttons["startFocus"].tap()
+        XCTAssertTrue(app.staticTexts["focusTimer"].waitForExistence(timeout: 10))
+        app.buttons["focusPauseResume"].tap()
+        XCTAssertTrue(app.buttons["startBreak"].waitForExistence(timeout: 5))
+        sleep(1); shot("en-pause-large")
+        app.buttons["finishFocus"].tap()
+        app.buttons["Save & End"].tap()
+        XCTAssertTrue(app.buttons["finishReflection"].waitForExistence(timeout: 10))
+        sleep(1); shot("en-finished-large")
+        let rating = app.buttons["reflectionRating-4"]
+        for _ in 0..<3 where !rating.isHittable { app.swipeUp() }
+        rating.tap()
+        XCTAssertTrue(rating.isSelected)
+        XCTAssertTrue(app.buttons["finishReflection"].isHittable)
+        app.buttons["finishReflection"].tap()
+        XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 5))
+        app.terminate()
+        app = launch(base + ["--design-reflection"])
+        XCTAssertTrue(app.buttons["watchClipFirst"].waitForExistence(timeout: 15))
+        sleep(1); shot("en-reflection")
+        app.buttons["watchClipFirst"].tap()
+        XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
+        app.buttons["backToRating"].tap()
+        XCTAssertTrue(app.buttons["watchClipFirst"].waitForExistence(timeout: 5))
+    }
+
+    func testStudyFlow() {
+        let base = ["--ui-test", "--reset-controls"]
+        var app = launch(base)
+        XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 15))
+        sleep(1); shot("01-intro")
+        app.buttons["finishOnboarding"].tap()
+        XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 8))
+        sleep(1); shot("02-new-home")
+        app.terminate()
+        app = launch(base + ["--design-preview"])
+        XCTAssertTrue(app.buttons["dailyClip"].waitForExistence(timeout: 15))
+        sleep(1); shot("03-home")
+        app.buttons["modeTimer"].tap()
+        app.buttons["focusDuration50"].tap()
+        sleep(1); shot("04-timer-home")
+        app.buttons["startFocus"].tap()
+        XCTAssertTrue(app.staticTexts["focusTimer"].waitForExistence(timeout: 10))
+        sleep(2); shot("05-timer")
+        app.buttons["dimDisplay"].tap()
+        sleep(1); shot("06-dim")
+        app.buttons["focusPauseResume"].tap()
+        sleep(1); shot("07-paused")
+        app.buttons["startBreak"].tap()
+        sleep(1); shot("08-break")
+        app.buttons["finishFocus"].tap()
+        app.buttons["保存して終了"].tap()
+        sleep(2); shot("09-time-saved")
+        app.buttons["finishReflection"].tap()
+        app.tabButton("ログ").tap()
+        sleep(1); shot("10-logs")
+        app.buttons["playWeek"].tap()
+        sleep(2); shot("11-week")
+        app.terminate()
+        app = launch(base + ["--design-preview", "--design-friends", "--design-cards"])
+        XCTAssertTrue(app.buttons["addFriend"].waitForExistence(timeout: 15))
+        sleep(1); shot("12-friends")
+    }
+
     // MARK: After a session
 
     func testReflection() {
         let app = launch(["--ui-test", "--design-preview", "--reset-controls", "--design-reflection"])
-        let rating = app.buttons["集中の実感 4、5段階中"]
+        let rating = app.buttons["reflectionRating-4"]
         XCTAssertTrue(rating.waitForExistence(timeout: 15))
         sleep(1); shot("reflection-1-empty")
         rating.tap(); sleep(1); shot("reflection-2-rated")
@@ -51,7 +127,7 @@ final class DesignCaptureUITests: XCTestCase {
         let base = ["--ui-test", "--design-preview", "--reset-controls", "--design-reflection", "--design-no-ai"]
         for loading in [false, true] {
             let app = launch(base + (loading ? ["--design-ai-downloading"] : []))
-            let rating = app.buttons["集中の実感 4、5段階中"]
+            let rating = app.buttons["reflectionRating-4"]
             XCTAssertTrue(rating.waitForExistence(timeout: 15))
             rating.tap()
             app.buttons["showFocusScore"].tap()
@@ -93,14 +169,14 @@ final class DesignCaptureUITests: XCTestCase {
     func testLargestText() {
         let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         var app = launch(["--ui-test", "--design-preview", "--reset-controls", "--design-reflection"] + large)
-        let rating = app.buttons["集中の実感 4、5段階中"]
+        let rating = app.buttons["reflectionRating-4"]
         XCTAssertTrue(rating.waitForExistence(timeout: 15))
         sleep(1); shot("large-1-reflection")
         for _ in 0..<6 where !rating.isHittable { app.swipeUp() }
         shot("large-2-reflection-scrolled")
         rating.tap(); sleep(1); shot("large-3-reflection-rated")
         app.buttons["showFocusScore"].tap(); sleep(2); shot("large-4-score")
-        app.buttons["完了"].firstMatch.tap(); sleep(1)
+        app.buttons["finishReflection"].firstMatch.tap(); sleep(1)
         app.tabButton("ログ").tap(); sleep(1); shot("large-5-logs")
         app.swipeUp(); sleep(1); shot("large-6-logs-lower")
         app.swipeDown(); sleep(1)
@@ -151,7 +227,7 @@ final class DesignCaptureUITests: XCTestCase {
         app.terminate()
 
         app = launch(["--ui-test", "--design-preview", "--reset-controls", "--design-reflection", "--design-reflection-english"])
-        let rating = app.buttons["集中の実感 4、5段階中"]
+        let rating = app.buttons["reflectionRating-4"]
         XCTAssertTrue(rating.waitForExistence(timeout: 15))
         rating.tap(); sleep(1)
         app.buttons["showFocusScore"].tap(); sleep(2); shot("promo-score-english")
@@ -192,7 +268,7 @@ final class DesignCaptureUITests: XCTestCase {
     func testSignIn() {
         let app = launch(["--ui-test", "-onboarded", "YES"])
         if app.buttons["finishOnboarding"].waitForExistence(timeout: 8) {
-            for step in ["finishOnboarding", "onboardingSkip", "onboardingSkip", "onboardingNext", "onboardingNext", "onboardingStart"] { app.buttons[step].tap() }
+            app.buttons["finishOnboarding"].tap()
         }
         app.tabButton("友だち").tap()
         sleep(2); shot("signin-1")
@@ -224,7 +300,7 @@ final class DesignCaptureUITests: XCTestCase {
         sleep(1); shot("welcome-1-shoot")
         sample.tap(); sleep(1); shot("welcome-2-keep")
         sample.tap(); sleep(1); shot("welcome-3-friends")
-        app.buttons["finishOnboarding"].tap(); sleep(1); shot("welcome-4-name")
+        app.buttons["onboardingSetup"].tap(); sleep(1); shot("welcome-4-name")
         // A name kept from an earlier run is cleared from its end before typing.
         let name = app.textFields["onboardingName"]
         name.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
@@ -269,7 +345,7 @@ final class DesignCaptureUITests: XCTestCase {
         // A step is put off when nothing is entered yet, and moved on from when a name was kept from an earlier run.
         let skip = app.buttons["onboardingSkip"], next = app.buttons["onboardingNext"]
         sleep(3); shot("welcome-large-1-intro")
-        app.buttons["finishOnboarding"].tap(); sleep(1); shot("welcome-large-2-name")
+        app.buttons["onboardingSetup"].tap(); sleep(1); shot("welcome-large-2-name")
         app.swipeUp(); sleep(1); shot("welcome-large-3-name-lower")
         (skip.exists ? skip : next).tap(); sleep(2); shot("welcome-large-4-ai")
         app.swipeUp(); sleep(1); shot("welcome-large-5-ai-lower")
@@ -291,7 +367,7 @@ final class DesignCaptureUITests: XCTestCase {
         sleep(1); shot("welcome-landscape-1-shoot")
         sample.tap(); sleep(1); shot("welcome-landscape-2-keep")
         sample.tap(); sleep(1); shot("welcome-landscape-3-friends")
-        app.buttons["finishOnboarding"].tap(); sleep(1); shot("welcome-landscape-4-name")
+        app.buttons["onboardingSetup"].tap(); sleep(1); shot("welcome-landscape-4-name")
         (skip.exists ? skip : next).tap(); sleep(2); shot("welcome-landscape-5-ai")
         (skip.exists ? skip : next).tap(); sleep(1); shot("welcome-landscape-5b-support")
         next.tap(); sleep(1); shot("welcome-landscape-6-goal")
@@ -328,8 +404,9 @@ final class DesignCaptureUITests: XCTestCase {
         app.activate()
         let resume = app.buttons["focusPauseResume"]
         XCTAssertTrue(resume.waitForExistence(timeout: 5)); resume.tap()
-        XCTAssertTrue(app.buttons["休憩を始める"].waitForExistence(timeout: 5))
-        app.buttons["休憩を始める"].tap()
+        XCTAssertTrue(app.buttons["一時停止"].waitForExistence(timeout: 5)); resume.tap()
+        XCTAssertTrue(app.buttons["startBreak"].waitForExistence(timeout: 5))
+        app.buttons["startBreak"].tap()
         // Long enough for the break's ticks to visibly advance on their own.
         XCUIDevice.shared.press(.home)
         sleep(40)
@@ -378,7 +455,7 @@ final class DesignCaptureUITests: XCTestCase {
             app.terminate()
 
             app = launch(preview + ["--design-reflection"])
-            let rating = app.buttons[isJa ? "集中の実感 4、5段階中" : "Focus rating 4 of 5"]
+            let rating = app.buttons["reflectionRating-4"]
             XCTAssertTrue(rating.waitForExistence(timeout: 15))
             rating.tap(); sleep(1); shot("loc-\(lang)-4-reflection")
             app.buttons["showFocusScore"].tap(); sleep(2); shot("loc-\(lang)-5-score")
@@ -456,7 +533,7 @@ final class DesignCaptureUITests: XCTestCase {
 
             // 3. Reflection (Rating -> Score -> Clip)
             app = launch(preview + ["--design-reflection"])
-            let rating = app.buttons["集中の実感 4、5段階中"]
+            let rating = app.buttons["reflectionRating-4"]
             XCTAssertTrue(rating.waitForExistence(timeout: 15))
             rating.tap()
             sleep(1); shot("ipad-\(tag)-08-reflection-rating")

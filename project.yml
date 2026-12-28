@@ -30,6 +30,8 @@ targets:
     sources:
       - path: FoLog
         excludes: ['Resources/Models']
+      - path: web/landing/assets/desk-loop.mp4
+        buildPhase: resources
       - path: Native/LFMBridge/LFMNativeEngine.mm
     settings:
       base:

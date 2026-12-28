@@ -35,8 +35,8 @@ struct FriendsView: View {
                             AdaptiveColumns(width: geometry.size.width) {
                                 VStack(alignment: .leading, spacing: 28) {
                                     nowStage
-                                    if videoShare.hasVisibleShares { FriendsVideoStrip().transition(.opacity) }
                                     groups
+                                    if videoShare.hasVisibleShares { FriendsVideoStrip().transition(.opacity) }
                                 }
                                     .frame(maxWidth: .infinity, alignment: .topLeading)
                                     .animation(reduceMotion ? nil : SocialDialogMotion.selection, value: videoShare.hasVisibleShares)
@@ -90,7 +90,7 @@ struct FriendsView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Now").font(.system(.title2, design: .rounded, weight: .black))
                 if !active.isEmpty {
-                    Text("\(active.count) active").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.7))
+                    Text("\(active.count) active").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.92))
                 }
                 Spacer(minLength: Space.xs)
                 if !social.friends.isEmpty {
@@ -98,7 +98,7 @@ struct FriendsView: View {
                         HStack(spacing: 4) {
                             Text("\(social.friends.count) friends").lineLimit(1).fixedSize()
                             Image(systemName: "chevron.right").font(.caption2.bold())
-                        }.font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.8)).tapTarget()
+                        }.font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.94)).tapTarget()
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     }.accessibilityIdentifier("friendList")
                 }
@@ -114,7 +114,7 @@ struct FriendsView: View {
                             .overlay(Circle().strokeBorder(Palette.cobalt, lineWidth: 2)).opacity(0.75)
                     }
                 }.accessibilityHidden(true).padding(.top, Space.xs)
-                Text("No one is focusing right now").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.75))
+                Text("No one is focusing right now").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.92))
             } else {
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: Space.md) {

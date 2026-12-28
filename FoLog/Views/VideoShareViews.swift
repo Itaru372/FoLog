@@ -223,6 +223,7 @@ struct FriendsVideoStrip: View {
     @State private var pending: IncomingVideoShare?
     @State private var opening: UUID?
     @State private var playing: ReceivedVideoClip?
+    @State private var showSent = false
     @State private var cancelling: OutgoingVideoShare?
     @State private var error: String?
     @State private var openedFeedback = 0
@@ -252,8 +253,15 @@ struct FriendsVideoStrip: View {
                     }
                     .scrollIndicators(.hidden).scrollClipDisabled()
                 }
-                ForEach(videoShare.outgoingShares) { share in
-                    pendingRow(share, now: context.date)
+                if !videoShare.outgoingShares.isEmpty {
+                    DisclosureGroup(isExpanded: $showSent) {
+                        ForEach(videoShare.outgoingShares) { share in
+                            pendingRow(share, now: context.date)
+                        }
+                    } label: {
+                        Label("Sent videos", systemImage: "paperplane").font(.subheadline.bold())
+                            .foregroundStyle(Palette.supportingText).frame(minHeight: 44)
+                    }.accessibilityIdentifier("sentVideos")
                 }
                 if let error {
                     Text(error).font(.footnote).foregroundStyle(Palette.secondary)
@@ -386,7 +394,7 @@ struct FriendsVideoStrip: View {
             }
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(displayName.isEmpty ? String(localized: "Waiting to be opened") : String(localized: "Waiting for \(displayName)"))
+                Text(displayName.isEmpty ? String(localized: "Sent") : displayName)
                     .font(.subheadline.weight(.semibold)).lineLimit(1)
                 Text(VideoShareCopy.remaining(until: share.expires_at, now: now))
                     .font(.caption).foregroundStyle(Palette.secondary).monospacedDigit()

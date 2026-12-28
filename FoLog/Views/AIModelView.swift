@@ -9,7 +9,7 @@ struct AIModelView: View {
                 Label(installer.installed ? String(localized: "Downloaded") : installer.downloading ? String(localized: "Downloading") : String(localized: "Not downloaded"),
                       systemImage: "viewfinder")
                     .font(.subheadline.bold()).foregroundStyle(.white.opacity(0.86))
-                Text("Auto-track focus score and subject")
+                Text("AI tags your subject and activity as you film.")
                     .font(.system(.title2, design: .rounded, weight: .black))
                 ModelDownloadControl().padding(.top, Space.md)
             }.padding(Space.lg).readableContent()

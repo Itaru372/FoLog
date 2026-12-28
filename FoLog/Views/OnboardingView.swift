@@ -13,7 +13,7 @@ enum OnboardingStep: Int, CaseIterable {
     #endif
 }
 
-// First launch in one take on the stage: what FoLog does, four small choices, then out through the shutter.
+// First launch in one take on the stage: go straight to the shutter or open optional setup.
 // The yellow button never moves; only what it says changes.
 struct OnboardingView: View {
     var includesSetup = false
@@ -54,7 +54,7 @@ struct OnboardingView: View {
     }
     private var dockTitle: String {
         switch step {
-        case .intro: includesSetup ? String(localized: "Next") : String(localized: "Close")
+        case .intro: includesSetup ? String(localized: "Get Started") : String(localized: "Close")
         case .ready: String(localized: "Get Started")
         default: skipping ? String(localized: "Later") : String(localized: "Next")
         }
@@ -138,8 +138,9 @@ struct OnboardingView: View {
                     }.transition(.opacity)
                     Spacer(minLength: 0)
                     if includesSetup {
-                        Button("Skip") { prepareHome(); launch() }
-                            .buttonStyle(.glass).accessibilityIdentifier("skipSetup")
+                        Button("Settings", systemImage: "slider.horizontal.3") { go(.name) }
+                            .labelStyle(.iconOnly).buttonStyle(.glass).controlSize(.large)
+                            .accessibilityIdentifier("onboardingSetup")
                     }
                     Button { paused.toggle() } label: {
                         Image(systemName: paused ? "play.fill" : "pause.fill").font(.footnote.bold())
@@ -224,7 +225,13 @@ struct OnboardingView: View {
     private func advance() {
         switch step {
         case .intro:
-            if includesSetup { go(.name) } else { done() }
+            guard includesSetup else { done(); return }
+            // A quick start must not request screen sharing or reminders by default.
+            if UserDefaults.standard.object(forKey: FocusSupportLevel.key) == nil {
+                UserDefaults.standard.set(FocusSupportLevel.off.rawValue, forKey: FocusSupportLevel.key)
+            }
+            prepareHome()
+            launch()
         case .name:
             saveName()
         case .model:

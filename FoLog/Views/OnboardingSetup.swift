@@ -208,11 +208,11 @@ struct OnboardingModelStep: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
-        OnboardingStepLayout(title: "Score & Subjects", detail: "AI tags your subject and activity as you film.") {
+        OnboardingStepLayout(title: "AI Auto-Tag", detail: "AI tags your subject and activity as you film.") {
             VStack(spacing: verticalSizeClass == .compact ? Space.sm : Space.lg) {
                 ModelViewfinder()
                 ModelDownloadControl(identifier: "onboardingDownload",
-                                     idleNote: "Download to unlock focus scores. Wi-Fi recommended.")
+                                     idleNote: "Wi-Fi recommended")
             }
             .frame(maxWidth: 420)
         }

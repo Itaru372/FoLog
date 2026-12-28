@@ -39,47 +39,49 @@ struct TodayView: View {
     }
 
     var body: some View {
-        TodayStage(day: day, goalMinutes: max(1, dailyGoal), pendingSessionID: pendingSessionID,
-                   animationID: revealProgress && scenePhase == .active ? pendingSessionID : nil,
-                   zoom: zoom, onRevealed: onProgressRevealed)
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { stageSize = $0 }
-            .safeAreaInset(edge: .bottom, spacing: 0) { dock }
-            .background {
-                StageField(animated: focus.active == nil)
-                    .clipShape(.rect(topLeadingRadius: Radius.stage, topTrailingRadius: Radius.stage))
-                    .ignoresSafeArea(edges: [.bottom, .horizontal])
+        VStack(spacing: 0) {
+            TodayStage(minutes: $minutes, cameraEnabled: cameraEnabled, day: day, goalMinutes: max(1, dailyGoal),
+                       pendingSessionID: pendingSessionID, animationID: revealProgress && scenePhase == .active ? pendingSessionID : nil,
+                       zoom: zoom, onRevealed: onProgressRevealed)
+            dock
+        }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { stageSize = $0 }
+        .background {
+            StageField(animated: focus.active == nil)
+                .clipShape(.rect(topLeadingRadius: Radius.stage, topTrailingRadius: Radius.stage))
+                .ignoresSafeArea(edges: [.bottom, .horizontal])
+        }
+        // The stage keeps white ink and dark glass in both appearances.
+        .environment(\.colorScheme, .dark)
+        .background(Palette.background)
+        .navigationDestination(for: HomeRoute.self) { route in
+            switch route {
+            case .todayClips(let date):
+                DayClipView(day: date).navigationTransition(.zoom(sourceID: route, in: zoom))
             }
-            // The stage keeps white ink and dark glass in both appearances.
-            .environment(\.colorScheme, .dark)
-            .background(Palette.background)
-            .navigationDestination(for: HomeRoute.self) { route in
-                switch route {
-                case .todayClips(let date):
-                    DayClipView(day: date).navigationTransition(.zoom(sourceID: route, in: zoom))
-                }
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Text("FoLog").font(.system(.title2, design: .rounded, weight: .black)).tracking(-1)
+                    .foregroundStyle(Palette.interactive).fixedSize()
+                    .accessibilityAddTraits(.isHeader)
+            }.sharedBackgroundVisibility(.hidden)
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button("Schedules", systemImage: "calendar") { showSchedules = true }
+                Button("Settings", systemImage: "person.crop.circle") { showSettings = true }
             }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Text("FoLog").font(.system(.title2, design: .rounded, weight: .black)).tracking(-1)
-                        .foregroundStyle(Palette.interactive).fixedSize()
-                        .accessibilityAddTraits(.isHeader)
-                }.sharedBackgroundVisibility(.hidden)
-                ToolbarItemGroup(placement: .primaryAction) {
-                    Button("Schedules", systemImage: "calendar") { showSchedules = true }
-                    Button("Settings", systemImage: "person.crop.circle") { showSettings = true }
-                }
-            }
-            .toolbarTitleDisplayMode(.inline)
-            .toolbarColorScheme(horizontalSizeClass == .compact ? .dark : nil, for: .tabBar)
-            .toolbarVisibility(path.isEmpty ? .visible : .hidden, for: .tabBar)
-            .sheet(isPresented: $showSettings) { SettingsView().fologSheet() }
-            .sheet(isPresented: $showSchedules) { SchedulesView(service: scheduleService) }
-            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
-                day = Calendar.current.startOfDay(for: .now)
-            }
-            .onChange(of: scenePhase, initial: true) { _, phase in
-                if phase == .active { day = Calendar.current.startOfDay(for: .now) }
-            }
+        }
+        .toolbarTitleDisplayMode(.inline)
+        .toolbarColorScheme(horizontalSizeClass == .compact ? .dark : nil, for: .tabBar)
+        .toolbarVisibility(path.isEmpty ? .visible : .hidden, for: .tabBar)
+        .sheet(isPresented: $showSettings) { SettingsView().fologSheet() }
+        .sheet(isPresented: $showSchedules) { SchedulesView(service: scheduleService) }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            day = Calendar.current.startOfDay(for: .now)
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active { day = Calendar.current.startOfDay(for: .now) }
+        }
     }
 
     // The lens and the shutter float over the stage as one glass group.
@@ -89,17 +91,22 @@ struct TodayView: View {
                 ? AnyLayout(HStackLayout(spacing: horizontalSizeClass == .regular ? Space.md : Space.sm))
                 : AnyLayout(VStackLayout(spacing: Space.sm))
             layout {
-                FocusDurationPicker(minutes: $minutes, height: isWideLandscape ? 60 : 56)
+                VStack(spacing: 10) {
+                    recordingMode
+                    FocusDurationPicker(minutes: $minutes, height: isWideLandscape ? 48 : 56)
+                        .frame(maxWidth: .infinity)
+                }.frame(maxWidth: .infinity)
                 Button {
                     startSession()
                 } label: {
                     HStack(spacing: 10) {
                         if starting { ProgressView().tint(Palette.onYellow) }
                         else { Image(systemName: cameraEnabled ? "video.fill" : "timer") }
-                        Text(typeSize.isAccessibilitySize ? verb : String(localized: "\(verb) · \(DurationCopy.minutes(minutes))"))
+                        Text(verb)
                             .lineLimit(1).contentTransition(.numericText())
                     }
                 }.buttonStyle(ShutterButton())
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     .matchedTransitionSource(id: "shutter", in: shutter)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { shutterFrame = $0 }
                     .disabled(starting)
@@ -110,6 +117,32 @@ struct TodayView: View {
         .padding(.top, Space.xs)
         .padding(.bottom, horizontalSizeClass == .regular ? Space.lg : Space.sm)
         .readableContent(maxWidth: stageMaxWidth)
+    }
+
+    private var recordingMode: some View {
+        HStack(spacing: 0) {
+            ForEach([true, false], id: \.self) { video in
+                let selected = cameraEnabled == video
+                let name = video ? String(localized: "With video") : String(localized: "Timer only")
+                Button { cameraEnabled = video } label: {
+                    HStack(spacing: 6) {
+                        if !typeSize.isAccessibilitySize { Image(systemName: video ? "video.fill" : "timer") }
+                        Text(name).lineLimit(2).minimumScaleFactor(0.75)
+                    }
+                    .font(.subheadline.bold())
+                    .foregroundStyle(selected ? Palette.night : Color.white)
+                    .padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 44)
+                    .background { if selected { Capsule().fill(.white) } }
+                    .contentShape(.capsule)
+                }
+                .buttonStyle(.plain).accessibilityLabel(name)
+                .accessibilityIdentifier(video ? "modeVideo" : "modeTimer")
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }.dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .padding(3).background(.black.opacity(0.22), in: Capsule())
+            .sensoryFeedback(.selection, trigger: cameraEnabled)
+            .disabled(starting)
     }
 
     private func startSession() {
@@ -127,6 +160,8 @@ struct TodayView: View {
 
 // Only today's finished sessions feed the stage, so an older log never redraws it.
 private struct TodayStage: View {
+    @Binding var minutes: Int
+    let cameraEnabled: Bool
     let day: Date
     let goalMinutes: Int
     let pendingSessionID: UUID?
@@ -138,8 +173,9 @@ private struct TodayStage: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(day: Date, goalMinutes: Int, pendingSessionID: UUID?, animationID: UUID?, zoom: Namespace.ID,
+    init(minutes: Binding<Int>, cameraEnabled: Bool, day: Date, goalMinutes: Int, pendingSessionID: UUID?, animationID: UUID?, zoom: Namespace.ID,
          onRevealed: @escaping (UUID) -> Void) {
+        self._minutes = minutes; self.cameraEnabled = cameraEnabled
         self.day = day; self.goalMinutes = goalMinutes; self.pendingSessionID = pendingSessionID
         self.animationID = animationID; self.zoom = zoom; self.onRevealed = onRevealed
         let end = Calendar.current.date(byAdding: .day, value: 1, to: day) ?? day.addingTimeInterval(86_400)
@@ -155,62 +191,41 @@ private struct TodayStage: View {
         let pendingSeconds = sessions.first { $0.id == pendingSessionID }?.activeSeconds ?? 0
         let compact = verticalSizeClass == .compact
         let regular = horizontalSizeClass == .regular
+        let summary = HStack(spacing: Space.lg) {
+            TodayCounter(totalSeconds: totalSeconds, goalMinutes: goalMinutes,
+                         pendingSeconds: pendingSeconds, animationID: animationID,
+                         onRevealed: onRevealed)
+            clipArea(clips: clips, state: sessions.first?.clipState)
+        }.dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        let dial = SessionDial(minutes: $minutes, cameraEnabled: cameraEnabled)
         GeometryReader { proxy in
-            let wideLandscape = !compact && regular && proxy.size.width >= 820 && proxy.size.width > proxy.size.height && !typeSize.isAccessibilitySize
-            let stageWidth: CGFloat = wideLandscape ? 980 : (regular ? 680 : .infinity)
-            ScrollView {
-                let layout = (compact || wideLandscape)
-                    ? AnyLayout(HStackLayout(alignment: .bottom, spacing: wideLandscape ? 40 : Space.xl))
-                    : AnyLayout(VStackLayout(alignment: .leading, spacing: regular ? Space.xl : Space.md))
-                layout {
-                    TodayCounter(day: day, totalSeconds: totalSeconds, goalMinutes: goalMinutes,
-                                 pendingSeconds: pendingSeconds, animationID: animationID, compact: compact,
-                                 maxWidth: wideLandscape ? 500 : nil,
-                                 onRevealed: onRevealed)
-                    if !compact { Spacer(minLength: 0) }
-                    clipArea(clips: clips, state: sessions.first?.clipState, compact: compact, regular: regular, wideLandscape: wideLandscape)
+            let side = compact || (regular && proxy.size.width > proxy.size.height)
+            Group {
+                if side {
+                    HStack(spacing: Space.xl) {
+                        summary.frame(maxWidth: 420)
+                        dial
+                    }
+                } else {
+                    VStack(spacing: Space.md) {
+                        summary
+                        dial
+                    }
                 }
-                .padding(.horizontal, Space.xl)
-                .padding(.top, compact ? Space.sm : (regular ? 36 : Space.xl))
-                .padding(.bottom, regular ? Space.lg : Space.sm)
-                .frame(maxWidth: stageWidth, minHeight: proxy.size.height, alignment: wideLandscape ? .center : .topLeading)
-                .frame(maxWidth: .infinity, alignment: .top)
             }
-            .scrollBounceBehavior(.basedOnSize).scrollIndicators(.hidden)
+            .padding(.horizontal, Space.xl)
+            .padding(.vertical, side ? Space.xs : Space.md)
+            .frame(maxWidth: side ? 980 : 680, maxHeight: .infinity)
+            .frame(maxWidth: .infinity)
         }
     }
 
-    @ViewBuilder private func clipArea(clips: [FocusSession], state: String?, compact: Bool, regular: Bool, wideLandscape: Bool) -> some View {
+    @ViewBuilder private func clipArea(clips: [FocusSession], state: String?) -> some View {
         if let clip = clips.first {
             NavigationLink(value: HomeRoute.todayClips(day)) {
-                let printHeight: CGFloat = (compact || typeSize.isAccessibilitySize) ? 104 : (regular ? 216 : 176)
-                let clipTitle = VStack(alignment: .leading, spacing: 0) {
-                    Text("Today's Clips").font(.headline).foregroundStyle(.white.opacity(0.75))
-                        .fixedSize(horizontal: false, vertical: true)
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("\(clips.count) clips").font(.display(34))
-                        Image(systemName: "chevron.right").font(.headline.weight(.heavy)).foregroundStyle(.white.opacity(0.6))
-                    }
-                }
-                let printView = ClipPrint(url: clip.thumbnailURL, height: printHeight, stacked: clips.count > 1)
+                ClipPrint(url: clip.thumbnailURL, height: 82, stacked: clips.count > 1)
                     .matchedTransitionSource(id: HomeRoute.todayClips(day), in: zoom)
-                    .padding(.trailing, 6).padding(.bottom, 4)
-                Group {
-                    if wideLandscape {
-                        VStack(alignment: .trailing, spacing: Space.lg) {
-                            printView
-                            clipTitle
-                        }
-                    } else {
-                        HStack(alignment: .bottom, spacing: Space.md) {
-                            if !compact {
-                                clipTitle
-                                Spacer(minLength: 0)
-                            }
-                            printView
-                        }
-                    }
-                }.contentShape(.rect)
+                    .padding(.horizontal, 5).contentShape(.rect)
             }.buttonStyle(TactileSelection())
                 .accessibilityLabel("Today's clips, \(clips.count) clips")
                 .accessibilityIdentifier("dailyClip")
@@ -226,14 +241,132 @@ private struct TodayStage: View {
     }
 }
 
+// A one-hour dial. Beyond an hour the number remains authoritative.
+struct MinuteDialMotion {
+    private var previous: Double?
+    private var remainder = 0.0
+
+    mutating func move(to angle: Double?, minutes: Int) -> Int {
+        defer { previous = angle }
+        guard let angle, let previous else {
+            remainder = 0
+            return minutes
+        }
+        // Unwrap the seam and retain sub-tick travel between samples.
+        let delta = angle - previous
+        remainder += atan2(sin(delta), cos(delta)) * 30 / .pi
+        let steps = Int(remainder)
+        remainder -= Double(steps)
+        let result = min(180, max(5, minutes + steps))
+        if result == 180 && remainder > 0 || result == 5 && remainder < 0 {
+            remainder = 0
+        }
+        return result
+    }
+}
+
+private struct SessionDial: View {
+    @State private var motion: MinuteDialMotion?
+    @GestureState private var turning = false
+    @State private var tick = 0
+
+    private func turn(side: CGFloat) -> some Gesture {
+        let center = side / 2
+        func angle(_ point: CGPoint) -> Double? {
+            let x = point.x - center, y = point.y - center
+            guard hypot(x, y) > side * 0.14 else { return nil }
+            return atan2(Double(y), Double(x))
+        }
+        return DragGesture(minimumDistance: 3)
+            .updating($turning) { _, active, _ in active = true }
+            .onChanged { value in
+                var dial = motion ?? MinuteDialMotion()
+                if motion == nil {
+                    _ = dial.move(to: angle(value.startLocation), minutes: minutes)
+                }
+                let next = dial.move(to: angle(value.location), minutes: minutes)
+                motion = dial
+                guard next != minutes else { return }
+                minutes = next
+                tick += 1
+            }
+            .onEnded { _ in motion = nil }
+    }
+
+    @Binding var minutes: Int
+    let cameraEnabled: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { proxy in
+            let side = max(0, min(proxy.size.width, proxy.size.height, 400))
+            ZStack {
+                DialMarks(progress: Double((minutes - 1) % 60 + 1) / 60)
+                    .transaction { $0.animation = nil }
+                VStack(spacing: 0) {
+                    Image(systemName: cameraEnabled ? "video.fill" : "timer")
+                        .font(.system(size: side * 0.088, weight: .bold))
+                        .foregroundStyle(Palette.yellow)
+                        .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                    Text("\(minutes)").font(.display(side * 0.41)).tracking(-side * 0.022)
+                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                        .contentTransition(.numericText())
+                        .frame(width: side * 0.72)
+                    Text("min").font(.display(side * 0.09))
+                }
+            }
+            .foregroundStyle(.white)
+            .frame(width: side, height: side)
+            .contentShape(Circle())
+            .gesture(turn(side: side))
+            .onChange(of: turning) { if !turning { motion = nil } }
+            .sensoryFeedback(trigger: tick) { _, _ in
+                minutes.isMultiple(of: 5) ? .impact(weight: .medium) : .selection
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }.animation(reduceMotion ? nil : .snappy(duration: 0.26), value: minutes)
+            .accessibilityElement(children: .ignore).accessibilityLabel("Focus duration")
+            .accessibilityValue(DurationCopy.minutes(minutes))
+            .accessibilityIdentifier("sessionDial")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: minutes = min(180, minutes + 1)
+                case .decrement: minutes = max(5, minutes - 1)
+                @unknown default: break
+                }
+            }
+    }
+}
+
+struct DialMarks: View, Animatable {
+    var progress: Double
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+    var body: some View {
+        Canvas { context, size in
+            let radius = min(size.width, size.height) / 2
+            context.translateBy(x: size.width / 2, y: size.height / 2)
+            for index in 0..<60 {
+                let major = index.isMultiple(of: 5)
+                let length = radius * (major ? 0.125 : 0.065)
+                let line = radius * (major ? 0.035 : 0.022)
+                let rect = CGRect(x: -line / 2, y: -radius, width: line, height: length)
+                let active = index < Int((min(1, max(0, progress)) * 60).rounded())
+                context.fill(Path(roundedRect: rect, cornerRadius: line / 2),
+                             with: .color(active ? Palette.yellow : .white.opacity(major ? 0.75 : 0.35)))
+                context.rotate(by: .degrees(6))
+            }
+        }.accessibilityHidden(true)
+    }
+}
+
 private struct TodayCounter: View {
-    let day: Date
     let totalSeconds: Double
     let goalMinutes: Int
     let pendingSeconds: Double
     let animationID: UUID?
-    let compact: Bool
-    var maxWidth: CGFloat? = nil
     let onRevealed: (UUID) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -248,25 +381,15 @@ private struct TodayCounter: View {
     private var counterUnit: String { seconds < 60 && counterValue > 0 ? String(localized: "sec") : String(localized: "min") }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 4 : Space.xs) {
+        VStack(alignment: .leading, spacing: 8) {
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: Space.xs) { title; Spacer(minLength: Space.xs); goal }
+                HStack(alignment: .firstTextBaseline) { title; Spacer(minLength: 4); goal.fixedSize() }
                 VStack(alignment: .leading, spacing: 4) { title; goal }
             }
-            // The number below is the message; its captions stop growing before they crowd it out.
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(counterValue)")
-                    .font(.display(compact ? 84 : 164)).tracking(compact ? -2 : -5)
-                    .monospacedDigit().contentTransition(.numericText(countsDown: false))
-                    .lineLimit(1).minimumScaleFactor(0.3)
-                Text(counterUnit).font(.display(compact ? 24 : 36)).foregroundStyle(.white.opacity(0.7))
-                    .lineLimit(1).fixedSize()
-            }
-            FocusMeter(progress: seconds / goalSeconds)
+            ProgressView(value: min(1, seconds / goalSeconds)).tint(Palette.yellow)
+                .background(.white.opacity(0.18), in: Capsule())
         }
-        .foregroundStyle(.white)
-        .frame(maxWidth: maxWidth ?? (compact ? 420 : .infinity), alignment: .leading)
+        .foregroundStyle(.white).frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Today's focus")
         .accessibilityValue(reachedGoal ? String(localized: "\(counterValue) \(counterUnit), goal met") : String(localized: "\(counterValue) \(counterUnit), goal \(DurationCopy.minutes(goalMinutes))"))
@@ -287,18 +410,21 @@ private struct TodayCounter: View {
     }
 
     private var title: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
-            Text("Today").font(.system(.title2, design: .rounded, weight: .black))
-            Text(day, format: .dateTime.month().day().weekday()).font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white.opacity(0.7))
-        }
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text("Today").font(.headline).fixedSize()
+            if counterValue > 0 {
+                Text(DurationCopy.short(seconds)).font(.title2.bold()).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .contentTransition(.numericText(countsDown: false))
+            }
+        }.fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private var goal: some View {
         if reachedGoal {
             Label("Goal met", systemImage: "checkmark").font(.subheadline.bold()).foregroundStyle(Palette.yellow)
         } else {
-            Text(DurationCopy.goalStatus(minutes: goalMinutes, elapsed: seconds)).font(.subheadline.bold()).foregroundStyle(.white.opacity(0.7))
+            Text(DurationCopy.goalStatus(minutes: goalMinutes, elapsed: seconds)).font(.subheadline.bold()).foregroundStyle(.white.opacity(0.92))
         }
     }
 
@@ -375,7 +501,9 @@ struct FocusRoomView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
+    @State private var dimmed = false
     @State private var showCamera = true
+    private var livePreview: Bool { focus.cameraReady && showCamera && !dimmed }
     @State private var confirmFinish = false
     @State private var roomSize = CGSize.zero
 
@@ -384,7 +512,7 @@ struct FocusRoomView: View {
     private var isWideLandscape: Bool {
         verticalSizeClass == .compact || (isRegular && roomSize.width >= 780 && roomSize.width > roomSize.height && !typeSize.isAccessibilitySize)
     }
-    private var status: String { focus.isResting ? String(localized: "On Break") : focus.isPaused ? String(localized: "Paused") : String(localized: "Recording") }
+    private var status: String { focus.isResting ? String(localized: "On Break") : focus.isPaused ? String(localized: "Paused") : focus.active?.clipState == nil ? String(localized: "Timer only") : String(localized: "Recording") }
     private var subjectLabel: String? {
         guard let subject = focus.active?.clipSubject, subject != .unknown else { return nil }
         return subject.label
@@ -397,8 +525,8 @@ struct FocusRoomView: View {
             VStack(spacing: Space.md) {
                 topBar
                 notices.frame(maxWidth: isRegular ? 560 : .infinity)
-                Spacer(minLength: 0)
                 if isWideLandscape {
+                    Spacer(minLength: 0)
                     HStack(alignment: .bottom, spacing: Space.xl) {
                         FocusClockFace(size: isRegular ? 116 : 72)
                             .frame(maxWidth: isRegular ? 520 : .infinity, alignment: .leading)
@@ -407,7 +535,13 @@ struct FocusRoomView: View {
                     }
                 } else {
                     VStack(spacing: Space.md) {
-                        FocusClockFace(size: isRegular ? 128 : 108)
+                        if livePreview {
+                            Spacer(minLength: 0)
+                            FocusClockFace(size: isRegular ? 128 : 108)
+                        } else {
+                            FocusClockFace(size: isRegular ? 128 : 108, dial: true)
+                                .frame(maxHeight: .infinity)
+                        }
                         controls
                     }
                     .frame(maxWidth: isRegular ? 640 : .infinity)
@@ -431,8 +565,9 @@ struct FocusRoomView: View {
 
     private var backdrop: some View {
         ZStack {
-            if focus.cameraReady && showCamera, let camera = focus.camera { CameraPreview(camera: camera) }
-            else { StageField() }
+            if dimmed { Palette.night.opacity(0.32).background(.black) }
+            else if livePreview, let camera = focus.camera { CameraPreview(camera: camera) }
+            else { StageField(animated: false) }
             // Keeps white type readable over any desk, lamp or page.
             LinearGradient(stops: [
                 .init(color: .black.opacity(0.45), location: 0), .init(color: .clear, location: 0.26),
@@ -452,7 +587,12 @@ struct FocusRoomView: View {
                     if let subjectLabel { Text(subjectLabel).font(.subheadline).foregroundStyle(.white.opacity(0.7)) }
                 }.padding(.horizontal, Space.md).frame(minHeight: 44).glass()
                 Spacer(minLength: 0)
-                if focus.cameraReady {
+                Button { dimmed.toggle() } label: {
+                    Image(systemName: dimmed ? "sun.max.fill" : "moon.fill")
+                        .frame(width: 44, height: 44).glass(interactive: true, in: Circle())
+                }.buttonStyle(.plain).accessibilityLabel("Dim display")
+                    .accessibilityIdentifier("dimDisplay").accessibilityAddTraits(dimmed ? .isSelected : [])
+                if focus.cameraReady && !dimmed {
                     Button { showCamera.toggle() } label: {
                         Image(systemName: showCamera ? "eye" : "eye.slash").font(.body.weight(.semibold))
                             .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
@@ -476,7 +616,7 @@ struct FocusRoomView: View {
             }
         } else if focus.active?.clipState == "failed" && !paused {
             RoomNotice(text: String(localized: "Couldn't save video. Your time is still recording.")) { EmptyView() }
-        } else if !focus.aiStatus.isEmpty {
+        } else if !focus.aiStatus.isEmpty && focus.aiStatus != status {
             RoomNotice(text: focus.aiStatus) { EmptyView() }
         }
         if focus.screenWatching {
@@ -489,27 +629,41 @@ struct FocusRoomView: View {
     }
 
     private var controls: some View {
-        GlassEffectContainer {
-            HStack(spacing: Space.sm) {
-                Button { focus.takeBreak() } label: { RoomAction(title: "Break", symbol: "cup.and.saucer.fill") }
-                    .buttonStyle(.plain).disabled(focus.isResting).opacity(focus.isResting ? 0.45 : 1)
-                    .accessibilityLabel("Take a break")
-                Button {
-                    if paused { Task { await focus.resume() } } else { focus.pause() }
-                } label: {
-                    Label(paused ? String(localized: "Resume") : String(localized: "Pause"), systemImage: paused ? "play.fill" : "pause.fill")
-                        .font(.system(.title3, design: .rounded, weight: .black))
-                        .foregroundStyle(paused ? Palette.onYellow : .white)
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                        .frame(maxWidth: .infinity, minHeight: 64).contentShape(.capsule)
-                        .glass(tint: paused ? Palette.yellow : nil, interactive: true)
-                }.buttonStyle(.plain).accessibilityIdentifier("focusPauseResume")
-                    .sensoryFeedback(.impact(weight: .medium, intensity: 0.8), trigger: paused)
-                Button { confirmFinish = true } label: { RoomAction(title: "End", symbol: "stop.fill") }
-                    .buttonStyle(.plain).accessibilityIdentifier("finishFocus")
-                    .confirmationDialog("End session?", isPresented: $confirmFinish, titleVisibility: .visible) {
-                        Button("Save & End") { focus.finish() }
-                    }
+        VStack(spacing: Space.sm) {
+            if paused {
+                if focus.isPaused {
+                    Button { focus.takeBreak() } label: {
+                        Label(String(localized: "Break \(DurationCopy.minutes(focus.active?.breakMinutes ?? 5))"),
+                              systemImage: "cup.and.saucer.fill")
+                            .font(.headline).padding(.horizontal, Space.lg)
+                            .frame(minHeight: 46).glass(interactive: true)
+                    }.buttonStyle(.plain).accessibilityLabel("Take a break").accessibilityIdentifier("startBreak")
+                        .accessibilityValue(DurationCopy.minutes(focus.active?.breakMinutes ?? 5))
+                }
+                Text(focus.isResting ? String(localized: "Breaks don’t count toward study time.") :
+                        String(localized: "Time saved. The timer stops until you resume."))
+                    .font(.footnote.weight(.medium)).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            GlassEffectContainer {
+                HStack(spacing: Space.sm) {
+                    Button {
+                        if paused { Task { await focus.resume() } } else { focus.pause() }
+                    } label: {
+                        Label(paused ? String(localized: "Resume") : String(localized: "Pause"), systemImage: paused ? "play.fill" : "pause.fill")
+                            .font(.system(.title3, design: .rounded, weight: .black))
+                            .foregroundStyle(paused ? Palette.onYellow : .white)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .frame(maxWidth: .infinity, minHeight: 64).contentShape(.capsule)
+                            .glass(tint: paused ? Palette.yellow : nil, interactive: true)
+                    }.buttonStyle(.plain).accessibilityIdentifier("focusPauseResume")
+                        .sensoryFeedback(.impact(weight: .medium, intensity: 0.8), trigger: paused)
+                    Button { confirmFinish = true } label: { RoomAction(title: "End", symbol: "stop.fill") }
+                        .buttonStyle(.plain).accessibilityIdentifier("finishFocus")
+                        .confirmationDialog("End session?", isPresented: $confirmFinish, titleVisibility: .visible) {
+                            Button("Save & End") { focus.finish() }
+                        }
+                }
             }
         }
     }
@@ -548,6 +702,7 @@ private struct FocusClockFace: View {
     @Environment(FocusCoordinator.self) private var focus
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let size: CGFloat
+    var dial = false
 
     var body: some View {
         let resting = focus.isResting
@@ -555,25 +710,44 @@ private struct FocusClockFace: View {
         let minutes = resting ? focus.active?.breakMinutes ?? 5 : focus.active?.targetMinutes ?? 25
         let fraction = seconds / (Double(max(1, minutes)) * 60)
         let reached = !resting && focus.targetReached
-        VStack(alignment: .leading, spacing: Space.xs) {
-            Text(timeLabel(seconds)).font(.display(size)).tracking(-2).monospacedDigit()
-                .contentTransition(.numericText(countsDown: resting))
-                .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: Int(seconds))
-                .lineLimit(1).minimumScaleFactor(0.4)
-                .shadow(color: .black.opacity(0.28), radius: 14, y: 4)
-                .accessibilityIdentifier("focusTimer")
-            HStack(spacing: Space.sm) {
-                FocusMeter(progress: resting ? 1 - fraction : fraction)
-                Group {
-                    if reached {
-                        Label("Reached \(DurationCopy.minutes(minutes)) goal", systemImage: "checkmark").foregroundStyle(Palette.yellow)
-                            .accessibilityIdentifier("focusTargetReached")
+        let timer = Text(timeLabel(seconds)).font(.display(size)).tracking(-2).monospacedDigit()
+            .contentTransition(reduceMotion ? .identity : .numericText(countsDown: resting))
+            .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: Int(seconds))
+            .lineLimit(1).minimumScaleFactor(0.2)
+            .shadow(color: .black.opacity(0.28), radius: 14, y: 4)
+            .accessibilityIdentifier("focusTimer")
+        let goal = Group {
+            if reached {
+                Label("Reached \(DurationCopy.minutes(minutes)) goal", systemImage: "checkmark")
+                    .foregroundStyle(Palette.yellow).accessibilityIdentifier("focusTargetReached")
+            } else {
+                Text(resting ? String(localized: "Break \(DurationCopy.minutes(minutes))") : DurationCopy.minutes(minutes))
+            }
+        }.font(.subheadline.bold()).monospacedDigit()
+        Group {
+            if dial {
+                GeometryReader { proxy in
+                    let side = min(proxy.size.width, proxy.size.height, 510)
+                    ZStack {
+                        DialMarks(progress: resting ? 1 - fraction : fraction)
+                        VStack(spacing: 0) {
+                            timer
+                            goal.multilineTextAlignment(.center)
+                        }.frame(width: side * 0.76)
                     }
-                    else { Text(resting ? String(localized: "Break \(DurationCopy.minutes(minutes))") : DurationCopy.minutes(minutes)) }
-                }.font(.subheadline.bold()).monospacedDigit().fixedSize()
+                    .frame(width: side, height: side)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    timer
+                    HStack(spacing: Space.sm) {
+                        FocusMeter(progress: resting ? 1 - fraction : fraction)
+                        goal
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .sensoryFeedback(.success, trigger: focus.targetReached) { _, now in now }
         .onChange(of: focus.targetReached) { _, now in
             if now { AccessibilityNotification.Announcement(String(localized: "Goal reached. Still recording.")).post() }

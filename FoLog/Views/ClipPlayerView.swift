@@ -95,6 +95,8 @@ struct ClipPlayerSurface<Rail: View>: View {
     var title = ""
     var pauseToken: UUID?
     var maxHeight: CGFloat = 620
+    var playOnOpen = false
+    @State private var startedOnOpen = false
     var onLike: () -> Bool = { true }
     // Actions that float on the video's trailing edge.
     @ViewBuilder let rail: Rail
@@ -142,6 +144,10 @@ struct ClipPlayerSurface<Rail: View>: View {
                 let newPlayer = AVPlayer(playerItem: item)
                 newPlayer.isMuted = !hasAudio
                 player = newPlayer
+                if playOnOpen, !startedOnOpen, phase == .active {
+                    startedOnOpen = true
+                    beginPlayback(newPlayer)
+                }
                 while !Task.isCancelled {
                     if let player {
                         let value = player.currentTime().seconds
@@ -306,4 +312,35 @@ private final class PlayerSurfaceView: UIView {
     var videoLayer: AVPlayerLayer { layer as! AVPlayerLayer }
     override init(frame: CGRect) { super.init(frame: frame); videoLayer.videoGravity = .resizeAspectFill }
     required init?(coder: NSCoder) { fatalError() }
+}
+
+// The same muted desk footage as the landing page, confined to the intro's viewfinder.
+struct DeskLoop: UIViewRepresentable {
+    let playing: Bool
+
+    final class Coordinator {
+        let player = AVQueuePlayer()
+        var loop: AVPlayerLooper?
+        init() {
+            player.isMuted = true
+            if let url = Bundle.main.url(forResource: "desk-loop", withExtension: "mp4") {
+                loop = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
+            }
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeUIView(context: Context) -> UIView {
+        let view = PlayerSurfaceView()
+        view.videoLayer.player = context.coordinator.player
+        return view
+    }
+    func updateUIView(_ view: UIView, context: Context) {
+        let player = context.coordinator.player
+        if playing { player.play() } else { player.pause() }
+    }
+    static func dismantleUIView(_ view: UIView, coordinator: Coordinator) {
+        coordinator.player.pause()
+        coordinator.loop?.disableLooping()
+    }
 }
