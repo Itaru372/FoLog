@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 import jev_copy_gate as gate
@@ -24,6 +26,7 @@ class CopyFallbackTests(unittest.TestCase):
         result = self.judge(self.values)
         self.assertTrue(result["approved"])
         self.assertEqual(result["model"], "gemini-decision-2")
+        self.assertIn("HTTP 402", result["jev_unavailable"])
         call = self.session.post.call_args
         self.assertEqual(call.args[0], "https://generativelanguage.googleapis.com/v1beta/decisions")
         self.assertEqual(call.kwargs["json"]["model"], result["model"])
@@ -41,8 +44,30 @@ class CopyFallbackTests(unittest.TestCase):
         self.assertFalse(self.judge(dict(self.values, ja_youth_score=2))["approved"])
 
     def test_bad_response(self):
-        with self.assertRaises(ValueError):
-            self.judge(dict(self.values, en_youth_fit=True))
+        invalid = dict(self.values, en_youth_fit=True)
+        with self.assertRaises(gate.JudgmentUnavailable) as ctx:
+            self.judge(invalid)
+        self.assertIn("HTTP 402", str(ctx.exception))
+        self.assertIn("Gemini Decision 2: ValueError", str(ctx.exception))
+
+        response = Mock()
+        response.json.return_value = {"answers": {
+            k: {"type": q["type"], q["type"]: invalid[k]} for k, q in gate.QUESTIONS.items()}}
+        self.session.post.side_effect = None
+        self.session.post.return_value = response
+        with patch.dict("os.environ", {"GEMINI_API_KEY": "fake"}):
+            with self.assertRaisesRegex(ValueError, "Invalid Gemini rating"):
+                gate.gemini_judgment(self.session, {"key": "test"})
+
+    def test_missing_gemini_key_reports_both_reasons(self):
+        self.session.post.side_effect = [Mock(status_code=402)]
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(gate.Path, "home", return_value=Path(tmp)):
+                with patch.dict("os.environ", {"GEMINI_API_KEY": "", "GOOGLE_API_KEY": ""}):
+                    with self.assertRaises(gate.JudgmentUnavailable) as ctx:
+                        gate.judge_entry(self.session, "test", self.item)
+        self.assertIn("HTTP 402", str(ctx.exception))
+        self.assertIn("Missing API key", str(ctx.exception))
 
     def test_no_second_opinion(self):
         self.values["en_youth_fit"] = 0.1
