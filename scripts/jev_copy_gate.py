@@ -25,6 +25,7 @@ import argparse
 import hashlib
 import http.server
 import json
+import math
 import os
 import queue
 import re
@@ -297,6 +298,60 @@ def approval_matches(record, item):
                 and record.get("model") in {"jev-1.16.0", DECISION_MODEL})
 
 
+def validate_judgment_payload(
+    result: Any,
+    *,
+    require_answer_type: bool,
+    token_key: str,
+    source: str,
+    default_model: str,
+) -> dict[str, Any]:
+    if not isinstance(result, dict):
+        raise ValueError(f"Invalid {source} response")
+    answers = result.get("answers")
+    if not isinstance(answers, dict):
+        raise ValueError(f"Missing {source} answers")
+    for name, question in QUESTIONS.items():
+        kind = question["type"]
+        answer = answers.get(name)
+        if not isinstance(answer, dict):
+            raise ValueError(f"Invalid {source} answer")
+        if require_answer_type:
+            if answer.get("type") != kind:
+                raise ValueError("Unexpected Decision answer type")
+        elif "type" in answer and answer["type"] != kind:
+            raise ValueError(f"Unexpected {source} answer type")
+        if kind not in answer:
+            raise ValueError(f"Missing {source} answer value")
+        value = answer[kind]
+        if kind == "choice":
+            if not isinstance(value, str) or value not in question["criteria"]:
+                raise ValueError(f"Invalid {source} issue")
+        else:
+            upper = 1 if kind == "noul" else 4
+            if type(value) not in (float, int) or not (0 <= value <= upper) or not math.isfinite(value):
+                raise ValueError(f"Invalid {source} rating")
+    usage = result.get("usage")
+    if usage is None:
+        input_tokens = 0
+    elif not isinstance(usage, dict):
+        raise ValueError(f"Invalid {source} usage")
+    elif token_key not in usage:
+        input_tokens = 0
+    else:
+        raw_tokens = usage[token_key]
+        if type(raw_tokens) is not int or raw_tokens < 0:
+            raise ValueError(f"Invalid {source} token count")
+        input_tokens = raw_tokens
+    raw_model = result.get("model")
+    resolved_model = raw_model if isinstance(raw_model, str) and raw_model else default_model
+    return {
+        "model": resolved_model,
+        "answers": answers,
+        "usage": {"input_tokens": input_tokens},
+    }
+
+
 def gemini_judgment(session, state):
     key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     path = Path.home() / ".config/gemini/api_key"
@@ -317,21 +372,15 @@ def gemini_judgment(session, state):
         json={"model": DECISION_MODEL, "input": json.dumps(state, ensure_ascii=False), "questions": questions},
         timeout=60, allow_redirects=False)
     response.raise_for_status()
-    result = response.json()
-    answers = result["answers"]
-    for name, question in QUESTIONS.items():
-        kind = question["type"]
-        answer = answers[name]
-        if answer.get("type") != kind:
-            raise ValueError("Unexpected Decision answer type")
-        value = answer[kind]
-        if kind == "choice":
-            if value not in question["criteria"]:
-                raise ValueError("Invalid Gemini issue")
-        elif type(value) not in (float, int) or not 0 <= value <= (1 if kind == "noul" else 4):
-            raise ValueError("Invalid Gemini rating")
-    return {"model": DECISION_MODEL, "answers": answers,
-            "usage": {"input_tokens": result.get("usage", {}).get("total_input_tokens", 0)}}
+    parsed = validate_judgment_payload(
+        response.json(),
+        require_answer_type=True,
+        token_key="total_input_tokens",
+        source="Gemini",
+        default_model=DECISION_MODEL,
+    )
+    parsed["model"] = DECISION_MODEL
+    return parsed
 
 
 def judge_entry(
@@ -396,8 +445,14 @@ def judge_entry(
             if status in JEV_HTTP_ERRORS:
                 break
             resp.raise_for_status()
-            data = resp.json()
-            jev_error = "" if data is not None else "empty response"
+            data = validate_judgment_payload(
+                resp.json(),
+                require_answer_type=False,
+                token_key="input_tokens",
+                source="Jev",
+                default_model=model,
+            )
+            jev_error = ""
             break
         except (OSError, ValueError) as exc:
             jev_error = request_failure(exc)
@@ -433,7 +488,7 @@ def judge_entry(
         "en_pass": en_pass,
         "approved": ja_pass and en_pass,
         "latency_ms": latency_ms,
-        "usage_input_tokens": int(data.get("usage", {}).get("input_tokens", 0)),
+        "usage_input_tokens": data["usage"]["input_tokens"],
         **({"jev_unavailable": jev_error} if jev_error else {}),
     }
 

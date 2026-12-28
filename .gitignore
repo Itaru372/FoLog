@@ -24,3 +24,7 @@ work/
 .devin/
 
 supabase/.temp/
+
+# Python caches
+__pycache__/
+*.py[cod]
