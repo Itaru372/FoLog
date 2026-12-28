@@ -134,6 +134,33 @@ class CopyFallbackTests(unittest.TestCase):
                 self.assertIn("HTTP 402", str(ctx.exception))
                 self.assertIn("Gemini Decision 2: ValueError", str(ctx.exception))
 
+    def test_huge_int_rating_is_rejected_without_overflow(self):
+        huge = 10**309
+        bad_jev = {"answers": {
+            k: {gate.QUESTIONS[k]["type"]: (huge if k == "en_youth_fit" else v)}
+            for k, v in self.values.items()
+        }}
+        good_gemini = {"answers": {
+            k: {"type": gate.QUESTIONS[k]["type"], gate.QUESTIONS[k]["type"]: v}
+            for k, v in self.values.items()
+        }}
+        self.session.post.side_effect = [self._response(bad_jev), self._response(good_gemini)]
+        with patch.dict("os.environ", {"GEMINI_API_KEY": "fake"}):
+            result = gate.judge_entry(self.session, "test", self.item, max_retries=1)
+        self.assertEqual(result["model"], "gemini-decision-2")
+        self.assertEqual(result["jev_unavailable"], "ValueError")
+
+        bad_gemini = {"answers": {
+            k: {"type": gate.QUESTIONS[k]["type"], gate.QUESTIONS[k]["type"]: (huge if k == "en_youth_fit" else v)}
+            for k, v in self.values.items()
+        }}
+        self.session.post.side_effect = [Mock(status_code=402), self._response(bad_gemini)]
+        with patch.dict("os.environ", {"GEMINI_API_KEY": "fake"}):
+            with self.assertRaises(gate.JudgmentUnavailable) as ctx:
+                gate.judge_entry(self.session, "test", self.item)
+        self.assertIn("HTTP 402", str(ctx.exception))
+        self.assertIn("Gemini Decision 2: ValueError", str(ctx.exception))
+
     def test_no_second_opinion(self):
         self.values["en_youth_fit"] = 0.1
         response = self.session.post.return_value

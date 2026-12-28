@@ -329,7 +329,7 @@ def validate_judgment_payload(
                 raise ValueError(f"Invalid {source} issue")
         else:
             upper = 1 if kind == "noul" else 4
-            if type(value) not in (float, int) or not math.isfinite(value) or not (0 <= value <= upper):
+            if type(value) not in (float, int) or not (0 <= value <= upper) or not math.isfinite(value):
                 raise ValueError(f"Invalid {source} rating")
     usage = result.get("usage")
     if usage is None:
