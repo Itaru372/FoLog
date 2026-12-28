@@ -1,4 +1,3 @@
-import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -61,13 +60,79 @@ class CopyFallbackTests(unittest.TestCase):
 
     def test_missing_gemini_key_reports_both_reasons(self):
         self.session.post.side_effect = [Mock(status_code=402)]
-        with tempfile.TemporaryDirectory() as tmp:
-            with patch.object(gate.Path, "home", return_value=Path(tmp)):
-                with patch.dict("os.environ", {"GEMINI_API_KEY": "", "GOOGLE_API_KEY": ""}):
-                    with self.assertRaises(gate.JudgmentUnavailable) as ctx:
-                        gate.judge_entry(self.session, "test", self.item)
+        with patch.object(gate.Path, "home", return_value=Path("/nonexistent-folog-test-home")):
+            with patch.dict("os.environ", {"GEMINI_API_KEY": "", "GOOGLE_API_KEY": ""}):
+                with self.assertRaises(gate.JudgmentUnavailable) as ctx:
+                    gate.judge_entry(self.session, "test", self.item)
         self.assertIn("HTTP 402", str(ctx.exception))
         self.assertIn("Missing API key", str(ctx.exception))
+
+    def _response(self, payload, status_code=200):
+        response = Mock(status_code=status_code)
+        response.json.return_value = payload
+        return response
+
+    def test_jev_bool_rating_is_rejected_and_falls_back(self):
+        bad_jev = {"answers": {
+            k: {gate.QUESTIONS[k]["type"]: (True if k == "en_youth_fit" else v)}
+            for k, v in self.values.items()
+        }}
+        good_gemini = {"answers": {
+            k: {"type": gate.QUESTIONS[k]["type"], gate.QUESTIONS[k]["type"]: v}
+            for k, v in self.values.items()
+        }}
+        self.session.post.side_effect = [self._response(bad_jev), self._response(good_gemini)]
+        with patch.dict("os.environ", {"GEMINI_API_KEY": "fake"}):
+            result = gate.judge_entry(self.session, "test", self.item, max_retries=1)
+        self.assertEqual(result["model"], "gemini-decision-2")
+        self.assertEqual(result["jev_unavailable"], "ValueError")
+
+        self.session.post.side_effect = [self._response(bad_jev)]
+        with patch.object(gate.Path, "home", return_value=Path("/nonexistent-folog-test-home")):
+            with patch.dict("os.environ", {"GEMINI_API_KEY": "", "GOOGLE_API_KEY": ""}):
+                with self.assertRaises(gate.JudgmentUnavailable) as ctx:
+                    gate.judge_entry(self.session, "test", self.item, max_retries=1)
+        self.assertIn("Jev: ValueError", str(ctx.exception))
+        self.assertIn("Missing API key", str(ctx.exception))
+
+    def test_jev_missing_answers_falls_back_to_gemini(self):
+        good_gemini = {"answers": {
+            k: {"type": gate.QUESTIONS[k]["type"], gate.QUESTIONS[k]["type"]: v}
+            for k, v in self.values.items()
+        }}
+        self.session.post.side_effect = [self._response({"answers": {}}), self._response(good_gemini)]
+        with patch.dict("os.environ", {"GEMINI_API_KEY": "fake"}):
+            result = gate.judge_entry(self.session, "test", self.item, max_retries=1)
+        self.assertEqual(result["model"], "gemini-decision-2")
+        self.assertEqual(result["jev_unavailable"], "ValueError")
+
+    def test_gemini_null_answer_and_bad_usage_preserve_jev_reason(self):
+        base_answers = {
+            k: {"type": gate.QUESTIONS[k]["type"], gate.QUESTIONS[k]["type"]: v}
+            for k, v in self.values.items()
+        }
+        null_answers = dict(base_answers, en_youth_fit=None)
+        self.session.post.side_effect = [
+            Mock(status_code=402),
+            self._response({"answers": null_answers}),
+        ]
+        with patch.dict("os.environ", {"GEMINI_API_KEY": "fake"}):
+            with self.assertRaises(gate.JudgmentUnavailable) as ctx:
+                gate.judge_entry(self.session, "test", self.item)
+        self.assertIn("HTTP 402", str(ctx.exception))
+        self.assertIn("Gemini Decision 2: ValueError", str(ctx.exception))
+
+        for bad_tokens in ("bad", True, -1):
+            with self.subTest(bad_tokens=bad_tokens):
+                self.session.post.side_effect = [
+                    Mock(status_code=402),
+                    self._response({"answers": base_answers, "usage": {"total_input_tokens": bad_tokens}}),
+                ]
+                with patch.dict("os.environ", {"GEMINI_API_KEY": "fake"}):
+                    with self.assertRaises(gate.JudgmentUnavailable) as ctx:
+                        gate.judge_entry(self.session, "test", self.item)
+                self.assertIn("HTTP 402", str(ctx.exception))
+                self.assertIn("Gemini Decision 2: ValueError", str(ctx.exception))
 
     def test_no_second_opinion(self):
         self.values["en_youth_fit"] = 0.1
