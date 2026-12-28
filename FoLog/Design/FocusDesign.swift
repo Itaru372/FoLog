@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import UIKit
 
 // MARK: - Tokens
@@ -451,7 +452,9 @@ struct SessionRow: View {
         return VStack(alignment: .leading, spacing: 5) {
             Text(session.title).font(.headline).fixedSize(horizontal: false, vertical: true)
             Text(session.startedAt, format: .dateTime.month().day().hour().minute()).font(.caption).foregroundStyle(Palette.secondary)
-            if let score = summary.score(rating: session.selfRating).map(FocusScoreAvailability.roundForDisplay) { Text("Score \(score) · \(summary.focusPercent ?? 0)%").font(.caption.bold()).foregroundStyle(Palette.interactive) }
+            if let percent = summary.displayedFocusPercent {
+                Text("Focused \(percent)% (est.)").font(.caption.bold()).foregroundStyle(Palette.interactive)
+            }
             if let label = RatingScale.label(session.selfRating) {
                 Label(label, systemImage: RatingScale.symbol(session.selfRating)).font(.caption).foregroundStyle(Palette.secondary)
             }
@@ -558,6 +561,7 @@ struct FocusDurationPicker: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @GestureState private var dragOffset: CGFloat? = nil
     @State private var customMinutes: Int?
+    @State private var tapTick = 0
     private let presets = [15, 25, 50]
     private var choices: [Int] {
         let custom = presets.contains(minutes) ? customMinutes : minutes
@@ -580,6 +584,7 @@ struct FocusDurationPicker: View {
                 HStack(spacing: 0) {
                     ForEach(choices, id: \.self) { value in
                         Button {
+                            if minutes != value { tapTick += 1 }
                             withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85)) { minutes = value }
                         } label: {
                             durationLabel(value, width: width, height: pillHeight)
@@ -619,7 +624,8 @@ struct FocusDurationPicker: View {
                         }
                     })
                 .animation(dragOffset == nil && !reduceMotion ? .spring(response: 0.28, dampingFraction: 0.85) : nil, value: offset)
-                .sensoryFeedback(.selection, trigger: preview)
+                .sensoryFeedback(.selection, trigger: tapTick)
+                .sensoryFeedback(.selection, trigger: preview) { _, _ in dragOffset != nil }
         }.frame(height: height)
             .onChange(of: minutes, initial: true) {
                 if !presets.contains(minutes) { customMinutes = minutes }

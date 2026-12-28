@@ -22,6 +22,42 @@ final class ClipUITests: XCTestCase {
     private func capture(_ name: String, _ app: XCUIApplication) {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
     }
+    func testHomeTimerModeAndDimmedPause() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP", "--ui-test", "--design-preview", "--reset-controls"]
+        app.launch()
+        let timer = app.buttons["modeTimer"]
+        XCTAssertTrue(timer.waitForExistence(timeout: 15))
+        timer.tap()
+        XCTAssertTrue(timer.isSelected)
+        XCTAssertTrue(app.buttons["startFocus"].label.contains("始める"))
+        app.buttons["startFocus"].tap()
+        XCTAssertTrue(app.staticTexts["時間だけ記録"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["startBreak"].exists)
+        app.buttons["dimDisplay"].tap()
+        XCTAssertTrue(app.buttons["dimDisplay"].isSelected)
+        app.buttons["focusPauseResume"].tap()
+        XCTAssertTrue(app.buttons["startBreak"].waitForExistence(timeout: 5))
+        app.buttons["finishFocus"].tap()
+        app.buttons["保存して終了"].tap()
+        XCTAssertTrue(app.buttons["finishReflection"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["watchClipFirst"].exists)
+        app.buttons["finishReflection"].tap()
+        XCTAssertTrue(timer.waitForExistence(timeout: 5))
+        XCTAssertTrue(timer.isSelected)
+    }
+
+    func testWeekReelOpensFromLogs() {
+        let app = launch()
+        app.tabButton("ログ").tap()
+        let play = app.buttons["playWeek"]
+        XCTAssertTrue(play.waitForExistence(timeout: 10))
+        play.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["weeklyPlayer"].waitForExistence(timeout: 10))
+        app.buttons["閉じる"].tap()
+        XCTAssertTrue(play.waitForExistence(timeout: 5))
+    }
+
     func testVideoDoubleTapLikesOnceAndAllowsUndoAndSubjectCorrection() {
         let app = launch()
         app.buttons["dailyClip"].tap()
@@ -54,22 +90,25 @@ final class ClipUITests: XCTestCase {
         capture("clip-home", app)
         app.buttons["dailyClip"].tap()
         XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
+        let menu = app.buttons["clipShareMenu"]
         let share = app.buttons["shareClip"]
-        show(share, in: app)
+        show(menu, in: app)
         let memo = app.textFields["clipCaption"]
         memo.tap(); memo.typeText("!")
         let savedMemo = memo.value as? String
         app.navigationBars.buttons.element(boundBy: 0).tap()
         app.buttons["dailyClip"].tap()
         XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
-        show(share, in: app)
+        show(menu, in: app)
         XCTAssertEqual(app.textFields["clipCaption"].value as? String, savedMemo)
         XCTAssertTrue(app.buttons["chooseClipMusic"].exists)
         XCTAssertFalse(app.staticTexts["音声なし"].exists)
         XCTAssertFalse(app.staticTexts["音声なしで撮影されます"].exists)
         XCTAssertFalse(app.staticTexts["AIの下書き・編集できる"].exists)
-        XCTAssertTrue(share.wait(for: \.isEnabled, toEqual: true, timeout: 15))
+        XCTAssertTrue(menu.wait(for: \.isEnabled, toEqual: true, timeout: 15))
         capture("daily-video-share", app)
+        menu.tap()
+        XCTAssertTrue(share.waitForExistence(timeout: 5))
         share.tap()
         let copy = app.cells["コピー"].firstMatch
         let englishCopy = app.cells["Copy"].firstMatch
@@ -85,7 +124,7 @@ final class ClipUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["focusTimer"].waitForExistence(timeout: 10))
         let finish = app.buttons["finishFocus"]
         show(finish, in: app); finish.tap()
-        app.buttons["記録して終える"].tap()
+        app.buttons["保存して終了"].tap()
         let done = app.buttons["finishReflection"]
         XCTAssertTrue(done.waitForExistence(timeout: 8))
         XCTAssertTrue(done.isHittable)
@@ -110,7 +149,7 @@ final class SetupFlowUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 10))
-        app.buttons["finishOnboarding"].tap()
+        app.buttons["onboardingSetup"].tap()
         // The name is typed in place. A name kept from an earlier run is cleared from its end first.
         let name = app.textFields["onboardingName"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
@@ -200,12 +239,12 @@ final class SetupFlowUITests: XCTestCase {
         XCTAssertFalse(app.switches["focusLiveActivity"].exists)
     }
 
-    func testSkipSetupFromIntro() {
+    func testStartDirectlyFromIntro() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--reset-controls"]
         app.launch()
-        XCTAssertTrue(app.buttons["skipSetup"].waitForExistence(timeout: 15))
-        app.buttons["skipSetup"].tap()
+        XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 15))
+        app.buttons["finishOnboarding"].tap()
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 10))
     }
 
@@ -233,7 +272,9 @@ final class SetupFlowUITests: XCTestCase {
         capture("reflection-rating", app)
         app.buttons["showFocusScore"].tap()
         XCTAssertTrue(app.staticTexts["focusScore"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["focusScore"].wait(for: \.label, toEqual: "80", timeout: 5))
+        let estimate = app.staticTexts["focusScore"].label
+        XCTAssertTrue(estimate.contains("%"))
+        XCTAssertTrue(estimate.contains("推定"))
         XCTAssertFalse(app.scrollViews.allElementsBoundByIndex.contains { $0.isHittable })
         capture("reflection-score", app)
         app.buttons["backToRating"].tap()
@@ -243,7 +284,7 @@ final class SetupFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
         capture("reflection-video-editor", app)
         app.buttons["backToScore"].tap()
-        XCTAssertTrue(app.staticTexts["focusScore"].wait(for: \.label, toEqual: "80", timeout: 5))
+        XCTAssertEqual(app.staticTexts["focusScore"].label, estimate)
         app.buttons["finishReflection"].tap()
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 5))
     }
@@ -254,7 +295,7 @@ final class SetupFlowUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["finishOnboarding"].isHittable)
-        app.buttons["finishOnboarding"].tap()
+        app.buttons["onboardingSetup"].tap()
         XCTAssertTrue(app.textFields["onboardingName"].waitForExistence(timeout: 5))
         // A step is put off when nothing is entered, and moved on from when a name was kept from an earlier run.
         let skip = app.buttons["onboardingSkip"], next = app.buttons["onboardingNext"]

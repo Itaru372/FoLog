@@ -4147,13 +4147,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "How it felt: %lld/5"
+            "value": "Your focus: %lld/5"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "今日の気分 %lld/5"
+            "value": "集中の手ごたえ %lld/5"
           }
         }
       }
@@ -4436,13 +4436,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Friends only see your time and subject. Videos and scores aren't sent."
+            "value": "Friends just see your study time and subject."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "見えるのは時間と教科だけです。動画やスコアは送りません。"
+            "value": "友だちに見えるのは勉強時間と教科だけだよ"
           }
         }
       }
@@ -11102,13 +11102,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No focus score appeared"
+            "value": "Why can’t I see my focus stats?"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "集中スコアが表示されない"
+            "value": "集中の記録が出ないのはなぜ？"
           }
         }
       }
@@ -11119,13 +11119,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Make sure AI Smart Tags is ready in Settings, and pick how it felt after your session instead of skipping. Super short sessions might not get a score."
+            "value": "Turn on AI and film your desk while you study. If there’s too little footage to check, you won’t see a percentage."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "設定の「AIおまかせタグ」が準備できていることと、終わったあとの画面で5段階の手ごたえを選ぶこと（スキップしない）が必要だよ。すごく短い勉強だと出ないこともあるよ。"
+            "value": "AIを入れて、勉強中の手元を撮ってみてね。チェックできた時間が短いと、割合は出ないよ"
           }
         }
       }
@@ -11551,6 +11551,176 @@
           "stringUnit": {
             "state": "translated",
             "value": "びっくり"
+          }
+        }
+      }
+    },
+    "Dim display": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dim display"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面を暗くする"
+          }
+        }
+      }
+    },
+    "Time saved. The timer stops until you resume.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time saved. The timer stops until you resume."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ここまでの時間は記録済み。再開するまでタイマーは止まるよ"
+          }
+        }
+      }
+    },
+    "Breaks don’t count toward study time.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Breaks don’t count toward study time."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "休憩中は勉強時間に入らないよ"
+          }
+        }
+      }
+    },
+    "How focused did you feel?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How focused did you feel?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "どのくらい集中できた？"
+          }
+        }
+      }
+    },
+    "Longest day": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Longest day"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "いちばん勉強した日"
+          }
+        }
+      }
+    },
+    "Top subject": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Top subject"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "いちばん勉強した教科"
+          }
+        }
+      }
+    },
+    "Previous 7 days": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous 7 days"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前の7日間"
+          }
+        }
+      }
+    },
+    "Sent videos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent videos"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送った動画"
+          }
+        }
+      }
+    },
+    "Watch your week": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play all"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まとめて見る"
+          }
+        }
+      }
+    },
+    "Checked time": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What AI saw"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AIが見た時間"
           }
         }
       }

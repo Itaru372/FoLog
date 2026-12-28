@@ -13,36 +13,34 @@ struct ReflectionView: View {
     @State private var rating: Int?
     @State private var saveError: String?
     @State private var step = 0
+    @State private var credited: Double?
+    @State private var beats = 0
     @State private var clipOrigin = 0
     private var hasClip: Bool { session.videoURL != nil || session.clipState == "creating" }
 
     var body: some View {
         NavigationStack {
-            Group {
+            VStack(spacing: 0) {
                 if step == 2 {
-                    ClipDetailView(sessions: [session])
+                    ClipDetailView(sessions: [session], playOnOpen: true)
                 } else {
                     VStack(alignment: .leading, spacing: Space.lg) {
-                        StepBars(count: hasClip ? 3 : 2, index: step)
                         StepContent {
                             VStack(alignment: .leading, spacing: Space.lg) {
                                 if step == 0 { ratingStep } else { scoreStep }
                             }
                         }
-                    }.padding(.horizontal, Space.xl).padding(.top, Space.xs).readableContent()
+                    }.padding(.horizontal, Space.xl).padding(.top, hasClip ? Space.xs : Space.xl).readableContent()
                         .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: step)
                 }
-            }
-            .safeAreaBar(edge: .bottom, spacing: 0) {
                 VStack(spacing: 4) {
                     if step == 0 {
-                        if hasClip {
-                            Button { advance(to: 2) } label: { Label("Watch Clip", systemImage: "play.fill") }
-                                .buttonStyle(PrimaryButton()).accessibilityIdentifier("watchClipFirst")
+                        if !hasClip {
+                            Button("Done") { finishReflection(rating) }.buttonStyle(PrimaryButton())
+                                .accessibilityIdentifier("finishReflection")
                         }
-                        Button("See Score") { advance(to: 1) }.buttonStyle(PrimaryButton())
-                            .disabled(rating == nil).accessibilityIdentifier("showFocusScore")
-                        Button("Skip") { advance(to: 1) }.tapTarget().accessibilityIdentifier("skipRating")
+                        Button("AI Estimates", systemImage: "chart.bar.xaxis") { advance(to: 1) }
+                            .font(.headline).tapTarget().accessibilityIdentifier("showFocusScore")
                     } else if step == 1 {
                         if hasClip {
                             Button { advance(to: 2) } label: { Label("Watch Clip", systemImage: "play.fill") }
@@ -52,61 +50,115 @@ struct ReflectionView: View {
                                 .accessibilityIdentifier("finishReflection")
                         }
                     }
-                }.padding(.horizontal, step < 2 ? Space.xl : 0).padding(.vertical, step < 2 ? 10 : 0).readableContent()
+                }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .padding(.horizontal, step < 2 ? Space.xl : 0).padding(.vertical, step < 2 ? 10 : 0)
+                .readableContent().fixedSize(horizontal: false, vertical: true)
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if step == 1 || (step == 2 && clipOrigin == 0) {
-                        Button("Feeling", systemImage: "chevron.left") { step = 0 }.accessibilityIdentifier("backToRating")
+                        Button("Focus Log", systemImage: "chevron.left") { step = 0 }.accessibilityIdentifier("backToRating")
                     } else if step == 2 {
-                        Button("Score", systemImage: "chevron.left") { step = 1 }.accessibilityIdentifier("backToScore")
+                        Button("AI Estimates", systemImage: "chevron.left") { step = 1 }.accessibilityIdentifier("backToScore")
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    // One Done at a time: the bottom button owns it when the score is the last step.
-                    if step != 1 || hasClip {
+                    // Without a clip, the main action below the result closes the sheet.
+                    if step == 2 || hasClip {
                         Button("Done") { finishReflection(step == 2 ? session.selfRating : rating) }
                             .accessibilityIdentifier("finishReflection")
                     }
                 }
             }
         }.fologSheet().onAppear { rating = session.selfRating }
+            .onChange(of: session.selfRating) { _, new in rating = new }
             .onChange(of: installer.installed) { _, installed in downloadedHere = installed }
             .messageAlert("Saving", message: $saveError)
     }
 
-    // What was just recorded, then one question answered with one drag.
-    @ViewBuilder private var ratingStep: some View {
-        StageCard(padding: Space.lg) {
-            HStack(alignment: .bottom, spacing: Space.md) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(session.title).font(.headline).foregroundStyle(.white.opacity(0.75))
-                    Text(session.durationLabel).font(.display(64)).tracking(-2).monospacedDigit()
-                        .lineLimit(1).minimumScaleFactor(0.5)
+    private var ratingStep: some View {
+        VStack(spacing: Space.lg) {
+            StageCard(padding: Space.lg) {
+                if hasClip {
+                    Button { advance(to: 2) } label: {
+                        Color.clear.frame(height: typeSize.isAccessibilitySize ? 125 : 214)
+                            .overlay { ClipThumbnail(url: session.thumbnailURL) }
+                            .overlay {
+                                if session.clipState == "creating" {
+                                    ProgressView().tint(.white).padding().background(.black.opacity(0.5), in: Circle())
+                                } else {
+                                    Image(systemName: "play.fill").font(.title2.bold())
+                                        .foregroundStyle(Palette.onYellow)
+                                        .frame(width: 64, height: 64).background(Palette.yellow, in: Circle())
+                                }
+                            }
+                            .clipShape(.rect(cornerRadius: Radius.lg))
+                    }.buttonStyle(TactileSelection()).accessibilityIdentifier("watchClipFirst")
+                        .accessibilityLabel(session.clipState == "creating" ? String(localized: "Creating video") : String(localized: "Watch Clip"))
                 }
-                Spacer(minLength: 0)
-                if session.thumbnailURL != nil, !typeSize.isAccessibilitySize {
-                    ClipPrint(url: session.thumbnailURL, height: 112, showsPlay: false).padding(.trailing, 6).padding(.bottom, 2)
+                HStack {
+                    Label("Recorded time", systemImage: "checkmark.circle.fill")
+                        .font(.headline).foregroundStyle(.white)
+                    Spacer()
+                    if session.clipSubject != .unknown { Text(session.title).font(.subheadline.bold()) }
+                }.dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                let progress = (credited ?? session.activeSeconds) / (Double(max(1, session.targetMinutes)) * 60)
+                let time = Text(DurationCopy.short(credited ?? session.activeSeconds))
+                    .font(.display(68)).tracking(-2).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.4)
+                    .contentTransition(.numericText(countsDown: false))
+                    .accessibilityLabel(session.durationLabel)
+                if hasClip {
+                    time
+                    FocusMeter(progress: progress)
+                } else {
+                    let goal = Group {
+                        if progress >= 1 {
+                            Label("Goal met", systemImage: "checkmark").foregroundStyle(Palette.yellow)
+                        } else {
+                            Text(String(localized: "Goal \(DurationCopy.minutes(session.targetMinutes))"))
+                        }
+                    }.font(.subheadline.bold()).multilineTextAlignment(.center)
+                    DialMarks(progress: progress)
+                        .aspectRatio(1, contentMode: .fit).frame(maxWidth: typeSize.isAccessibilitySize ? 158 : 252)
+                        .overlay {
+                            VStack(spacing: Space.xs) {
+                                time
+                                if !typeSize.isAccessibilitySize { goal }
+                            }.padding(.horizontal, 24)
+                        }
+                        .frame(maxWidth: .infinity)
+                    if typeSize.isAccessibilitySize {
+                        goal.frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
-            FocusMeter(progress: session.activeSeconds / (Double(max(1, session.targetMinutes)) * 60))
-        }.accessibilityElement(children: .combine)
-        VStack(spacing: Space.md) {
-            Text("How did it go?").font(.title.bold()).accessibilityAddTraits(.isHeader)
-            // At the largest sizes the track must stay on screen, so the big face gives way to a word.
-            if !hasClip && !typeSize.isAccessibilitySize { RatingFace(rating: rating) }
-            RatingPicker(rating: $rating).frame(maxWidth: 460)
-            if hasClip || typeSize.isAccessibilitySize, let label = RatingScale.label(rating) {
-                Text(label).font(.headline).accessibilityHidden(true)
+            .sensoryFeedback(.impact(weight: .light), trigger: beats)
+            .task {
+                guard credited == nil, !reduceMotion, session.activeSeconds > 0 else { return }
+                defer { credited = session.activeSeconds }
+                credited = 0
+                for beat in 1...4 {
+                    guard (try? await Task.sleep(for: .milliseconds(85))) != nil else { return }
+                    withAnimation(.easeOut(duration: 0.16)) { credited = session.activeSeconds * Double(beat) / 4 }
+                    beats += 1
+                }
             }
-        }.frame(maxWidth: .infinity)
+            VStack(spacing: Space.sm) {
+                Text("How focused did you feel?").font(.headline).accessibilityAddTraits(.isHeader)
+                RatingPicker(rating: $rating).frame(maxWidth: 460)
+                if let label = RatingScale.label(rating) {
+                    Text(label).font(.subheadline.bold()).foregroundStyle(Palette.interactive).accessibilityHidden(true)
+                }
+            }
+        }
     }
 
     @ViewBuilder private var scoreStep: some View {
         let summary = session.focusSummary
-        FocusReportView(session: session, rating: rating, downloadedHere: downloadedHere, compact: true, reveal: true)
-        let availability = summary.scoreAvailability(rating: rating, modelInstalled: installer.installed)
-        if availability != .needsModel && !(downloadedHere && summary.judged == 0) {
+        FocusReportView(session: session, downloadedHere: downloadedHere, compact: true)
+        if summary.judged > 0 {
             NavigationLink { SessionDetailView(session: session, showsClip: false) } label: {
                 VStack(alignment: .leading, spacing: Space.sm) {
                     HStack {
@@ -152,27 +204,6 @@ enum RatingScale {
     }
     static func symbol(_ rating: Int?) -> String { rating.flatMap { (1...5).contains($0) ? symbols[$0 - 1] : nil } ?? "questionmark" }
     static func label(_ rating: Int?) -> String? { rating.flatMap { (1...5).contains($0) ? labels[$0 - 1] : nil } }
-}
-
-// The chosen weather, large enough to feel like an answer.
-struct RatingFace: View {
-    let rating: Int?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    var body: some View {
-        VStack(spacing: Space.xs) {
-            Image(systemName: RatingScale.symbol(rating)).font(.system(size: 56, weight: .bold))
-                .foregroundStyle(rating == nil ? Palette.secondary : Palette.onYellow)
-                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
-                .frame(width: 112, height: 112)
-                .background(rating == nil ? Palette.surface : Palette.yellow, in: Circle())
-                .scaleEffect(rating == nil || reduceMotion ? 1 : 1 + CGFloat(rating ?? 0) * 0.02)
-            Text(RatingScale.label(rating) ?? String(localized: "Slide to pick")).font(.headline)
-                .foregroundStyle(rating == nil ? Palette.supportingText : Palette.ink)
-                .contentTransition(.opacity)
-        }
-        .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.6), value: rating)
-        .accessibilityHidden(true)
-    }
 }
 
 // Five stops on one track; tap a stop or drag the yellow lens across.

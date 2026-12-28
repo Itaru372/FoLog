@@ -5,6 +5,23 @@ import Security
 @testable import FoLog
 
 final class FoLogTests: XCTestCase {
+    func testMinuteDialMotion() {
+        var dial = MinuteDialMotion()
+        func move(_ degrees: Double, _ minutes: Int) -> Int {
+            dial.move(to: degrees * .pi / 180, minutes: minutes)
+        }
+        XCTAssertEqual(move(178, 25), 25)
+        XCTAssertEqual(move(-179, 25), 25)
+        XCTAssertEqual(move(-175, 25), 26)
+        XCTAssertEqual(move(171, 26), 24)
+        XCTAssertEqual(move(140, 5), 5)
+        XCTAssertEqual(move(147, 5), 6)
+        XCTAssertEqual(move(170, 180), 180)
+        XCTAssertEqual(move(163, 180), 179)
+        XCTAssertEqual(dial.move(to: nil, minutes: 179), 179)
+        XCTAssertEqual(move(0, 179), 179)
+    }
+
     func testGoalDialBoundsAndLegacyMinutes() {
         XCTAssertEqual(GoalPeriod.daily.stops(including: 60), Array(stride(from: 10, through: 600, by: 10)))
         XCTAssertEqual(GoalPeriod.weekly.stops(including: 300), Array(stride(from: 30, through: 4200, by: 30)))
@@ -361,6 +378,7 @@ final class FoLogTests: XCTestCase {
         ], elapsed: 120)
         XCTAssertEqual(summary.focusPercent, 50)
         XCTAssertEqual(summary.assessedPercent, 60)
+        XCTAssertEqual(summary.displayedFocusPercent, 60)
         XCTAssertEqual(summary.unknown, 20)
         XCTAssertEqual(summary.coveragePercent, 83)
         XCTAssertEqual(summary.score(rating: 5), 72)
@@ -370,8 +388,10 @@ final class FoLogTests: XCTestCase {
         let missing = FocusSummary(spans: [], elapsed: 120)
         XCTAssertNil(missing.focusPercent); XCTAssertNil(missing.score(rating: 5))
         let sparse = FocusSummary(spans: [.init(start: 0, end: 30, state: .focused)], elapsed: 100)
+        XCTAssertNil(sparse.displayedFocusPercent)
         XCTAssertEqual(sparse.focusPercent, 30); XCTAssertNil(sparse.score(rating: 5))
         let short = FocusSummary(spans: [.init(start: 0, end: 20, state: .focused)], elapsed: 20)
+        XCTAssertNil(short.displayedFocusPercent)
         XCTAssertNil(short.score(rating: 5))
     }
     func testDisplayEstimateRoundsWithoutChangingTheUnderlyingScore() {
@@ -1273,6 +1293,9 @@ final class FoLogTests: XCTestCase {
         defer { for url in files { try? FileManager.default.removeItem(at: url) } }
         let sessions = [add(0, 600), add(0, 300, video: video), add(0, 900, ended: false), add(-6, 120), add(-7, 6000),
                         add(-1, 60, video: "\(UUID().uuidString).mp4")]
+        sessions[0].plannedSubject = Subject.math.rawValue
+        sessions[1].plannedSubject = Subject.english.rawValue
+        sessions[4].plannedSubject = Subject.english.rawValue
         let summary = RecordsSummary(sessions: sessions.sorted { $0.startedAt > $1.startedAt }, now: now, calendar: calendar)
         XCTAssertEqual(summary.finished.count, 5)
         XCTAssertEqual(summary.week.map(\.minutes), [2, 0, 0, 0, 0, 1, 15])
@@ -1280,6 +1303,10 @@ final class FoLogTests: XCTestCase {
         XCTAssertEqual(summary.clipDays.map(\.date), [today])
         XCTAssertEqual(summary.clipDays.first?.seconds, 900)
         XCTAssertEqual(summary.clipDays.first?.cover, files[1])
+        XCTAssertEqual(summary.longestDay, today)
+        XCTAssertEqual(summary.previousSeconds, 6000)
+        XCTAssertEqual(summary.weekVideos, [files[0]])
+        XCTAssertEqual(summary.topSubject, .math)
     }
 
     @MainActor func testRejectedRefreshTokenEndsTheSessionButAnOutageDoesNot() async {

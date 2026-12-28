@@ -26,11 +26,11 @@ struct ClipShareSheet: UIViewControllerRepresentable {
 }
 
 struct ClipDetailView: View {
-    @Environment(AIModelInstaller.self) private var installer
     @Environment(SocialService.self) private var social
     @Environment(VideoShareService.self) private var videoShare
     let sessions: [FocusSession]
     var isDay = false
+    var playOnOpen = false
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -116,6 +116,23 @@ struct ClipDetailView: View {
         .background(Palette.background).navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if !clips.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Share", systemImage: "square.and.arrow.up") { prepareShare() }
+                            .accessibilityIdentifier("shareClip")
+                        if canSendToFriend {
+                            Button("Send to a Friend", systemImage: "paperplane") {
+                                pauseToken = UUID()
+                                setSocialDialog($showSendToFriend, true)
+                            }.accessibilityIdentifier("sendClipToFriend")
+                        }
+                    } label: {
+                        if working { ProgressView() } else { Image(systemName: "square.and.arrow.up") }
+                    }.accessibilityLabel("Share").accessibilityIdentifier("clipShareMenu")
+                        .disabled(working || previewSource == nil)
+                }
+            }
             if !isDay, sessions.first?.clipState != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu { Button("Delete Video", role: .destructive) { confirmDelete = true } } label: { Image(systemName: "ellipsis") }
@@ -205,7 +222,7 @@ struct ClipDetailView: View {
     @ViewBuilder private var playerPane: some View {
         if let previewSource {
             ClipPlayerSurface(source: previewSource, liked: liked, title: isDay ? "" : caption,
-                              pauseToken: pauseToken, maxHeight: playerMaxHeight, onLike: { setLiked(true) }) { rail }
+                              pauseToken: pauseToken, maxHeight: playerMaxHeight, playOnOpen: playOnOpen, onLike: { setLiked(true) }) { rail }
         } else {
             ZStack {
                 ClipThumbnail(url: clips.first?.thumbnailURL)
@@ -225,50 +242,13 @@ struct ClipDetailView: View {
     @ViewBuilder private var detailsPane: some View {
         if !clips.isEmpty {
             captionField
-            let stacked = typeSize >= .xxLarge
-            let actionLayout = layout(stacked: stacked)
-            if canSendToFriend {
-                // Friends first: the cobalt action leads, the system share sheet rides alongside.
-                actionLayout {
-                    Button { pauseToken = UUID(); setSocialDialog($showSendToFriend, true) } label: {
-                        Label("Send to a Friend", systemImage: "paperplane.fill")
-                    }.buttonStyle(PrimaryButton()).accessibilityIdentifier("sendClipToFriend")
-                    if stacked { shareButton } else { compactShareButton }
-                }
-                if music != nil { soundtrackRow }
-            } else {
-                actionLayout {
-                    if music != nil { soundtrackRow }
-                    shareButton
-                }
-            }
+            if music != nil { soundtrackRow }
         }
         if let error {
             Text(error).font(.footnote).foregroundStyle(Palette.secondary)
             if !clips.isEmpty { Button("Try Again") { preparePreview() }.font(.subheadline.bold()).tapTarget() }
         }
         if !isDay, let session = sessions.first { recordStrip(session) }
-    }
-    @ViewBuilder private var shareButton: some View {
-        let button = Button { prepareShare() } label: {
-            Label(working ? String(localized: "Preparing…") : String(localized: "Share"), systemImage: "square.and.arrow.up")
-        }
-        Group {
-            if canSendToFriend { button.buttonStyle(SecondaryButton()) } else { button.buttonStyle(PrimaryButton()) }
-        }.disabled(working || previewSource == nil).accessibilityIdentifier("shareClip")
-    }
-    private var compactShareButton: some View {
-        Button { prepareShare() } label: {
-            ZStack {
-                if working { ProgressView() }
-                else { Image(systemName: "square.and.arrow.up").font(.title3.weight(.semibold)).offset(y: -1) }
-            }
-            .foregroundStyle(Palette.ink).frame(width: 56, height: 56).contentShape(.circle)
-            .glass(interactive: true, in: Circle())
-        }.buttonStyle(TactileSelection())
-            .disabled(working || previewSource == nil)
-            .accessibilityLabel(working ? String(localized: "Preparing…") : String(localized: "Share"))
-            .accessibilityIdentifier("shareClip")
     }
     private func layout(stacked: Bool) -> AnyLayout {
         stacked
@@ -377,37 +357,27 @@ struct ClipDetailView: View {
         .accessibilityIdentifier("removeClipMusic")
     }
 
-    // The written record behind this video: score, flow, and a way in to fix it.
     private func recordStrip(_ session: FocusSession) -> some View {
         let summary = session.focusSummary
-        let availability = summary.scoreAvailability(rating: session.selfRating, modelInstalled: installer.installed)
-        let score = availability.displayEstimate
-        let prompt = String(localized: "Download AI to see your score next time")
         return NavigationLink { SessionDetailView(session: session, showsClip: false) } label: {
             HStack(spacing: Space.md) {
-                if availability == .needsModel {
-                    Label(prompt, systemImage: "arrow.down.circle")
-                        .font(.subheadline.bold()).foregroundStyle(Palette.interactive)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    VStack(spacing: 0) {
-                        Text(score.map(String.init) ?? "--").font(.display(34)).monospacedDigit()
-                            .foregroundStyle(score == nil ? Palette.secondary : Palette.ink)
-                        Text("Estimated score").font(.caption2.weight(.semibold)).foregroundStyle(Palette.supportingText)
-                    }.frame(minWidth: 56)
-                    VStack(alignment: .leading, spacing: Space.xs) {
-                        FocusTimeline(session: session).frame(height: 14)
-                        Text([summary.focusPercent.map { String(localized: "Focused \($0)% (est.)") }, RatingScale.label(session.selfRating).map { String(localized: "Feeling: \($0)") }]
-                            .compactMap { $0 }.joined(separator: " · ").ifEmpty(String(localized: "View log")))
-                            .font(.caption.weight(.semibold)).foregroundStyle(Palette.supportingText)
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Label("Log details", systemImage: "chart.bar.xaxis").font(.headline)
+                    if let percent = summary.displayedFocusPercent {
+                        FocusTimeline(session: session, precomputedSummary: summary).frame(height: 12)
+                        Text("Focused \(percent)% (est.)")
+                            .font(.subheadline.bold()).foregroundStyle(Palette.supportingText)
+                        HStack {
+                            Text("Checked time")
+                            Text(DurationCopy.minutesAndSeconds(summary.judged))
+                        }.font(.caption).foregroundStyle(Palette.supportingText)
                     }
                 }
+                Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Palette.secondary)
             }.padding(Space.md).background(Palette.surface, in: .rect(cornerRadius: Radius.md))
                 .foregroundStyle(Palette.ink)
         }.buttonStyle(TactileSelection())
-            .accessibilityElement(children: .ignore).accessibilityLabel("Log details")
-            .accessibilityValue(availability == .needsModel ? prompt : score.map { String(localized: "Score \($0)") } ?? String(localized: "No score"))
     }
 
     private func persist() { do { try context.save() } catch { self.error = String(localized: "Couldn't save.") } }

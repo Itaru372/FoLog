@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import AVKit
 
 enum RecordRoute: Hashable { case day(Date), session(UUID) }
 
@@ -14,21 +15,44 @@ struct RecordsSummary {
     let finished: [FocusSession]
     let week: [(date: Date, minutes: Double)]
     let clipDays: [ClipDay]
+    let weekVideos: [URL]
+    let topSubject: Subject?
+    let previousSeconds: Double
+    var longestDay: Date? { week.filter { $0.minutes > 0 }.max { $0.minutes < $1.minutes }?.date }
 
     // `sessions` arrive newest first, so a day's cover is its latest video.
     init(sessions: [FocusSession], now: Date = .now, calendar: Calendar = .current, existingFiles: Set<String> = ClipFiles.existingFileNames()) {
         finished = sessions.filter { $0.endedAt != nil }
+        let today = calendar.startOfDay(for: now)
+        let first = calendar.date(byAdding: .day, value: -6, to: today) ?? today
+        let prior = calendar.date(byAdding: .day, value: -7, to: first) ?? first
+        var subjectTime: [Subject: Double] = [:]
+        var videos: [URL] = []
+        var previous = 0.0
         var seconds: [Date: Double] = [:]
         var covers: [Date: URL?] = [:]
         for session in finished {
             let day = calendar.startOfDay(for: session.startedAt)
             seconds[day, default: 0] += session.activeSeconds
+            if day >= first && day <= today {
+                let subject = session.clipSubject
+                if subject != .unknown && session.activeSeconds > 0 {
+                    subjectTime[subject, default: 0] += session.activeSeconds
+                }
+                if let video = session.videoFile, existingFiles.contains(video), let url = ClipFiles.url(video) {
+                    videos.append(url)
+                }
+            } else if day >= prior && day < first {
+                previous += session.activeSeconds
+            }
             if covers[day] == nil, let video = session.videoFile, existingFiles.contains(video) {
                 let thumb = session.thumbnailFile.flatMap { existingFiles.contains($0) ? ClipFiles.url($0) : nil }
                 covers[day] = .some(thumb)
             }
         }
-        let today = calendar.startOfDay(for: now)
+        previousSeconds = previous
+        weekVideos = videos.reversed()
+        topSubject = Subject.allCases.filter { subjectTime[$0] != nil }.max { subjectTime[$0, default: 0] < subjectTime[$1, default: 0] }
         week = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0 - 6, to: today) }
             .map { ($0, (seconds[$0] ?? 0) / 60) }
         clipDays = covers.keys.sorted(by: >).map { ClipDay(date: $0, seconds: seconds[$0] ?? 0, cover: covers[$0] ?? nil) }
@@ -40,6 +64,7 @@ struct RecordsView: View {
     @Environment(SocialService.self) private var social
     @Query(sort: \FocusSession.startedAt, order: .reverse) private var sessions: [FocusSession]
     @AppStorage("weeklyGoal") private var weeklyGoal = 300
+    @State private var showWeek = false
     @State private var deleting: FocusSession?
     @State private var removing = false
     @State private var deleteError: String?
@@ -53,7 +78,7 @@ struct RecordsView: View {
             ScrollView {
                 AdaptiveColumns(width: containerWidth, minimumWidth: 840) {
                     VStack(alignment: .leading, spacing: 28) {
-                        weeklySummary(summary.week)
+                        weeklySummary(summary)
                         if !summary.clipDays.isEmpty { clipStrip(summary.clipDays) }
                     }
                     .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -92,6 +117,9 @@ struct RecordsView: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { containerWidth = $0 }
             .background(Palette.background)
             .navigationTitle("Logs")
+            .sheet(isPresented: $showWeek) {
+                WeekPlayback(videos: summary.weekVideos).fologSheet()
+            }
             .toolbarVisibility(.visible, for: .tabBar)
             .navigationDestination(for: RecordRoute.self) { route in destination(route, in: summary.finished) }
             .messageAlert("Couldn't delete", message: $deleteError)
@@ -131,12 +159,13 @@ struct RecordsView: View {
         }
     }
 
-    private func weeklySummary(_ week: [(date: Date, minutes: Double)]) -> some View {
+    private func weeklySummary(_ summary: RecordsSummary) -> some View {
+        let week = summary.week
         let values = week.map(\.minutes)
         let total = values.reduce(0, +)
         let maximum = max(1, values.max() ?? 0)
         return StageCard {
-            let goal = Text(DurationCopy.goalStatus(minutes: weeklyGoal, elapsed: total * 60)).font(.footnote.bold()).foregroundStyle(.white.opacity(0.7))
+            let goal = Text(DurationCopy.goalStatus(minutes: weeklyGoal, elapsed: total * 60)).font(.footnote.bold()).foregroundStyle(.white.opacity(0.92))
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Last 7 Days").font(.headline).fixedSize()
@@ -145,7 +174,7 @@ struct RecordsView: View {
                 }
                 VStack(alignment: .leading, spacing: 4) { Text("Last 7 Days").font(.headline); goal }
             }
-            Text(DurationCopy.minutes(Int(total))).font(.display(64)).tracking(-2).monospacedDigit()
+            Text(DurationCopy.clip(total * 60)).font(.display(54)).tracking(-2).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.5)
             FocusMeter(progress: total / Double(max(1, weeklyGoal)))
             HStack(alignment: .bottom, spacing: 8) {
@@ -156,14 +185,42 @@ struct RecordsView: View {
                             .frame(height: value == 0 ? 6 : max(10, value / maximum * 64))
                         Text(date, format: .dateTime.weekday(.narrow))
                             .font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.65)
-                            .foregroundStyle(.white.opacity(Calendar.current.isDateInToday(date) ? 1 : 0.6))
+                            .foregroundStyle(.white.opacity(Calendar.current.isDateInToday(date) ? 1 : 0.9))
                     }.frame(maxWidth: .infinity)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text(date, format: .dateTime.month().day()))
                         .accessibilityValue(DurationCopy.minutes(Int(value)))
                 }
             }.frame(minHeight: 88, alignment: .bottom).padding(.top, Space.xs)
+            if let best = summary.longestDay {
+                Divider().overlay(.white.opacity(0.35))
+                weeklyRow("Longest day", value: best.formatted(.dateTime.month().day().weekday()))
+                if let subject = summary.topSubject {
+                    weeklyRow("Top subject", value: subject.label)
+                }
+                if summary.previousSeconds > 0 {
+                    weeklyRow("Previous 7 days", value: DurationCopy.clip(summary.previousSeconds))
+                }
+            }
+            if !summary.weekVideos.isEmpty {
+                Button { showWeek = true } label: {
+                    HStack {
+                        Image(systemName: "play.fill")
+                        Text("Watch your week")
+                        Spacer()
+                        Text("\(summary.weekVideos.count) clips").font(.subheadline.bold())
+                    }
+                }.buttonStyle(SolidButton(tint: Palette.yellow, ink: Palette.onYellow))
+                    .accessibilityIdentifier("playWeek")
+            }
         }
+    }
+
+    private func weeklyRow(_ label: LocalizedStringKey, value: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack { Text(label).fixedSize(); Spacer(); Text(value).bold().fixedSize() }
+            VStack(alignment: .leading) { Text(label); Text(value).bold() }
+        }.font(.subheadline).accessibilityElement(children: .combine)
     }
 
     // Days line up like frames on a strip of film.
@@ -197,6 +254,46 @@ struct RecordsView: View {
             }
             .scrollTargetBehavior(.viewAligned).scrollIndicators(.hidden).scrollClipDisabled()
         }
+    }
+}
+
+// A private, read-only reel. Never writes a merged file or changes any day's edits.
+private struct WeekPlayback: View {
+    let videos: [URL]
+    @State private var player: AVPlayer?
+    @State private var error: String?
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let player {
+                    VideoPlayer(player: player)
+                        .accessibilityIdentifier("weeklyPlayer")
+                } else if let error {
+                    ContentUnavailableView(error, systemImage: "film")
+                } else {
+                    ProgressView("Creating video")
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .navigationTitle("Last 7 Days").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton() } }
+        }
+        .preferredColorScheme(.dark)
+        .task(id: videos) {
+            do {
+                let composition = try await ClipExporter.compose(videos: videos)
+                guard !Task.isCancelled else { return }
+                let player = AVPlayer(playerItem: AVPlayerItem(asset: composition))
+                self.player = player
+                if phase == .active { player.play() }
+            } catch {
+                self.error = ClipError.userMessage(for: error, fallback: String(localized: "Couldn't prepare the video."))
+            }
+        }
+        .onChange(of: phase) { _, phase in if phase != .active { player?.pause() } }
+        .onDisappear { player?.pause() }
     }
 }
 
@@ -237,10 +334,10 @@ struct SessionDetailView: View {
                                 .matchedTransitionSource(id: session.id, in: zoom)
                         }.buttonStyle(TactileSelection()).accessibilityLabel("Play video")
                     }
-                    FocusReportView(session: session, rating: session.selfRating, downloadedHere: downloadedHere)
+                    FocusReportView(session: session, downloadedHere: downloadedHere)
                     Card {
                         HStack {
-                            Text("How it felt").font(.headline)
+                            Text("How focused did you feel?").font(.headline)
                             Spacer()
                             Text(RatingScale.label(session.selfRating) ?? String(localized: "Not yet")).font(.subheadline.weight(.semibold))
                                 .foregroundStyle(session.selfRating == nil ? Palette.secondary : Palette.interactive)
