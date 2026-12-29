@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import UIKit
 
 enum HomeRoute: Hashable { case todayClips(Date) }
 
@@ -265,10 +266,38 @@ struct MinuteDialMotion {
     }
 }
 
+// Pre-warmed generators avoid the frame delay of SwiftUI's sensoryFeedback while turning fast.
+@MainActor
+private final class SessionDialHaptics {
+    private let minor = UIImpactFeedbackGenerator(style: .rigid)
+    private let major = UIImpactFeedbackGenerator(style: .heavy)
+
+    func prepare() {
+        minor.prepare()
+        major.prepare()
+    }
+
+    func tick(for minutes: Int) {
+        if minutes.isMultiple(of: 5) {
+            major.impactOccurred(intensity: 1.0)
+        } else {
+            minor.impactOccurred(intensity: 0.9)
+        }
+        prepare()
+    }
+}
+
 private struct SessionDial: View {
     @State private var motion: MinuteDialMotion?
     @GestureState private var turning = false
-    @State private var tick = 0
+    @State private var haptics: SessionDialHaptics?
+
+    private func dialHaptics() -> SessionDialHaptics {
+        if let haptics { return haptics }
+        let created = SessionDialHaptics()
+        haptics = created
+        return created
+    }
 
     private func turn(side: CGFloat) -> some Gesture {
         let center = side / 2
@@ -280,15 +309,17 @@ private struct SessionDial: View {
         return DragGesture(minimumDistance: 3)
             .updating($turning) { _, active, _ in active = true }
             .onChanged { value in
+                let feedback = dialHaptics()
                 var dial = motion ?? MinuteDialMotion()
                 if motion == nil {
+                    feedback.prepare()
                     _ = dial.move(to: angle(value.startLocation), minutes: minutes)
                 }
                 let next = dial.move(to: angle(value.location), minutes: minutes)
                 motion = dial
                 guard next != minutes else { return }
                 minutes = next
-                tick += 1
+                feedback.tick(for: next)
             }
             .onEnded { _ in motion = nil }
     }
@@ -319,9 +350,12 @@ private struct SessionDial: View {
             .frame(width: side, height: side)
             .contentShape(Circle())
             .gesture(turn(side: side))
-            .onChange(of: turning) { if !turning { motion = nil } }
-            .sensoryFeedback(trigger: tick) { _, _ in
-                minutes.isMultiple(of: 5) ? .impact(weight: .medium) : .selection
+            .onChange(of: turning) {
+                if turning {
+                    dialHaptics().prepare()
+                } else {
+                    motion = nil
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }.animation(reduceMotion ? nil : .snappy(duration: 0.26), value: minutes)
