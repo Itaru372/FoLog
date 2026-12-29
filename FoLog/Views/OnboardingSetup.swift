@@ -77,6 +77,144 @@ extension OnboardingStepLayout where Note == EmptyView {
     }
 }
 
+// MARK: - First Focus
+
+// Try one real focus session right after the intro, before walking through setup.
+// Visual controls speak for themselves: no extra instructional paragraphs.
+struct OnboardingFocusStep: View {
+    @Binding var minutes: Int
+    @Binding var cameraEnabled: Bool
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 34
+    @State private var shown = false
+    @State private var stageSize = CGSize.zero
+
+    private var isSide: Bool {
+        !typeSize.isAccessibilitySize && (verticalSizeClass == .compact || (stageSize.width >= 860 && stageSize.width > stageSize.height))
+    }
+
+    var body: some View {
+        Group {
+            if isSide {
+                HStack(spacing: Space.xl) {
+                    VStack(alignment: .leading, spacing: Space.lg) {
+                        heading(centered: false)
+                        controlStrip(height: 48)
+                    }
+                    .frame(maxWidth: 420, alignment: .leading)
+                    dialStage
+                }
+            } else {
+                VStack(spacing: Space.md) {
+                    heading(centered: true)
+                    dialStage
+                    controlStrip(height: 56)
+                }
+            }
+        }
+        .padding(.horizontal, Space.xl)
+        .padding(.top, Space.xs)
+        .padding(.bottom, Space.sm)
+        .readableContent(maxWidth: isSide ? 1040 : 640)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { stageSize = $0 }
+        .onAppear { shown = true }
+    }
+
+    private func heading(centered: Bool) -> some View {
+        Text("Try focusing first")
+            .font(.system(size: titleSize, weight: .black, design: .rounded)).tracking(-1)
+            .lineLimit(2).minimumScaleFactor(0.6)
+            .multilineTextAlignment(centered ? .center : .leading)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("onboardingFocusTitle")
+            .rise(shown, 0)
+    }
+
+    private var dialStage: some View {
+        SessionDial(minutes: $minutes, cameraEnabled: cameraEnabled)
+            .padding(Space.md)
+            .overlay {
+                GeometryReader { proxy in
+                    let side = min(proxy.size.width, proxy.size.height, 420)
+                    ViewfinderCorners(length: 22, radius: 12)
+                        .stroke(.white.opacity(0.28), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                        .frame(width: side, height: side)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .rise(shown, 1)
+    }
+
+    private func controlStrip(height: CGFloat) -> some View {
+        GlassEffectContainer(spacing: Space.xs) {
+            let stacked = typeSize.isAccessibilitySize
+            let layout = stacked
+                ? AnyLayout(VStackLayout(spacing: Space.xs))
+                : AnyLayout(HStackLayout(spacing: Space.xs))
+            layout {
+                FocusDurationPicker(minutes: $minutes, height: height)
+                    .frame(maxWidth: .infinity)
+                FocusModeIconToggle(cameraEnabled: $cameraEnabled, height: height, fullWidth: stacked)
+            }
+        }
+        .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: cameraEnabled)
+        .rise(shown, 2)
+    }
+}
+
+// Icon-only switch between filming and timer-only: clear at a glance without extra text.
+private struct FocusModeIconToggle: View {
+    @Binding var cameraEnabled: Bool
+    let height: CGFloat
+    var fullWidth = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var pill
+
+    var body: some View {
+        let segmentWidth: CGFloat = fullWidth ? .infinity : 50
+        HStack(spacing: 0) {
+            segment(video: true, symbol: "video.fill", width: segmentWidth)
+            segment(video: false, symbol: "timer", width: segmentWidth)
+        }
+        .padding(4)
+        .frame(height: height)
+        .glass()
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .sensoryFeedback(.selection, trigger: cameraEnabled)
+        .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85), value: cameraEnabled)
+    }
+
+    private func segment(video: Bool, symbol: String, width: CGFloat) -> some View {
+        let selected = cameraEnabled == video
+        return Button { cameraEnabled = video } label: {
+            Image(systemName: symbol)
+                .font(.system(.body, design: .rounded, weight: .bold))
+                .foregroundStyle(selected ? Palette.night : Color.white.opacity(0.82))
+                .frame(maxWidth: width == .infinity ? .infinity : nil)
+                .frame(width: width == .infinity ? nil : width, height: max(40, height - 8))
+                .background {
+                    if selected {
+                        Capsule().fill(.white)
+                            .matchedGeometryEffect(id: "modePill", in: pill)
+                    }
+                }
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(video ? String(localized: "With video") : String(localized: "Timer only"))
+        .accessibilityIdentifier(video ? "onboardingModeVideo" : "onboardingModeTimer")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
 // MARK: - Name
 
 // The avatar is the answer: it changes while you type and when you pick a colour.

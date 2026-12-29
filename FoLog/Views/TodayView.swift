@@ -287,7 +287,7 @@ private final class SessionDialHaptics {
     }
 }
 
-private struct SessionDial: View {
+struct SessionDial: View {
     @State private var motion: MinuteDialMotion?
     @GestureState private var turning = false
     @State private var haptics: SessionDialHaptics?
@@ -540,6 +540,7 @@ struct FocusRoomView: View {
     private var livePreview: Bool { focus.cameraReady && showCamera && !dimmed }
     @State private var confirmFinish = false
     @State private var roomSize = CGSize.zero
+    @State private var cameraFlipTick = 0
 
     private var paused: Bool { focus.isPaused || focus.isResting }
     private var isRegular: Bool { horizontalSizeClass == .regular }
@@ -600,7 +601,7 @@ struct FocusRoomView: View {
     private var backdrop: some View {
         ZStack {
             if dimmed { Palette.night.opacity(0.32).background(.black) }
-            else if livePreview, let camera = focus.camera { CameraPreview(camera: camera) }
+            else if livePreview, let camera = focus.camera { CameraPreview(camera: camera, deviceID: focus.cameraDeviceID) }
             else { StageField(animated: false) }
             // Keeps white type readable over any desk, lamp or page.
             LinearGradient(stops: [
@@ -627,6 +628,21 @@ struct FocusRoomView: View {
                 }.buttonStyle(.plain).accessibilityLabel("Dim display")
                     .accessibilityIdentifier("dimDisplay").accessibilityAddTraits(dimmed ? .isSelected : [])
                 if focus.cameraReady && !dimmed {
+                    if focus.canSwitchCamera {
+                        Button {
+                            cameraFlipTick += 1
+                            Task { await focus.switchCamera() }
+                        } label: {
+                            Image(systemName: "camera.rotate").font(.body.weight(.semibold))
+                                .symbolEffect(.rotate, options: .speed(1.4), value: reduceMotion ? 0 : cameraFlipTick)
+                                .frame(width: 44, height: 44).glass(interactive: true, in: Circle())
+                        }.buttonStyle(.plain)
+                            .disabled(focus.switchingCamera)
+                            .sensoryFeedback(.impact(weight: .light), trigger: cameraFlipTick)
+                            .accessibilityLabel("Switch camera")
+                            .accessibilityValue(focus.cameraFacing == .front ? String(localized: "Front camera") : String(localized: "Back camera"))
+                            .accessibilityIdentifier("switchCamera")
+                    }
                     Button { showCamera.toggle() } label: {
                         Image(systemName: showCamera ? "eye" : "eye.slash").font(.body.weight(.semibold))
                             .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))

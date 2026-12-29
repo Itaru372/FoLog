@@ -76,6 +76,18 @@ final class DesignCaptureUITests: XCTestCase {
         XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 15))
         sleep(1); shot("01-intro")
         app.buttons["finishOnboarding"].tap()
+        XCTAssertTrue(app.buttons["onboardingFocusStart"].waitForExistence(timeout: 5))
+        sleep(1); shot("01b-first-focus")
+        app.buttons["onboardingFocusSkip"].tap()
+        let skip = app.buttons["onboardingSkip"], next = app.buttons["onboardingNext"]
+        for _ in 0..<2 {
+            XCTAssertTrue(skip.waitForExistence(timeout: 5) || next.waitForExistence(timeout: 1))
+            (skip.exists ? skip : next).tap()
+        }
+        for id in ["onboardingNext", "onboardingNext", "onboardingStart"] {
+            XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 5))
+            app.buttons[id].tap()
+        }
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 8))
         sleep(1); shot("02-new-home")
         app.terminate()
@@ -269,6 +281,14 @@ final class DesignCaptureUITests: XCTestCase {
         let app = launch(["--ui-test", "-onboarded", "YES"])
         if app.buttons["finishOnboarding"].waitForExistence(timeout: 8) {
             app.buttons["finishOnboarding"].tap()
+            if app.buttons["onboardingFocusSkip"].waitForExistence(timeout: 5) {
+                app.buttons["onboardingFocusSkip"].tap()
+                let skip = app.buttons["onboardingSkip"], next = app.buttons["onboardingNext"]
+                for _ in 0..<2 { (skip.exists ? skip : next).tap() }
+                for id in ["onboardingNext", "onboardingNext", "onboardingStart"] {
+                    if app.buttons[id].waitForExistence(timeout: 5) { app.buttons[id].tap() }
+                }
+            }
         }
         app.tabButton("友だち").tap()
         sleep(2); shot("signin-1")
@@ -300,7 +320,8 @@ final class DesignCaptureUITests: XCTestCase {
         sleep(1); shot("welcome-1-shoot")
         sample.tap(); sleep(1); shot("welcome-2-keep")
         sample.tap(); sleep(1); shot("welcome-3-friends")
-        app.buttons["onboardingSetup"].tap(); sleep(1); shot("welcome-4-name")
+        app.buttons["finishOnboarding"].tap(); sleep(1); shot("welcome-3b-focus")
+        app.buttons["onboardingFocusSkip"].tap(); sleep(1); shot("welcome-4-name")
         // A name kept from an earlier run is cleared from its end before typing.
         let name = app.textFields["onboardingName"]
         name.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
@@ -345,7 +366,8 @@ final class DesignCaptureUITests: XCTestCase {
         // A step is put off when nothing is entered yet, and moved on from when a name was kept from an earlier run.
         let skip = app.buttons["onboardingSkip"], next = app.buttons["onboardingNext"]
         sleep(3); shot("welcome-large-1-intro")
-        app.buttons["onboardingSetup"].tap(); sleep(1); shot("welcome-large-2-name")
+        app.buttons["finishOnboarding"].tap(); sleep(1); shot("welcome-large-1b-focus")
+        app.buttons["onboardingFocusSkip"].tap(); sleep(1); shot("welcome-large-2-name")
         app.swipeUp(); sleep(1); shot("welcome-large-3-name-lower")
         (skip.exists ? skip : next).tap(); sleep(2); shot("welcome-large-4-ai")
         app.swipeUp(); sleep(1); shot("welcome-large-5-ai-lower")
@@ -367,7 +389,8 @@ final class DesignCaptureUITests: XCTestCase {
         sleep(1); shot("welcome-landscape-1-shoot")
         sample.tap(); sleep(1); shot("welcome-landscape-2-keep")
         sample.tap(); sleep(1); shot("welcome-landscape-3-friends")
-        app.buttons["onboardingSetup"].tap(); sleep(1); shot("welcome-landscape-4-name")
+        app.buttons["finishOnboarding"].tap(); sleep(1); shot("welcome-landscape-3b-focus")
+        app.buttons["onboardingFocusSkip"].tap(); sleep(1); shot("welcome-landscape-4-name")
         (skip.exists ? skip : next).tap(); sleep(2); shot("welcome-landscape-5-ai")
         (skip.exists ? skip : next).tap(); sleep(1); shot("welcome-landscape-5b-support")
         next.tap(); sleep(1); shot("welcome-landscape-6-goal")
@@ -553,11 +576,14 @@ final class DesignCaptureUITests: XCTestCase {
             sleep(1); shot("ipad-\(tag)-12-friends-dialog")
             app.terminate()
 
-            // 5. Onboarding (Intro + Goal + Ready)
+            // 5. Onboarding (Intro + Focus + Goal + Ready)
             app = launch(["--ui-test", "--reset-controls"])
             XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 15))
             app.buttons["welcomeMotion"].tap()
             sleep(1); shot("ipad-\(tag)-13-onboarding-intro")
+            app.buttons["finishOnboarding"].tap()
+            XCTAssertTrue(app.buttons["onboardingFocusStart"].waitForExistence(timeout: 5))
+            sleep(1); shot("ipad-\(tag)-13b-onboarding-focus")
             app.terminate()
 
             app = launch(["--ui-test", "--onboarding-step", "goal"])

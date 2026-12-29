@@ -9,6 +9,10 @@ import SwiftData
     var isResting = false
     var restRemaining = 0
     var cameraReady = false
+    private(set) var cameraFacing = CameraFacing.load()
+    private(set) var cameraDeviceID: String?
+    private(set) var switchingCamera = false
+    var canSwitchCamera: Bool { camera?.canSwitchCamera == true }
     private(set) var aiStatus = String(localized: "Timer only")
     var latestResult: DeskResult?
     var errorMessage: String?
@@ -241,9 +245,27 @@ import SwiftData
     }
     private func setCameraReady(_ ready: Bool) {
         cameraReady = ready
+        cameraFacing = camera?.facing ?? CameraFacing.load()
+        cameraDeviceID = ready ? camera?.device?.uniqueID : nil
         if ready, active?.clipState == "unavailable" { active?.clipState = "recording" }
         if recordWithCamera && !ready && !thermalPaused && active?.clipState != "failed" { active?.clipState = "unavailable" }
         aiStatus = !ready ? String(localized: "Timer only") : (modelIsReady() ? String(localized: "Waiting for AI") : "")
+    }
+
+    func switchCamera() async {
+        guard cameraReady, !switchingCamera, let camera else { return }
+        switchingCamera = true
+        defer { switchingCamera = false }
+        // Invalidate results from the old camera before the input switch suspends.
+        cancelSampling()
+        if let next = await camera.switchCamera() {
+            cameraFacing = next
+            cameraDeviceID = camera.device?.uniqueID
+            previousSignature?.clear()
+            previousSignature = nil
+            previousSampleAt = nil
+            deskGate.reset()
+        }
     }
     func tick() {
         guard let active else { return }
@@ -285,7 +307,7 @@ import SwiftData
     }
 
     private var canSample: Bool {
-        cameraReady && !isPaused && !isResting && !isInBackground && !tooHot && modelIsReady()
+        cameraReady && !switchingCamera && !isPaused && !isResting && !isInBackground && !tooHot && modelIsReady()
     }
 
     static func samplingInterval(processingTime: TimeInterval, minimum: TimeInterval = 10) -> TimeInterval {

@@ -149,7 +149,9 @@ final class SetupFlowUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 10))
-        app.buttons["onboardingSetup"].tap()
+        app.buttons["finishOnboarding"].tap()
+        XCTAssertTrue(app.buttons["onboardingFocusStart"].waitForExistence(timeout: 5))
+        app.buttons["onboardingFocusSkip"].tap()
         // The name is typed in place. A name kept from an earlier run is cleared from its end first.
         let name = app.textFields["onboardingName"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
@@ -239,24 +241,64 @@ final class SetupFlowUITests: XCTestCase {
         XCTAssertFalse(app.switches["focusLiveActivity"].exists)
     }
 
-    func testStartDirectlyFromIntro() {
+    func testFirstFocusInOnboardingAdvancesToSetup() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "--reset-controls"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
-        XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 15))
-        app.buttons["finishOnboarding"].tap()
-        XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 10))
+        let nextFromIntro = app.buttons["finishOnboarding"]
+        XCTAssertTrue(nextFromIntro.waitForExistence(timeout: 15))
+        XCTAssertEqual(nextFromIntro.label, "次へ")
+        XCTAssertFalse(app.buttons["onboardingSetup"].exists)
+        nextFromIntro.tap()
+
+        XCTAssertTrue(app.staticTexts["onboardingFocusTitle"].waitForExistence(timeout: 5))
+        let dial = app.descendants(matching: .any)["sessionDial"]
+        XCTAssertEqual(dial.value as? String, "25分")
+        XCTAssertFalse(app.buttons["startFocus"].isHittable)
+        XCTAssertTrue(app.buttons["onboardingModeVideo"].isSelected)
+        app.buttons["focusDuration15"].tap()
+        XCTAssertEqual(dial.value as? String, "15分")
+        app.buttons["onboardingModeTimer"].tap()
+        XCTAssertTrue(app.buttons["onboardingModeTimer"].isSelected)
+        capture("onboarding-first-focus", app)
+
+        app.buttons["onboardingFocusStart"].tap()
+        XCTAssertTrue(app.staticTexts["focusTimer"].waitForExistence(timeout: 10))
+        app.buttons["finishFocus"].tap()
+        app.buttons["保存して終了"].tap()
+        let finishReflection = app.buttons["finishReflection"]
+        XCTAssertTrue(finishReflection.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["目標 15分"].exists)
+        XCTAssertFalse(app.buttons["watchClipFirst"].exists)
+        XCTAssertFalse(app.textFields["onboardingName"].isHittable)
+        finishReflection.tap()
+
+        XCTAssertTrue(app.textFields["onboardingName"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["onboardingFocusStart"].exists)
     }
 
     func testWatchBeforeRating() {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-test", "--design-preview", "--design-reflection"]
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "--ui-test", "--design-preview", "--design-reflection"]
         app.launch()
-        XCTAssertTrue(app.buttons["watchClipFirst"].waitForExistence(timeout: 15))
-        app.buttons["watchClipFirst"].tap()
-        XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
+        let watch = app.buttons["watchClipFirst"]
+        XCTAssertTrue(watch.waitForExistence(timeout: 15))
+        watch.tap()
+        let player = app.buttons["clipPlayer"]
+        XCTAssertTrue(player.waitForExistence(timeout: 10))
+        assertAutoplay(player, value: "Playing")
+        XCTAssertFalse(app.buttons["backToScore"].exists)
         app.buttons["backToRating"].tap()
-        XCTAssertTrue(app.buttons["watchClipFirst"].waitForExistence(timeout: 5))
+        XCTAssertTrue(watch.waitForExistence(timeout: 5))
+        for rating in 1...5 {
+            XCTAssertFalse(app.buttons["reflectionRating-\(rating)"].isSelected)
+        }
+        watch.tap()
+        XCTAssertTrue(player.waitForExistence(timeout: 5))
+        app.buttons["finishReflection"].tap()
+        XCTAssertTrue(player.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["startFocus"].isHittable)
     }
 
     func testRatingThenScoreThenVideoEditor() {
@@ -281,13 +323,21 @@ final class SetupFlowUITests: XCTestCase {
         XCTAssertTrue(rating.isSelected)
         app.buttons["showFocusScore"].tap()
         app.buttons["editReflectionClip"].tap()
-        XCTAssertTrue(app.buttons["clipPlayer"].waitForExistence(timeout: 10))
+        let player = app.buttons["clipPlayer"]
+        XCTAssertTrue(player.waitForExistence(timeout: 10))
+        assertAutoplay(player, value: "再生中")
         capture("reflection-video-editor", app)
         app.buttons["backToScore"].tap()
         XCTAssertEqual(app.staticTexts["focusScore"].label, estimate)
         app.buttons["finishReflection"].tap()
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 5))
     }
+
+    private func assertAutoplay(_ player: XCUIElement, value: String, line: UInt = #line) {
+        let playing = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: player)
+        XCTAssertEqual(XCTWaiter.wait(for: [playing], timeout: 5), .completed, line: line)
+    }
+
     func testLargestTextKeepsOptionalStepsAndSetupActionsReachable() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-test", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
@@ -295,7 +345,11 @@ final class SetupFlowUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["finishOnboarding"].isHittable)
-        app.buttons["onboardingSetup"].tap()
+        app.buttons["finishOnboarding"].tap()
+        XCTAssertTrue(app.buttons["onboardingFocusStart"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["onboardingFocusStart"].isHittable)
+        XCTAssertTrue(app.buttons["onboardingFocusSkip"].isHittable)
+        app.buttons["onboardingFocusSkip"].tap()
         XCTAssertTrue(app.textFields["onboardingName"].waitForExistence(timeout: 5))
         // A step is put off when nothing is entered, and moved on from when a name was kept from an earlier run.
         let skip = app.buttons["onboardingSkip"], next = app.buttons["onboardingNext"]

@@ -3,6 +3,31 @@ import ImageIO
 import UIKit
 import SwiftUI
 
+enum CameraFacing: String, CaseIterable, Sendable {
+    case back, front
+
+    static let storageKey = "preferredCameraFacing"
+
+    var avPosition: AVCaptureDevice.Position {
+        switch self {
+        case .back: .back
+        case .front: .front
+        }
+    }
+
+    var toggled: CameraFacing {
+        self == .back ? .front : .back
+    }
+
+    static func load(from defaults: UserDefaults = .standard) -> CameraFacing {
+        defaults.string(forKey: storageKey).flatMap(Self.init(rawValue:)) ?? .back
+    }
+
+    func save(to defaults: UserDefaults = .standard) {
+        defaults.set(rawValue, forKey: Self.storageKey)
+    }
+}
+
 enum CameraRotation: Int {
     case upright = 0, clockwise = 90, upsideDown = 180, counterclockwise = 270
 
@@ -17,12 +42,16 @@ enum CameraRotation: Int {
 
 final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     let session = AVCaptureSession()
+    private let defaults: UserDefaults
     private let queue = DispatchQueue(label: "jp.folog.camera")
     private let lock = NSLock()
     private let aiContext = CIContext(options: [.cacheIntermediates: false])
     private var pending: CheckedContinuation<Data?, Never>?
     private var configured = false
+    private var currentInput: AVCaptureDeviceInput?
+    private var videoOutput: AVCaptureVideoDataOutput?
     private var captureRotation = CameraRotation.upright
+    @MainActor private(set) var facing: CameraFacing
     @MainActor private(set) var device: AVCaptureDevice?
     @MainActor private var rotation: AVCaptureDevice.RotationCoordinator?
     @MainActor private var rotationObservation: NSKeyValueObservation?
@@ -34,7 +63,16 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     var recordingFailed: Bool { lock.lock(); defer { lock.unlock() }; return failedRecording }
     static let dimension = 512
 
-    override init() {
+    @MainActor static var canSwitchCamera: Bool {
+        AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) != nil
+            && AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) != nil
+    }
+
+    @MainActor var canSwitchCamera: Bool { Self.canSwitchCamera }
+
+    @MainActor init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        self.facing = CameraFacing.load(from: defaults)
         super.init()
         session.automaticallyConfiguresApplicationAudioSession = false
         session.configuresApplicationAudioSessionToMixWithOthers = true
@@ -100,30 +138,57 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         return await startAvailableCamera()
         #endif
     }
+    @MainActor private static func captureDevice(for preferred: CameraFacing) -> (device: AVCaptureDevice, facing: CameraFacing)? {
+        if let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: preferred.avPosition) {
+            return (device, preferred)
+        }
+        let fallback = preferred.toggled
+        if let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: fallback.avPosition) {
+            return (device, fallback)
+        }
+        if let device = AVCaptureDevice.default(for: .video) {
+            return (device, device.position == .front ? .front : .back)
+        }
+        return nil
+    }
+
+    @MainActor private func bindRotation(for device: AVCaptureDevice) -> CameraRotation {
+        if self.device?.uniqueID == device.uniqueID, let rotation {
+            return CameraRotation(nearestTo: rotation.videoRotationAngleForHorizonLevelCapture)
+        }
+        rotationObservation?.invalidate()
+        self.device = device
+        let rotation = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
+        self.rotation = rotation
+        let initial = CameraRotation(nearestTo: rotation.videoRotationAngleForHorizonLevelCapture)
+        rotationObservation = rotation.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.initial, .new]) { [weak self] rotation, _ in
+            let captureRotation = CameraRotation(nearestTo: rotation.videoRotationAngleForHorizonLevelCapture)
+            guard let self else { return }
+            self.queue.async { self.captureRotation = captureRotation }
+        }
+        return initial
+    }
+
     @MainActor private func startAvailableCamera() async -> Bool {
         let granted = await AVCaptureDevice.requestAccess(for: .video)
         guard granted else { ClipDiagnostics.record("camera access denied"); return false }
-        guard let device = self.device ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else { return false }
-        if rotation == nil {
-            self.device = device
-            let rotation = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
-            self.rotation = rotation
-            rotationObservation = rotation.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.initial, .new]) { [weak self] rotation, _ in
-                let captureRotation = CameraRotation(nearestTo: rotation.videoRotationAngleForHorizonLevelCapture)
-                guard let self else { return }
-                self.queue.async { self.captureRotation = captureRotation }
-            }
-        }
-        let deviceID = device.uniqueID
+        let preferred = CameraFacing.load(from: defaults)
+        guard let chosen = Self.captureDevice(for: preferred) else { return false }
+        let initialRotation = bindRotation(for: chosen.device)
+        facing = chosen.facing
+        let deviceID = chosen.device.uniqueID
         await ClipAudioSession.shared.prepareAmbient()
         return await withCheckedContinuation { continuation in
             queue.async {
                 do {
+                    self.captureRotation = initialRotation
                     if !self.configured {
                         guard let device = AVCaptureDevice(uniqueID: deviceID) else { continuation.resume(returning: false); return }
                         let input = try AVCaptureDeviceInput(device: device)
                         self.session.beginConfiguration()
-                        self.session.sessionPreset = .medium
+                        if self.session.canSetSessionPreset(.medium) {
+                            self.session.sessionPreset = .medium
+                        }
                         self.session.automaticallyConfiguresApplicationAudioSession = false
                         self.session.configuresApplicationAudioSessionToMixWithOthers = true
                         if self.session.isMultitaskingCameraAccessSupported {
@@ -144,7 +209,13 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
                         if let connection = output.connection(with: .video), connection.isVideoRotationAngleSupported(0) {
                             connection.videoRotationAngle = 0
                         }
-                        self.session.commitConfiguration(); self.configured = true
+                        self.session.commitConfiguration()
+                        self.currentInput = input
+                        self.videoOutput = output
+                        self.configured = true
+                    } else if self.currentInput?.device.uniqueID != deviceID {
+                        guard let device = AVCaptureDevice(uniqueID: deviceID) else { continuation.resume(returning: false); return }
+                        try self.replaceInput(with: device)
                     }
                     self.session.startRunning()
                     if self.session.isRunning, self.recording == nil, self.recordingSessionID != nil {
@@ -163,6 +234,61 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
                     continuation.resume(returning: false)
                 }
             }
+        }
+    }
+
+    @MainActor func switchCamera() async -> CameraFacing? {
+        #if targetEnvironment(simulator)
+        return nil
+        #else
+        let target = facing.toggled
+        guard let nextDevice = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: target.avPosition) else {
+            return nil
+        }
+        let nextID = nextDevice.uniqueID
+        let switched = await withCheckedContinuation { continuation in
+            queue.async {
+                guard self.configured, let device = AVCaptureDevice(uniqueID: nextID) else {
+                    continuation.resume(returning: false); return
+                }
+                do {
+                    try self.replaceInput(with: device)
+                    continuation.resume(returning: true)
+                } catch {
+                    ClipDiagnostics.record("camera switch failed error=\(ClipDiagnostics.errorCode(error))")
+                    continuation.resume(returning: false)
+                }
+            }
+        }
+        guard switched else { return nil }
+        let angle = bindRotation(for: nextDevice)
+        queue.async { self.captureRotation = angle }
+        facing = target
+        target.save(to: defaults)
+        return target
+        #endif
+    }
+
+    // Must run on `queue`. Swaps the active camera input without stopping recording and keeps raw capture unrotated.
+    private func replaceInput(with device: AVCaptureDevice) throws {
+        guard currentInput?.device.uniqueID != device.uniqueID else { return }
+        let newInput = try AVCaptureDeviceInput(device: device)
+        let previousInput = currentInput
+        session.beginConfiguration()
+        if let previousInput { session.removeInput(previousInput) }
+        if session.canAddInput(newInput) {
+            session.addInput(newInput)
+            currentInput = newInput
+            if let connection = videoOutput?.connection(with: .video), connection.isVideoRotationAngleSupported(0) {
+                connection.videoRotationAngle = 0
+            }
+            session.commitConfiguration()
+        } else {
+            if let previousInput, session.canAddInput(previousInput) {
+                session.addInput(previousInput)
+            }
+            session.commitConfiguration()
+            throw ClipError.write
         }
     }
     func stop() {
@@ -203,6 +329,7 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
 
 struct CameraPreview: UIViewRepresentable {
     let camera: CameraService
+    var deviceID: String? = nil
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView()
         view.preview.session = camera.session
@@ -211,6 +338,7 @@ struct CameraPreview: UIViewRepresentable {
         return view
     }
     func updateUIView(_ uiView: PreviewView, context: Context) {
+        _ = deviceID
         if let device = camera.device { uiView.trackRotationIfNeeded(of: device) }
     }
 }
@@ -222,14 +350,19 @@ final class PreviewView: UIView {
     private var observation: NSKeyValueObservation?
 
     func trackRotationIfNeeded(of device: AVCaptureDevice) {
-        guard trackedDeviceID != device.uniqueID else { return }
+        guard trackedDeviceID != device.uniqueID else {
+            applyRotation()
+            return
+        }
         trackedDeviceID = device.uniqueID
+        observation?.invalidate()
         let rotation = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: preview)
         self.rotation = rotation
         observation = rotation.observe(\.videoRotationAngleForHorizonLevelPreview, options: [.initial, .new]) { [weak self] _, _ in
             // AVFoundation delivers preview-angle changes on the main queue.
             MainActor.assumeIsolated { self?.applyRotation() }
         }
+        applyRotation()
     }
     override func didMoveToWindow() {
         super.didMoveToWindow()

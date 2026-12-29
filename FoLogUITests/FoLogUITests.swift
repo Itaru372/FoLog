@@ -29,25 +29,46 @@ final class FoLogUITests: XCTestCase {
 
     func testSessionDial() {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-test", "--design-preview", "--reset-controls"]
+        app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP", "--ui-test", "--design-preview", "--reset-controls"]
         app.launch()
         let dial = app.descendants(matching: .any)["sessionDial"]
         XCTAssertTrue(dial.waitForExistence(timeout: 10))
+        XCTAssertEqual(dial.label, "勉強する時間")
         app.buttons["focusDuration25"].tap()
-        func duration() -> Int {
-            Int((dial.value as? String ?? "").filter(\.isNumber)) ?? -1
+        let start = app.buttons["startFocus"]
+        func assertDuration(_ minutes: Int, line: UInt = #line) {
+            XCTAssertEqual(dial.value as? String, "\(minutes)分", line: line)
+            XCTAssertTrue(start.label.hasSuffix("\(minutes)分"), start.label, line: line)
         }
-        XCTAssertEqual(duration(), 25)
+        assertDuration(25)
         let center = dial.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let radius = min(dial.frame.width, dial.frame.height, 400) * 0.42
         let top = center.withOffset(CGVector(dx: 0, dy: -radius))
+        // Travel 9° to cross one 6° tick without reaching the second tick.
+        let oneTick = Double.pi / 20
+        let clockwise = center.withOffset(CGVector(dx: radius * sin(oneTick), dy: -radius * cos(oneTick)))
+        top.press(forDuration: 0.1, thenDragTo: clockwise)
+        assertDuration(26)
+        clockwise.press(forDuration: 0.1, thenDragTo: top)
+        assertDuration(25)
+
         let right = center.withOffset(CGVector(dx: radius, dy: 0))
-        top.press(forDuration: 0.1, thenDragTo: right)
-        XCTAssertTrue((39...41).contains(duration()))
         right.press(forDuration: 0.1, thenDragTo: top)
-        XCTAssertTrue((24...26).contains(duration()))
-        app.buttons["focusDuration50"].tap()
-        XCTAssertEqual(duration(), 50)
+        right.press(forDuration: 0.1, thenDragTo: top)
+        assertDuration(5)
+
+        top.press(forDuration: 0.1, thenDragTo: clockwise)
+        assertDuration(6)
+        app.buttons["modeTimer"].tap()
+        assertDuration(6)
+        start.tap()
+        XCTAssertTrue(app.staticTexts["focusTimer"].waitForExistence(timeout: 10))
+        app.buttons["finishFocus"].tap()
+        app.buttons["保存して終了"].tap()
+        XCTAssertTrue(app.staticTexts["目標 6分"].waitForExistence(timeout: 5))
+        app.buttons["finishReflection"].tap()
+        XCTAssertTrue(dial.waitForExistence(timeout: 5))
+        assertDuration(6)
     }
 
     func testResizingKeepsDurationAndActiveSession() {
@@ -168,6 +189,11 @@ final class FoLogUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["introHeadline"].isHittable)
         capture(largeText ? "adaptive-welcome-landscape-largest-text" : "adaptive-welcome-landscape", app)
         start.tap()
+        XCTAssertTrue(app.buttons["onboardingFocusStart"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["onboardingFocusStart"].isHittable)
+        XCTAssertTrue(app.buttons["onboardingFocusSkip"].isHittable)
+        app.buttons["onboardingFocusSkip"].tap()
+        finishSetupSteps(in: app)
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 5))
     }
 
@@ -193,7 +219,7 @@ final class FoLogUITests: XCTestCase {
         // Held, the introduction stops moving on by itself; the sample still steps through all three.
         let motion = app.buttons["welcomeMotion"]
         motion.tap()
-        XCTAssertEqual(motion.label, "アニメーションを再生")
+        XCTAssertEqual(motion.label, "プレビューを再生")
         let headlines = ["勉強する手元を撮ろう", "25分の勉強が10秒の動画になる", "勉強中の友だちが見える"]
         let sample = app.buttons["introHero"], headline = app.staticTexts["introHeadline"]
         XCTAssertTrue(sample.isHittable)
@@ -214,6 +240,9 @@ final class FoLogUITests: XCTestCase {
         XCTAssertTrue(start.isHittable)
 
         start.tap()
+        XCTAssertTrue(app.buttons["onboardingFocusStart"].waitForExistence(timeout: 5))
+        app.buttons["onboardingFocusSkip"].tap()
+        finishSetupSteps(in: app)
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["focusTimer"].exists)
         app.buttons["設定"].tap()
@@ -233,7 +262,7 @@ final class FoLogUITests: XCTestCase {
         let welcome = app.buttons["finishOnboarding"]
         XCTAssertTrue(welcome.waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["開始"].exists)
-        welcome.tap()
+        completeOnboarding(in: app)
         XCTAssertTrue(app.sliders["focusMinutesSlider"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["教科・作業、数学"].exists)
         XCTAssertFalse(app.staticTexts["focusTimer"].exists)
@@ -249,7 +278,7 @@ final class FoLogUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         let welcome = app.buttons["finishOnboarding"]
-        XCTAssertTrue(welcome.waitForExistence(timeout: 10)); welcome.tap()
+        XCTAssertTrue(welcome.waitForExistence(timeout: 10)); completeOnboarding(in: app)
         let logs = app.tabButton("ログ")
         XCTAssertTrue(logs.waitForExistence(timeout: 5))
         XCTAssertTrue(logs.isSelected)
@@ -261,7 +290,7 @@ final class FoLogUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
         let welcome = app.buttons["finishOnboarding"]
-        XCTAssertTrue(welcome.waitForExistence(timeout: 10)); welcome.tap()
+        XCTAssertTrue(welcome.waitForExistence(timeout: 10)); completeOnboarding(in: app)
         XCTAssertFalse(welcome.waitForExistence(timeout: 3))
         app.tabButton("ホーム").tap()
         let today = XCTAttachment(screenshot: app.screenshot()); today.name = "today"; today.lifetime = .keepAlways; add(today)
@@ -293,7 +322,7 @@ final class FoLogUITests: XCTestCase {
         app.launchArguments = ["--ui-test", "-focusReminderMode", "frequent", "-preferredCameraEnabled", "NO"]
         app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"] + app.launchArguments
         app.launch()
-        XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 10)); app.buttons["finishOnboarding"].tap()
+        XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 10)); completeOnboarding(in: app)
         app.buttons["startFocus"].tap()
         XCTAssertTrue(app.buttons["一時停止"].waitForExistence(timeout: 10))
 
@@ -358,7 +387,7 @@ final class FoLogUITests: XCTestCase {
 
     func testRecurringScheduleSaves() {
         let app = XCUIApplication(); app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP", "--ui-test"]; app.launch()
-        XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 10)); app.buttons["finishOnboarding"].tap()
+        XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 10)); completeOnboarding(in: app)
         app.buttons["予定"].tap(); app.buttons["予定を追加"].tap()
         let field = app.textFields["予定の名前"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -378,7 +407,7 @@ final class FoLogUITests: XCTestCase {
         app.launch()
         let welcome = app.buttons["finishOnboarding"]
         XCTAssertTrue(welcome.waitForExistence(timeout: 10))
-        scrollTo(welcome, in: app); welcome.tap()
+        scrollTo(welcome, in: app); completeOnboarding(in: app)
         let start = app.buttons["startFocus"]
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         scrollTo(start, in: app); start.tap()
@@ -399,7 +428,7 @@ final class FoLogUITests: XCTestCase {
     }
     func testSettingsPrivacyAndSetupDismissal() {
         let app = XCUIApplication(); app.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP", "--ui-test"]; app.launch()
-        XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 10)); app.buttons["finishOnboarding"].tap()
+        XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 10)); completeOnboarding(in: app)
         app.buttons["設定"].tap()
         let settings = XCTAttachment(screenshot: app.screenshot()); settings.name = "settings"; settings.lifetime = .keepAlways; add(settings)
         let link = app.buttons["プライバシー"]
@@ -975,6 +1004,29 @@ final class FoLogUITests: XCTestCase {
         scrollTo(save, in: app); save.tap()
         capture("goals-largest-text-weekly", app)
 
+    }
+
+    private func completeOnboarding(in app: XCUIApplication) {
+        let introNext = app.buttons["finishOnboarding"]
+        XCTAssertTrue(introNext.waitForExistence(timeout: 10))
+        introNext.tap()
+        let focusSkip = app.buttons["onboardingFocusSkip"]
+        XCTAssertTrue(focusSkip.waitForExistence(timeout: 5))
+        focusSkip.tap()
+        finishSetupSteps(in: app)
+    }
+
+    private func finishSetupSteps(in app: XCUIApplication) {
+        let skip = app.buttons["onboardingSkip"], next = app.buttons["onboardingNext"]
+        for _ in 0..<2 {
+            XCTAssertTrue(skip.waitForExistence(timeout: 5) || next.waitForExistence(timeout: 1))
+            (skip.exists ? skip : next).tap()
+        }
+        for id in ["onboardingNext", "onboardingNext", "onboardingStart"] {
+            let button = app.buttons[id]
+            XCTAssertTrue(button.waitForExistence(timeout: 5))
+            button.tap()
+        }
     }
 
     private func capture(_ name: String, _ app: XCUIApplication) {
