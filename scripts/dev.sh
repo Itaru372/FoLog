@@ -93,11 +93,11 @@ preset_args() {
     group-invitation) echo "$preview --design-group-invitation" ;;
     schedules) echo "$preview --design-schedules" ;;
     onboarding) echo "--ui-test" ;;
-    onboarding-name|onboarding-model|onboarding-goal|onboarding-ready) echo "--ui-test --onboarding-step ${1#onboarding-}" ;;
+    onboarding-focus|onboarding-name|onboarding-model|onboarding-goal|onboarding-ready) echo "--ui-test --onboarding-step ${1#onboarding-}" ;;
     *) return 1 ;;
   esac
 }
-PRESETS="home focus focus-target reflection reflection-no-ai friends records invite cards group-invitation schedules onboarding onboarding-name onboarding-model onboarding-goal onboarding-ready"
+PRESETS="home focus focus-target reflection reflection-no-ai friends records invite cards group-invitation schedules onboarding onboarding-focus onboarding-name onboarding-model onboarding-goal onboarding-ready"
 
 launch_args() {
   local preset=$1; shift

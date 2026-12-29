@@ -74,7 +74,7 @@ struct RootView: View {
         .overlay {
             ZStack {
                 if !onboarded {
-                    OnboardingView(includesSetup: true, prepareHome: prepareHome, done: finishOnboarding)
+                    OnboardingView(includesSetup: true, shutter: homePrepared ? nil : shutter, prepareHome: prepareHome, done: finishOnboarding)
                         .transition(.opacity)
                 }
             }

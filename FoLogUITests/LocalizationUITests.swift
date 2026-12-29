@@ -76,7 +76,10 @@ final class LocalizationUITests: XCTestCase {
         let app = launch(language: "en", locale: "en_US", extra: ["--ui-test", "-folog.profile.local.name", ""])
         XCTAssertTrue(app.buttons["finishOnboarding"].waitForExistence(timeout: 15))
         assertScreenLanguage(in: app, isJapanese: false, screen: "onboarding-intro-en", checkTechnicalTerms: true)
-        app.buttons["onboardingSetup"].tap()
+        app.buttons["finishOnboarding"].tap()
+        XCTAssertTrue(app.buttons["onboardingFocusStart"].waitForExistence(timeout: 5))
+        assertScreenLanguage(in: app, isJapanese: false, screen: "onboarding-focus-en", checkTechnicalTerms: true)
+        app.buttons["onboardingFocusSkip"].tap()
         XCTAssertTrue(app.textFields["onboardingName"].waitForExistence(timeout: 5))
         assertScreenLanguage(in: app, isJapanese: false, screen: "onboarding-name-en")
         app.terminate()
@@ -119,6 +122,14 @@ final class LocalizationUITests: XCTestCase {
     }
 
     func testJapaneseFlowHasNoUnexpectedEnglish() {
+        let intro = launch(language: "ja", locale: "ja_JP", extra: ["--ui-test", "--reset-controls"])
+        XCTAssertTrue(intro.buttons["finishOnboarding"].waitForExistence(timeout: 15))
+        assertScreenLanguage(in: intro, isJapanese: true, screen: "onboarding-intro-ja")
+        intro.buttons["finishOnboarding"].tap()
+        XCTAssertTrue(intro.buttons["onboardingFocusStart"].waitForExistence(timeout: 5))
+        assertScreenLanguage(in: intro, isJapanese: true, screen: "onboarding-focus-ja")
+        intro.terminate()
+
         let app = launch(language: "ja", locale: "ja_JP", extra: ["--ui-test", "--design-preview", "--reset-controls"])
         XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["startFocus"].label.contains("25分"), "Got: \(app.buttons["startFocus"].label)")

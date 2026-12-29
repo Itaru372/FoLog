@@ -1,29 +1,44 @@
 import SwiftUI
 
 enum OnboardingStep: Int, CaseIterable {
-    case intro, name, model, support, goal, ready
+    case intro, focus, name, model, support, goal, ready
+
+    var setupIndex: Int? {
+        switch self {
+        case .name: 0
+        case .model: 1
+        case .support: 2
+        case .goal, .ready: 3
+        case .intro, .focus: nil
+        }
+    }
 
     #if DEBUG
     // Design review can open one step directly: `--ui-test --onboarding-step goal`.
     static var requested: OnboardingStep? {
         let arguments = ProcessInfo.processInfo.arguments
         guard let flag = arguments.firstIndex(of: "--onboarding-step"), arguments.indices.contains(flag + 1) else { return nil }
-        return ["name": .name, "model": .model, "support": .support, "goal": .goal, "ready": .ready][arguments[flag + 1]]
+        return ["focus": .focus, "name": .name, "model": .model, "support": .support, "goal": .goal, "ready": .ready][arguments[flag + 1]]
     }
     #endif
 }
 
-// First launch in one take on the stage: go straight to the shutter or open optional setup.
+// First launch in one take on the stage: intro slides, a first focus try, four small setup choices, then out through the shutter.
 // The yellow button never moves; only what it says changes.
 struct OnboardingView: View {
     var includesSetup = false
+    var shutter: Namespace.ID? = nil
     var prepareHome: () -> Void = {}
     let done: () -> Void
+    @Environment(FocusCoordinator.self) private var focus
     @Environment(AIModelInstaller.self) private var installer
     @Environment(SocialService.self) private var social
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
+    @AppStorage("preferredFocusMinutes") private var focusMinutes = 25
+    @AppStorage("preferredBreakMinutes") private var breakMinutes = 5
+    @AppStorage("preferredCameraEnabled") private var cameraEnabled = true
     @AppStorage("dailyGoal") private var dailyGoal = 60
     @AppStorage("weeklyGoal") private var weeklyGoal = 300
     @State private var step = OnboardingStep.intro
@@ -32,6 +47,9 @@ struct OnboardingView: View {
     @State private var saved = LocalProfile()
     @State private var goal = 60
     @State private var saving = false
+    @State private var startingFocus = false
+    @State private var focusSessionStarted = false
+    @State private var completedFirstFocus = false
     @State private var typing = false
     @State private var loadingPhoto = false
     @State private var paused = false
@@ -54,7 +72,8 @@ struct OnboardingView: View {
     }
     private var dockTitle: String {
         switch step {
-        case .intro: includesSetup ? String(localized: "Get Started") : String(localized: "Close")
+        case .intro: includesSetup ? String(localized: "Next") : String(localized: "Close")
+        case .focus: cameraEnabled ? String(localized: "Record") : String(localized: "Start")
         case .ready: String(localized: "Get Started")
         default: skipping ? String(localized: "Later") : String(localized: "Next")
         }
@@ -62,6 +81,7 @@ struct OnboardingView: View {
     private var dockIdentifier: String {
         switch step {
         case .intro: "finishOnboarding"
+        case .focus: "onboardingFocusStart"
         case .ready: "onboardingStart"
         default: skipping ? "onboardingSkip" : "onboardingNext"
         }
@@ -72,6 +92,7 @@ struct OnboardingView: View {
             Group {
                 switch step {
                 case .intro: OnboardingIntro(paused: paused)
+                case .focus: OnboardingFocusStep(minutes: $focusMinutes, cameraEnabled: $cameraEnabled)
                 case .name: OnboardingNameStep(profile: $draft, typing: $typing, loadingPhoto: $loadingPhoto, saving: saving)
                 case .model: OnboardingModelStep()
                 case .support: OnboardingSupportStep()
@@ -119,6 +140,18 @@ struct OnboardingView: View {
         .onChange(of: step, initial: true) { _, step in
             if step == .ready { prepareHome() }
         }
+        .onChange(of: focus.active != nil) { _, active in
+            if active && step == .focus {
+                focusSessionStarted = true
+            }
+        }
+        .onChange(of: focus.active == nil && focus.completed == nil) { _, finished in
+            if finished && focusSessionStarted && step == .focus {
+                focusSessionStarted = false
+                completedFirstFocus = true
+                go(.name)
+            }
+        }
         .socialAlert("Couldn't save", when: step == .name)
     }
 
@@ -137,11 +170,6 @@ struct OnboardingView: View {
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     }.transition(.opacity)
                     Spacer(minLength: 0)
-                    if includesSetup {
-                        Button("Settings", systemImage: "slider.horizontal.3") { go(.name) }
-                            .labelStyle(.iconOnly).buttonStyle(.glass).controlSize(.large)
-                            .accessibilityIdentifier("onboardingSetup")
-                    }
                     Button { paused.toggle() } label: {
                         Image(systemName: paused ? "play.fill" : "pause.fill").font(.footnote.bold())
                             .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
@@ -157,10 +185,19 @@ struct OnboardingView: View {
                             .frame(width: 44, height: 44)
                             .glass(interactive: true, in: Circle()).glassEffectID("corner", in: corner)
                     }
-                    .buttonStyle(.plain).disabled(saving || launching)
+                    .buttonStyle(.plain).disabled(saving || startingFocus || launching)
                     .accessibilityLabel("Back").accessibilityIdentifier("onboardingBack")
-                    StepBars(count: 4, index: min(step.rawValue, 4) - 1, fill: Palette.yellow, track: .white.opacity(0.26))
-                        .transition(.opacity)
+                    if let index = step.setupIndex {
+                        StepBars(count: 4, index: index, fill: Palette.yellow, track: .white.opacity(0.26))
+                            .transition(.opacity)
+                    } else if step == .focus {
+                        Spacer(minLength: 0)
+                        Button(completedFirstFocus ? String(localized: "Next") : String(localized: "Later")) { go(.name) }
+                            .buttonStyle(.glass)
+                            .disabled(startingFocus)
+                            .accessibilityIdentifier("onboardingFocusSkip")
+                            .transition(.opacity)
+                    }
                     if installer.downloading && (step == .name || step == .support || step == .goal) {
                         ModelProgressChip().transition(.scale(scale: 0.6).combined(with: .opacity))
                     }
@@ -181,7 +218,12 @@ struct OnboardingView: View {
         GlassEffectContainer {
             Button(action: advance) {
                 HStack(spacing: Space.xs) {
-                    if saving { ProgressView().tint(Palette.onYellow) }
+                    if saving || startingFocus {
+                        ProgressView().tint(Palette.onYellow)
+                    } else if step == .focus {
+                        Image(systemName: cameraEnabled ? "video.fill" : "timer")
+                            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                    }
                     Text(dockTitle).contentTransition(.numericText())
                     if step == .intro && includesSetup {
                         Image(systemName: "arrow.right").font(.body.bold()).transition(.opacity)
@@ -189,7 +231,10 @@ struct OnboardingView: View {
                 }
             }
             .buttonStyle(OnboardingDockButton(prominent: !skipping))
-            .disabled(saving || launching || (step == .name && loadingPhoto))
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .modifier(OnboardingShutterSource(active: step == .focus, shutter: shutter))
+            .disabled(saving || startingFocus || launching || (step == .name && loadingPhoto))
+            .accessibilityLabel(step == .focus ? String(localized: "\(dockTitle) · \(DurationCopy.minutes(focusMinutes))") : dockTitle)
             .accessibilityIdentifier(dockIdentifier)
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: dockTitle)
@@ -225,13 +270,9 @@ struct OnboardingView: View {
     private func advance() {
         switch step {
         case .intro:
-            guard includesSetup else { done(); return }
-            // A quick start must not request screen sharing or reminders by default.
-            if UserDefaults.standard.object(forKey: FocusSupportLevel.key) == nil {
-                UserDefaults.standard.set(FocusSupportLevel.off.rawValue, forKey: FocusSupportLevel.key)
-            }
-            prepareHome()
-            launch()
+            if includesSetup { go(.focus) } else { done() }
+        case .focus:
+            startFirstFocus()
         case .name:
             saveName()
         case .model:
@@ -247,6 +288,19 @@ struct OnboardingView: View {
             go(.ready)
         case .ready:
             launch()
+        }
+    }
+
+    private func startFirstFocus() {
+        guard !startingFocus else { return }
+        startingFocus = true
+        let selectedMinutes = focusMinutes
+        let recordVideo = cameraEnabled
+        Task {
+            // Before Focus Support is configured, avoid prompting for screen sharing or reminders.
+            await focus.start(minutes: selectedMinutes, rest: breakMinutes, subject: .unknown,
+                              cameraEnabled: recordVideo, reminderMode: .off, support: .off)
+            startingFocus = false
         }
     }
 
@@ -373,7 +427,20 @@ private struct ModelProgressChip: View {
     }
 }
 
+private struct OnboardingShutterSource: ViewModifier {
+    let active: Bool
+    let shutter: Namespace.ID?
+
+    func body(content: Content) -> some View {
+        if active, let shutter {
+            content.matchedTransitionSource(id: "shutter", in: shutter)
+        } else {
+            content
+        }
+    }
+}
+
 #Preview {
     OnboardingView(includesSetup: true) {}
-        .environment(AIModelInstaller()).environment(SocialService())
+        .environment(FocusCoordinator()).environment(AIModelInstaller()).environment(SocialService())
 }

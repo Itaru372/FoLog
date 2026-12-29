@@ -16,6 +16,7 @@ import SwiftData
                 UserDefaults.standard.set(value, forKey: key)
             }
             UserDefaults.standard.set(true, forKey: "preferredCameraEnabled")
+            CameraFacing.back.save()
         }
         if previewing { UserDefaults.standard.set(true, forKey: "onboarded") }
         let container = try ModelContainer(for: FocusSession.self, DeskObservation.self, FocusSchedule.self, ShareJob.self, configurations: ModelConfiguration(isStoredInMemoryOnly: testing || previewing))

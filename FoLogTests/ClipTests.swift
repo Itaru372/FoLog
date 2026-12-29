@@ -582,6 +582,36 @@ final class ClipTests: XCTestCase {
         XCTAssertFalse(camera.session.automaticallyConfiguresApplicationAudioSession)
         XCTAssertTrue(camera.session.configuresApplicationAudioSessionToMixWithOthers)
     }
+
+    @MainActor func testCameraFacingDefaultsToBackAndPersistsSelection() throws {
+        let suite = "FoLogTests.CameraFacing.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        XCTAssertEqual(CameraFacing.load(from: defaults), .back)
+        XCTAssertEqual(CameraFacing.back.toggled, .front)
+        XCTAssertEqual(CameraFacing.front.toggled, .back)
+        XCTAssertEqual(CameraService(defaults: defaults).facing, .back)
+
+        CameraFacing.front.save(to: defaults)
+        XCTAssertEqual(CameraFacing.load(from: defaults), .front)
+        XCTAssertEqual(CameraService(defaults: defaults).facing, .front)
+
+        CameraFacing.back.save(to: defaults)
+        XCTAssertEqual(CameraFacing.load(from: defaults), .back)
+        XCTAssertEqual(CameraService(defaults: defaults).facing, .back)
+    }
+
+    func testOnboardingStepOrderIncludesFocusBeforeSetup() {
+        XCTAssertEqual(OnboardingStep.allCases, [.intro, .focus, .name, .model, .support, .goal, .ready])
+        XCTAssertNil(OnboardingStep.intro.setupIndex)
+        XCTAssertNil(OnboardingStep.focus.setupIndex)
+        XCTAssertEqual(OnboardingStep.name.setupIndex, 0)
+        XCTAssertEqual(OnboardingStep.model.setupIndex, 1)
+        XCTAssertEqual(OnboardingStep.support.setupIndex, 2)
+        XCTAssertEqual(OnboardingStep.goal.setupIndex, 3)
+        XCTAssertEqual(OnboardingStep.ready.setupIndex, 3)
+    }
 }
 
 private final class AudioSessionSpy: AudioSessionControlling, @unchecked Sendable {
