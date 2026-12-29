@@ -256,6 +256,8 @@ import SwiftData
         guard cameraReady, !switchingCamera, let camera else { return }
         switchingCamera = true
         defer { switchingCamera = false }
+        // Invalidate results from the old camera before the input switch suspends.
+        cancelSampling()
         if let next = await camera.switchCamera() {
             cameraFacing = next
             cameraDeviceID = camera.device?.uniqueID
@@ -305,7 +307,7 @@ import SwiftData
     }
 
     private var canSample: Bool {
-        cameraReady && !isPaused && !isResting && !isInBackground && !tooHot && modelIsReady()
+        cameraReady && !switchingCamera && !isPaused && !isResting && !isInBackground && !tooHot && modelIsReady()
     }
 
     static func samplingInterval(processingTime: TimeInterval, minimum: TimeInterval = 10) -> TimeInterval {
