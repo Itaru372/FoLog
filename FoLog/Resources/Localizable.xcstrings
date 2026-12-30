@@ -4419,13 +4419,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Friends only see your time and subject"
+            "value": "Share logs with friends and groups"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "友だちに見えるのは時間と教科"
+            "value": "共有ログは友だちとグループに届くよ"
           }
         }
       }
@@ -4436,13 +4436,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Friends just see your study time and subject."
+            "value": "New friends and group members can see older logs you shared, too."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "友だちに見えるのは勉強時間と教科だけだよ"
+            "value": "あとから友だちになった人やグループに入った人にも、前にシェアしたログが見えるよ。"
           }
         }
       }
@@ -10728,13 +10728,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Friends see the subject, duration and end time of shared logs. You can also send an encrypted clip to one friend or export it through the share sheet. Ratings and detailed AI checks stay private."
+            "value": "Friends and group members, even new ones, see the subject, duration and end time of logs you share. Send a clip to one friend at a time. Your rating stays private."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "共有したログで友だちに見えるのは教科、時間、終了時刻だよ。動画は暗号化して友だち1人に送るか、共有メニューで書き出せるよ。自己評価とAIの判定の詳細は非公開だよ"
+            "value": "シェアしたログの教科・時間・終了時刻は、あとから加わった友だちやグループのメンバーにも見えるよ。動画は友だちを1人選んで送れるよ。自己評価は自分だけのもの。"
           }
         }
       }
@@ -10745,13 +10745,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Signing out clears your login and unsent shares from this phone while keeping your own study logs. Tapping Delete Account removes your cloud profile, friends, and shared data for good, while your personal logs stay right on your phone."
+            "value": "Your logs and clips stay on this device after you sign out. Deleting your account clears your profile, friends and shared logs."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ログアウトしても、このスマホの自分のログはそのまま残るよ。「アカウントを削除」するとクラウド上のプロフィール・友だち・シェアデータがぜんぶ消えて元に戻せないけど、スマホ内の自分のログはちゃんと残るよ。"
+            "value": "ログアウトしても、この端末にログと動画は残るよ。退会するとプロフィール、友だち関係、シェアしたログが消えるよ。"
           }
         }
       }
@@ -10898,13 +10898,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read full privacy guide"
+            "value": "Privacy and FoLog rules"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "プライバシーのくわしい説明"
+            "value": "プライバシーとFoLogのルール"
           }
         }
       }

@@ -2391,20 +2391,20 @@
       "exempt": false
     },
     "FoLog/Resources/Localizable.xcstrings::Friends only see your time and subject": {
-      "hash": "3b0445169477e377f26025ef",
-      "ja_youth_fit": 0.89,
-      "ja_youth_score": 2.99,
-      "en_youth_fit": 0.92,
-      "en_youth_score": 2.89,
+      "hash": "57c29debf02ba6526f131e09",
+      "ja_youth_fit": 0.8,
+      "ja_youth_score": 2.79,
+      "en_youth_fit": 0.9,
+      "en_youth_score": 2.63,
       "model": "jev-1.16.0",
       "exempt": false
     },
     "FoLog/Resources/Localizable.xcstrings::Friends only see your time and subject. Videos and scores aren't sent.": {
-      "hash": "2d13efc686e91d282a46bdd6",
-      "ja_youth_fit": 0.93,
-      "ja_youth_score": 3.18,
-      "en_youth_fit": 0.95,
-      "en_youth_score": 3.21,
+      "hash": "217552c2c61144ab5f739474",
+      "ja_youth_fit": 0.8,
+      "ja_youth_score": 2.8,
+      "en_youth_fit": 0.83,
+      "en_youth_score": 2.46,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -3579,11 +3579,11 @@
       "exempt": false
     },
     "FoLog/Resources/Localizable.xcstrings::Open Full Privacy Policy": {
-      "hash": "26d0f930f216f6e6ef5ef296",
-      "ja_youth_fit": 0.83,
-      "ja_youth_score": 2.53,
-      "en_youth_fit": 0.82,
-      "en_youth_score": 2.44,
+      "hash": "e9cb12f69e7b744affed614a",
+      "ja_youth_fit": 0.73,
+      "ja_youth_score": 2.49,
+      "en_youth_fit": 0.7,
+      "en_youth_score": 2.42,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -6018,20 +6018,20 @@
       "exempt": false
     },
     "FoLog/Resources/Localizable.xcstrings::privacy.sharing": {
-      "hash": "5a462c623cf5884e361bd513",
-      "ja_youth_fit": 0.808,
-      "ja_youth_score": 3.035,
-      "en_youth_fit": 0.8781,
-      "en_youth_score": 2.748,
-      "model": "gemini-decision-2",
+      "hash": "44ed4232f2bc64afb4a4a747",
+      "ja_youth_fit": 0.8,
+      "ja_youth_score": 2.82,
+      "en_youth_fit": 0.87,
+      "en_youth_score": 2.62,
+      "model": "jev-1.16.0",
       "exempt": false
     },
     "FoLog/Resources/Localizable.xcstrings::privacy.signOut": {
-      "hash": "3b715e5f812de93ad863068e",
-      "ja_youth_fit": 0.75,
-      "ja_youth_score": 2.92,
-      "en_youth_fit": 0.8,
-      "en_youth_score": 2.41,
+      "hash": "5b2371ac45228d325328b743",
+      "ja_youth_fit": 0.9,
+      "ja_youth_score": 3.15,
+      "en_youth_fit": 0.87,
+      "en_youth_score": 2.51,
       "model": "jev-1.16.0",
       "exempt": false
     },
@@ -6647,6 +6647,159 @@
       "model": "jev-1.16.0",
       "exempt": false
     },
+    "web/landing/index.html::site.caption": {
+      "hash": "cb9d1d476956d31a85c19d44",
+      "ja_youth_fit": 0.81,
+      "ja_youth_score": 2.84,
+      "en_youth_fit": 0.88,
+      "en_youth_score": 2.95,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "web/landing/index.html::site.clip": {
+      "hash": "30ff1c6a2440a5a9d9ddc847",
+      "ja_youth_fit": 0.7,
+      "ja_youth_score": 2.6,
+      "en_youth_fit": 0.87,
+      "en_youth_score": 2.75,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "web/landing/index.html::site.faq": {
+      "hash": "c83a5f9eccf85aea0bdc8f3d",
+      "ja_youth_fit": 0.79,
+      "ja_youth_score": 2.99,
+      "en_youth_fit": 0.73,
+      "en_youth_score": 2.29,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "web/landing/index.html::site.friends": {
+      "hash": "1975ee28c53a8c6b68c151b7",
+      "ja_youth_fit": 0.86,
+      "ja_youth_score": 3.11,
+      "en_youth_fit": 0.83,
+      "en_youth_score": 2.72,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "web/landing/index.html::site.hero": {
+      "hash": "27ba776f7f8661194903f14c",
+      "ja_youth_fit": 0.7,
+      "ja_youth_score": 2.52,
+      "en_youth_fit": 0.89,
+      "en_youth_score": 2.59,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "web/landing/index.html::site.log": {
+      "hash": "d4761ace7d026964c90a06c6",
+      "ja_youth_fit": 0.9,
+      "ja_youth_score": 2.96,
+      "en_youth_fit": 0.89,
+      "en_youth_score": 2.63,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "web/landing/index.html::site.past": {
+      "hash": "3974ddf4763d16eaeb42f93d",
+      "ja_youth_fit": 0.76,
+      "ja_youth_score": 2.65,
+      "en_youth_fit": 0.89,
+      "en_youth_score": 2.54,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "web/landing/index.html::site.terms": {
+      "hash": "74c976fa5de003b128118c29",
+      "ja_youth_fit": 0.83,
+      "ja_youth_score": 2.84,
+      "en_youth_fit": 0.71,
+      "en_youth_score": 2.29,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "web/landing/privacy/index.html::policy.after": {
+      "hash": "5caded0d52ca13cc024a3e3d",
+      "ja_youth_fit": 0.65,
+      "ja_youth_score": 2.34,
+      "en_youth_fit": 0.83,
+      "en_youth_score": 2.42,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "web/landing/privacy/index.html::policy.delete": {
+      "hash": "006682f04fd2c7c38a2f5997",
+      "ja_youth_fit": 0.91,
+      "ja_youth_score": 3.25,
+      "en_youth_fit": 0.86,
+      "en_youth_score": 2.47,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "web/landing/privacy/index.html::policy.link": {
+      "hash": "852d24732be4bc42b2f9e775",
+      "ja_youth_fit": 0.88,
+      "ja_youth_score": 3.12,
+      "en_youth_fit": 0.85,
+      "en_youth_score": 2.69,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "web/landing/privacy/index.html::policy.receipt": {
+      "hash": "2801eb3a85c425301eaaef2f",
+      "ja_youth_fit": 0.79,
+      "ja_youth_score": 2.7,
+      "en_youth_fit": 0.89,
+      "en_youth_score": 2.91,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "web/landing/privacy/index.html::policy.report": {
+      "hash": "f0d2ac0a36b91adcc0fc0a5f",
+      "ja_youth_fit": 0.87,
+      "ja_youth_score": 2.98,
+      "en_youth_fit": 0.92,
+      "en_youth_score": 2.87,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "web/landing/privacy/index.html::policy.rights": {
+      "hash": "19f2fda1241995e1da89385f",
+      "ja_youth_fit": 0.9,
+      "ja_youth_score": 3.12,
+      "en_youth_fit": 0.9,
+      "en_youth_score": 2.51,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "web/landing/privacy/index.html::policy.safety": {
+      "hash": "82a4973065b4c2942ba443bf",
+      "ja_youth_fit": 0.65,
+      "ja_youth_score": 2.24,
+      "en_youth_fit": 0.8,
+      "en_youth_score": 2.58,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "web/landing/privacy/index.html::policy.terms": {
+      "hash": "4fe73338c7a4314bc8403791",
+      "ja_youth_fit": 0.88,
+      "ja_youth_score": 2.78,
+      "en_youth_fit": 0.85,
+      "en_youth_score": 2.55,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
+    "web/landing/privacy/index.html::policy.use": {
+      "hash": "f953f061d3db7ce3cd10c7f1",
+      "ja_youth_fit": 0.82,
+      "ja_youth_score": 2.87,
+      "en_youth_fit": 0.82,
+      "en_youth_score": 2.5,
+      "model": "jev-1.16.0",
+      "exempt": false
+    },
     "web/landing/privacy/index.html::privacy.video0": {
       "hash": "72f173f1c82cbbcd159f47d4",
       "ja_youth_fit": 0.8858,
@@ -6693,12 +6846,12 @@
       "exempt": false
     },
     "web/landing/privacy/index.html::privacy.video5": {
-      "hash": "7e27df5eb615f0bfa72a5481",
-      "ja_youth_fit": 0.8524,
-      "ja_youth_score": 2.823,
-      "en_youth_fit": 0.9278,
-      "en_youth_score": 3.079,
-      "model": "gemini-decision-2",
+      "hash": "77a82372d0796ea3695e37b6",
+      "ja_youth_fit": 0.76,
+      "ja_youth_score": 2.46,
+      "en_youth_fit": 0.9,
+      "en_youth_score": 2.63,
+      "model": "jev-1.16.0",
       "exempt": false
     },
     "web/landing/privacy/index.html::privacy.video6": {

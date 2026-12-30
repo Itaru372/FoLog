@@ -14,7 +14,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="FoLog">
   <meta property="og:title" content="FoLog｜勉強タイムラプス＆集中スコア">
-  <meta property="og:description" content="カメラを向けて勉強すると、25分が10秒のタイムラプスと集中スコアに。動画も記録も自分の端末の中だけで残るiPhone勉強アプリ。">
+  <meta property="og:description" content="動画もログも、シェアするまではこの端末に。">
   <meta property="og:url" content="https://folog.vercel.app/ja">
   <meta property="og:image" content="https://folog.vercel.app/assets/og-ja.png?v=4">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:locale:alternate" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="FoLog｜勉強タイムラプス＆集中スコア">
-  <meta name="twitter:description" content="25分の勉強が10秒のタイムラプスと集中スコアに。撮った動画も記録もiPhoneの中だけ。">
+  <meta name="twitter:description" content="動画もログも、シェアするまではこの端末に。">
   <meta name="twitter:image" content="https://folog.vercel.app/assets/og-ja.png?v=4">
   <meta name="twitter:image:alt" content="FoLogの紹介カード。25分の勉強が10秒の動画にという見出しと、手元タイムラプス再生画面、82点の集中スコア画面を表示">
   <link rel="icon" href="/icon.png">
@@ -75,7 +75,7 @@
 
           <article class="beat beat-3" inert>
             <h2>1日の頑張りが、<br>1本の動画に。</h2>
-            <p>25分を10秒にぎゅっと凝縮。<br><span class="ib">BGMつきのまとめ動画にも。</span><span class="ib">撮った動画も記録も、ずっと端末の中だけ。</span></p>
+            <p>25分を10秒にぎゅっと凝縮。<br><span class="ib">BGMつきのまとめ動画にも。</span><span data-jev="site.hero">動画もログも、シェアするまではこの端末に。</span></p>
           </article>
         </div>
 
@@ -262,10 +262,10 @@
 
         <div class="together-copy">
           <h2 id="friends-heading">友だちも、<br>いま勉強中。</h2>
-          <p><span class="ib">QRで招待したいつメンと、</span><span class="ib">夜の勉強もゆるく並走。</span><br><span class="ib">部屋や手元が映っても、</span><span class="ib">自分の端末だけだから気楽。</span></p>
+          <p data-jev="site.friends">QRで友だちと勉強しよう。シェアするログも、動画を送る相手も自分で選べるよ。</p>
           <div class="privacy-badge-row" aria-label="共有される範囲">
-            <span class="privacy-pill privacy-pill-yes">届く：時間と教科</span>
-            <span class="privacy-pill">非公開：動画とスコア</span>
+            <span class="privacy-pill privacy-pill-yes" data-jev="site.log">友だちやグループとログをシェア</span>
+            <span class="privacy-pill" data-jev="site.clip">動画は友だちを1人選んで送ろう</span>
           </div>
         </div>
       </div>
@@ -282,7 +282,7 @@
           </details>
           <details>
             <summary>動画や記録は外に送られる？</summary>
-            <p class="faq-answer">送られません。動画もAIの分析も端末の中だけで完結します。自分で共有を選ばない限り外には出ません。</p>
+            <p class="faq-answer" data-jev="site.faq">AIのチェックはスマホの中だけ。FoLogでシェアしたときだけ、ログや動画をサーバーに送るよ。</p>
           </details>
           <details>
             <summary>ログインや登録は必要？</summary>
@@ -290,7 +290,7 @@
           </details>
           <details>
             <summary>友だちには何が見えるの？</summary>
-            <p class="faq-answer">招待した友だちに、自分で選んだ記録の「時間・教科・完了時刻」だけが見えます。動画やスコアは共有されません。</p>
+            <p class="faq-answer" data-jev="site.past">あとから友だちになった人やグループに入った人にも、前にシェアしたログが見えるよ。</p>
           </details>
           <details>
             <summary>対応機種やお問い合わせ先は？</summary>
@@ -315,6 +315,7 @@
           <span>© FoLog</span>
           <ul class="landing-footer-links">
             <li><a href="/ja/privacy">プライバシーポリシー</a></li>
+            <li><a href="/ja/privacy#terms" data-jev="site.terms">FoLogのルール</a></li>
             <li><a href="/ja/support">サポート・お問い合わせ</a></li>
             <li><a href="https://github.com/Itaru372/FoLog" rel="noopener noreferrer">GitHub</a></li>
             <li><a href="/" hreflang="en" lang="en" data-lang-choice="en">English</a></li>
@@ -387,7 +388,7 @@
             <img src="/assets/ja-friends.jpg" width="640" height="1392" alt="FoLogの友だち画面" loading="lazy">
           </picture>
         </div>
-        <figcaption class="dialog-caption">いま勉強している友だちやみんなのログが並ぶ画面。届くのは時間と教科だけ。</figcaption>
+        <figcaption class="dialog-caption" data-jev="site.caption">いま勉強中の人や、友だちとグループがシェアしたログをチェック。</figcaption>
       </figure>
     </div>
   </dialog>

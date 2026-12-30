@@ -16,6 +16,7 @@ insert into public.profiles(id, display_name) values
 insert into public.friendships values
  ('41000000-0000-4000-8000-000000000001', '41000000-0000-4000-8000-000000000002');
 
+insert into public.shared_cards values ('45000000-0000-4000-8000-000000000001','41000000-0000-4000-8000-000000000001',60,'math',now());
 insert into public.friend_groups(id, name, emoji, owner_id) values
  ('42000000-0000-4000-8000-000000000001', 'study group', '📚', '41000000-0000-4000-8000-000000000001');
 insert into public.group_memberships(group_id, user_id) values
@@ -30,6 +31,11 @@ reset role;
 
 select set_config('request.jwt.claim.sub', '41000000-0000-4000-8000-000000000003', true);
 set local role authenticated;
+do $$ begin
+ if not exists(select 1 from public.shared_cards where id='45000000-0000-4000-8000-000000000001') then
+   raise exception 'new member missing older shared log';
+ end if;
+end $$;
 select public.upsert_video_share_key('43000000-0000-4000-8000-000000000003', 'B' || repeat('c', 86));
 reset role;
 
@@ -51,6 +57,25 @@ end $$;
 reset role;
 
 -- Service role creates and commits a share.
+update private.release_controls set video_paused=true;
+set local role service_role;
+do $$ begin
+  perform public.prepare_video_share(
+    '41000000-0000-4000-8000-000000000001',
+    '44000000-0000-4000-8000-000000000001',
+    '41000000-0000-4000-8000-000000000002',
+    '43000000-0000-4000-8000-000000000002',
+    'B' || repeat('e', 86),
+    1024,
+    9500,
+    'math'
+  );
+  raise exception 'delivery failed to pause';
+exception when raise_exception then
+  if sqlerrm <> 'video_delivery_paused' then raise; end if;
+end $$;
+reset role;
+update private.release_controls set video_paused=false;
 set local role service_role;
 do $$ begin
   perform public.prepare_video_share(
@@ -77,6 +102,16 @@ end $$;
 reset role;
 
 -- Commit and verify recipient sees it, downloads, and confirms.
+update private.release_controls set video_paused=true;
+set local role service_role;
+do $$ begin
+  perform public.commit_video_share('41000000-0000-4000-8000-000000000001', '44000000-0000-4000-8000-000000000001', 1024);
+  raise exception 'delivery failed to pause';
+exception when raise_exception then
+  if sqlerrm <> 'video_delivery_paused' then raise; end if;
+end $$;
+reset role;
+update private.release_controls set video_paused=false;
 set local role service_role;
 select public.commit_video_share('41000000-0000-4000-8000-000000000001', '44000000-0000-4000-8000-000000000001', 1024);
 reset role;
@@ -90,6 +125,16 @@ do $$ begin
 end $$;
 reset role;
 
+update private.release_controls set video_paused=true;
+set local role service_role;
+do $$ begin
+  perform public.authorize_video_share_download('41000000-0000-4000-8000-000000000002', '44000000-0000-4000-8000-000000000001');
+  raise exception 'delivery failed to pause';
+exception when raise_exception then
+  if sqlerrm <> 'video_delivery_paused' then raise; end if;
+end $$;
+reset role;
+update private.release_controls set video_paused=false;
 set local role service_role;
 do $$ begin
   perform public.authorize_video_share_download('41000000-0000-4000-8000-000000000002', '44000000-0000-4000-8000-000000000001');
@@ -100,5 +145,19 @@ do $$ begin
 end $$;
 reset role;
 
+update private.release_controls set video_paused=true;
+set local role authenticated;
+select public.report_video_share('44000000-0000-4000-8000-000000000001','41000000-0000-4000-8000-000000000001');
+select public.report_video_share('44000000-0000-4000-8000-000000000001','41000000-0000-4000-8000-000000000001');
+reset role;
+do $$ begin
+ if (select count(*) from public.reports where video_share_id='44000000-0000-4000-8000-000000000001') <> 1 then raise exception 'report queue mismatch'; end if;
+ if has_table_privilege('authenticated','private.release_controls','update') or has_table_privilege('anon','private.release_controls','update') then raise exception 'unsafe control permissions'; end if;
+end $$;
+update public.reports set resolved_at=now() where video_share_id='44000000-0000-4000-8000-000000000001';
+delete from auth.users where id='41000000-0000-4000-8000-000000000002';
+do $$ begin
+ if exists(select 1 from private.video_report_receipts where share_id='44000000-0000-4000-8000-000000000001') then raise exception 'receipt remained'; end if;
+end $$;
 rollback;
 select 'video_shares SQL smoke passed' as result;

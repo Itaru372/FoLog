@@ -224,21 +224,21 @@ def load_all_strings() -> list[dict[str, Any]]:
                 "hash": entry_hash(rel, key, en, ja),
             })
 
-    rel = "web/landing/privacy/index.html"
-    def policy_copy(path: Path) -> dict[str, str]:
-        return dict(re.findall(r'data-jev="([^"]+)">([^<]+)<', path.read_text(encoding="utf-8")))
+    for rel in ("web/landing/privacy/index.html", "web/landing/index.html"):
+        def policy_copy(path: Path) -> dict[str, str]:
+            return dict(re.findall(r'data-jev="([^"]+)">([^<]+)<', path.read_text(encoding="utf-8")))
 
-    english = policy_copy(ROOT / rel)
-    japanese = policy_copy(ROOT / "web/landing/ja/privacy/index.html")
-    if english.keys() != japanese.keys() or not english:
-        raise ValueError("Missing privacy translations")
-    for key, en in english.items():
-        ja = japanese[key]
-        items.append({
-            "id": f"{rel}::{key}", "catalog": rel, "key": key, "en": en, "ja": ja,
-            "category": classify_entry(rel, key, en, ja), "exempt": False,
-            "hash": entry_hash(rel, key, en, ja),
-        })
+        english = policy_copy(ROOT / rel)
+        japanese = policy_copy(ROOT / rel.replace("landing/", "landing/ja/"))
+        if english.keys() != japanese.keys() or not english:
+            raise ValueError("Missing privacy translations")
+        for key, en in english.items():
+            ja = japanese[key]
+            items.append({
+                "id": f"{rel}::{key}", "catalog": rel, "key": key, "en": en, "ja": ja,
+                "category": classify_entry(rel, key, en, ja), "exempt": False,
+                "hash": entry_hash(rel, key, en, ja),
+            })
 
     web_path = ROOT / WEB_I18N
     if web_path.exists():
