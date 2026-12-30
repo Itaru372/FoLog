@@ -124,10 +124,10 @@ final class ClipTests: XCTestCase {
                            format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
             return value[0]
         }
-        XCTAssertLessThan(brightness(180, 960), 25)
-        XCTAssertLessThan(brightness(540, 960), 25)
-        XCTAssertGreaterThan(brightness(180, 320), 230)
-        XCTAssertGreaterThan(brightness(540, 320), 230)
+        XCTAssertLessThan(brightness(270, 1440), 25)
+        XCTAssertLessThan(brightness(810, 1440), 25)
+        XCTAssertGreaterThan(brightness(270, 480), 230)
+        XCTAssertGreaterThan(brightness(810, 480), 230)
     }
 
     func testInterruptedWriterReportsFailureInsteadOfEmptyRecording() async throws {
@@ -600,6 +600,24 @@ final class ClipTests: XCTestCase {
         CameraFacing.back.save(to: defaults)
         XCTAssertEqual(CameraFacing.load(from: defaults), .back)
         XCTAssertEqual(CameraService(defaults: defaults).facing, .back)
+    }
+
+    func testPreferredSessionPresetPrioritizes1080pThen720pThenMedium() {
+        XCTAssertEqual(CameraService.preferredSessionPreset(supported: { $0 == .hd1920x1080 || $0 == .hd1280x720 || $0 == .medium }), .hd1920x1080)
+        XCTAssertEqual(CameraService.preferredSessionPreset(supported: { $0 == .hd1280x720 || $0 == .medium }), .hd1280x720)
+        XCTAssertEqual(CameraService.preferredSessionPreset(supported: { $0 == .medium }), .medium)
+        XCTAssertNil(CameraService.preferredSessionPreset(supported: { _ in false }))
+    }
+
+    func testTimelapseWrites1080x1920PortraitVideoTrack() async throws {
+        let id = UUID(); defer { remove(id) }
+        let output = try await clip(id)
+        let url = try XCTUnwrap(ClipFiles.existing(output.video))
+        let tracks = try await AVURLAsset(url: url).loadTracks(withMediaType: .video)
+        let track = try XCTUnwrap(tracks.first)
+        let size = try await track.load(.naturalSize)
+        XCTAssertEqual(size.width, CGFloat(TimelapseWriter.outputWidth))
+        XCTAssertEqual(size.height, CGFloat(TimelapseWriter.outputHeight))
     }
 
     func testOnboardingStepOrderIncludesFocusBeforeSetup() {

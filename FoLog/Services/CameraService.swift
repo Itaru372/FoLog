@@ -186,9 +186,6 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
                         guard let device = AVCaptureDevice(uniqueID: deviceID) else { continuation.resume(returning: false); return }
                         let input = try AVCaptureDeviceInput(device: device)
                         self.session.beginConfiguration()
-                        if self.session.canSetSessionPreset(.medium) {
-                            self.session.sessionPreset = .medium
-                        }
                         self.session.automaticallyConfiguresApplicationAudioSession = false
                         self.session.configuresApplicationAudioSessionToMixWithOthers = true
                         if self.session.isMultitaskingCameraAccessSupported {
@@ -205,6 +202,7 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
                             self.session.commitConfiguration(); continuation.resume(returning: false); return
                         }
                         self.session.addOutput(output)
+                        self.applyPreferredSessionPreset()
                         // Keep the capture pipeline stable; orient only the frames the writer and AI use.
                         if let connection = output.connection(with: .video), connection.isVideoRotationAngleSupported(0) {
                             connection.videoRotationAngle = 0
@@ -269,6 +267,19 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         #endif
     }
 
+    static let preferredSessionPresets: [AVCaptureSession.Preset] = [.hd1920x1080, .hd1280x720, .medium]
+
+    static func preferredSessionPreset(supported: (AVCaptureSession.Preset) -> Bool) -> AVCaptureSession.Preset? {
+        preferredSessionPresets.first(where: supported)
+    }
+
+    // Must run on `queue` inside session beginConfiguration()/commitConfiguration().
+    private func applyPreferredSessionPreset() {
+        if let preset = Self.preferredSessionPreset(supported: { session.canSetSessionPreset($0) }) {
+            session.sessionPreset = preset
+        }
+    }
+
     // Must run on `queue`. Swaps the active camera input without stopping recording and keeps raw capture unrotated.
     private func replaceInput(with device: AVCaptureDevice) throws {
         guard currentInput?.device.uniqueID != device.uniqueID else { return }
@@ -276,9 +287,15 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         let previousInput = currentInput
         session.beginConfiguration()
         if let previousInput { session.removeInput(previousInput) }
-        if session.canAddInput(newInput) {
+        var canAdd = session.canAddInput(newInput)
+        if !canAdd && session.canSetSessionPreset(.medium) {
+            session.sessionPreset = .medium
+            canAdd = session.canAddInput(newInput)
+        }
+        if canAdd {
             session.addInput(newInput)
             currentInput = newInput
+            applyPreferredSessionPreset()
             if let connection = videoOutput?.connection(with: .video), connection.isVideoRotationAngleSupported(0) {
                 connection.videoRotationAngle = 0
             }
@@ -286,6 +303,7 @@ final class CameraService: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         } else {
             if let previousInput, session.canAddInput(previousInput) {
                 session.addInput(previousInput)
+                applyPreferredSessionPreset()
             }
             session.commitConfiguration()
             throw ClipError.write

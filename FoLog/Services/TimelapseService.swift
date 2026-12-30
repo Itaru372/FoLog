@@ -70,6 +70,9 @@ struct RecordedClip {
 final class TimelapseWriter {
     static let speed: Double = 150
     static let frameInterval: Double = 5
+    static let outputWidth = 1080
+    static let outputHeight = 1920
+    static let outputBitRate = 4_000_000
     static let darkThumbnailThreshold: Double = 12
     private static let darkImprovementMargin: Double = 4
     private let writer: AVAssetWriter
@@ -94,13 +97,13 @@ final class TimelapseWriter {
         writer = try assetWriter ?? AVAssetWriter(outputURL: ClipFiles.video(id), fileType: .mp4)
         input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264,
-            AVVideoWidthKey: 720, AVVideoHeightKey: 1280,
-            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 2_000_000]
+            AVVideoWidthKey: Self.outputWidth, AVVideoHeightKey: Self.outputHeight,
+            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: Self.outputBitRate]
         ])
         input.expectsMediaDataInRealTime = true
         adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input,
             sourcePixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-                kCVPixelBufferWidthKey as String: 720, kCVPixelBufferHeightKey as String: 1280,
+                kCVPixelBufferWidthKey as String: Self.outputWidth, kCVPixelBufferHeightKey as String: Self.outputHeight,
                 kCVPixelBufferIOSurfacePropertiesKey as String: [:]])
         guard writer.canAdd(input) else { throw ClipError.write }
         writer.add(input)
@@ -129,9 +132,11 @@ final class TimelapseWriter {
         var pixel: CVPixelBuffer?
         guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pixel) == kCVReturnSuccess, let pixel else { allocationFailures += 1; return }
         let image = CIImage(cvPixelBuffer: source).oriented(orientation)
-        let scale = max(720 / image.extent.width, 1280 / image.extent.height)
+        let width = CGFloat(Self.outputWidth)
+        let height = CGFloat(Self.outputHeight)
+        let scale = max(width / image.extent.width, height / image.extent.height)
         let scaled = image.transformed(by: .init(scaleX: scale, y: scale))
-        let cropped = scaled.transformed(by: .init(translationX: 360 - scaled.extent.midX, y: 640 - scaled.extent.midY))
+        let cropped = scaled.transformed(by: .init(translationX: width / 2 - scaled.extent.midX, y: height / 2 - scaled.extent.midY))
         context.render(cropped, to: pixel)
         let elapsed = accumulated + max(0, now - start)
         let pts = CMTime(seconds: elapsed / Self.speed, preferredTimescale: 600)
@@ -139,7 +144,7 @@ final class TimelapseWriter {
         if adaptor.append(pixel, withPresentationTime: pts) {
             let luma = Self.averageLuma(of: pixel)
             if Self.shouldReplaceThumbnail(currentLuma: thumbnailLuma, candidateLuma: luma),
-               let cg = context.createCGImage(CIImage(cvPixelBuffer: pixel), from: CGRect(x: 0, y: 0, width: 720, height: 1280)),
+               let cg = context.createCGImage(CIImage(cvPixelBuffer: pixel), from: CGRect(x: 0, y: 0, width: Self.outputWidth, height: Self.outputHeight)),
                let jpeg = UIImage(cgImage: cg).jpegData(compressionQuality: 0.8),
                (try? jpeg.write(to: ClipFiles.thumbnail(id), options: .atomic)) != nil {
                 if thumbnailLuma != nil {
@@ -322,7 +327,7 @@ final class TimelapseWriter {
         guard let duration = try? await asset.load(.duration).seconds, duration.isFinite, duration > 0 else { return .failed }
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
-        generator.maximumSize = CGSize(width: 720, height: 1280)
+        generator.maximumSize = CGSize(width: TimelapseWriter.outputWidth, height: TimelapseWriter.outputHeight)
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = .zero
         var best: CGImage?
@@ -439,7 +444,9 @@ enum ClipExporter {
                 try? FileManager.default.removeItem(at: destination)
             }
         }
-        guard let exporter = AVAssetExportSession(asset: composition, presetName: AVAssetExportPreset1280x720) else { throw ClipError.write }
+        let exportPreset = AVAssetExportSession.exportPresets(compatibleWith: composition)
+            .contains(AVAssetExportPreset1920x1080) ? AVAssetExportPreset1920x1080 : AVAssetExportPreset1280x720
+        guard let exporter = AVAssetExportSession(asset: composition, presetName: exportPreset) else { throw ClipError.write }
         do { try await exporter.export(to: destination, as: .mp4) }
         catch { try? FileManager.default.removeItem(at: destination); throw error }
         return destination
